@@ -13,7 +13,7 @@ An independent Arabic-first Android personal finance manager. The approved produ
 - **Interaction:** Voice is primary; touch and text remain fully supported alternatives.
 - **Language and locale:** Arabic-first, right-to-left (RTL).
 - **Default currency:** Yemeni rial (YER); the current wallet screen supports YER, USD, SAR and AED with separate balances.
-- **Platform:** Native Android; minimum Android 6.0 (API 23).
+- **Platform:** Native Android; minimum Android 6.0 (API 23), compiled and targeted for Android 16 (API 36).
 - **Offline-first core, online speech:** Core records, calculations and reports work on-device. Speech recognition uses the phone's external system recognition Activity with `ar-YE` and depends on that provider's network connection. The app contains no on-device speech engine or bundled model.
 
 ## Product capabilities in the approved plan
@@ -67,7 +67,7 @@ These items still require source review and successful CI/device verification be
 
 GitHub Actions runs JVM unit tests, builds the app and instrumentation-test APK, and runs Android lint. Android emulator execution and system-image setup are removed by owner request; Room/Compose instrumentation execution is now a real-device verification step. It can also build a signed release APK when the owner supplies all signing credentials through GitHub Secrets. A successful build and its artifact must be confirmed from the relevant workflow run; configuration alone is not proof of success.
 
-Speech opens the installed system recognition Activity with `ar-YE`; optional direct on-device recognition is available only when the phone reports support. No Vosk runtime, model ZIP import or automatic network fallback is present. Offline operation and dialect accuracy still require a physical-phone check. See [voice setup and limitations](docs/OFFLINE_VOICE.md).
+Speech opens the installed system recognition Activity with `ar-YE` and uses that provider's online service. The app has no direct on-device recognition route, bundled speech model or automatic offline fallback. Verify online recognition, network-error handling and Yemeni Arabic accuracy on a physical phone. See [voice setup and limitations](docs/OFFLINE_VOICE.md).
 
 ## Development
 
