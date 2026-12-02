@@ -21,7 +21,6 @@ class FinancePersonStatementTest {
         assertEquals(BigInteger.valueOf(50000), statement.totalPaid)
         assertEquals(BigInteger.valueOf(150000), statement.outstanding)
         assertTrue(statement.asText().contains("عبده مهدي"))
-        assertTrue(statement.asText().contains(FinanceTime.DISPLAY_NAME))
         assertTrue(statement.asText().contains("عملية #2"))
     }
     @Test fun neverMixesNamesCurrenciesOrAmountsOwedToMe() {
@@ -63,8 +62,16 @@ class FinancePersonStatementTest {
         assertEquals(BigInteger.valueOf(100000), statement.lines[0].balance)
         assertEquals(BigInteger.valueOf(50000), statement.lines[1].balance)
     }
-    @Test fun timezoneIsExplicitAndStableAcrossDeviceTimezoneChanges() {
-        assertTrue(FinancePersonStatements.dateTime(0).contains("1970-01-01 03:00:00"))
+    @Test fun statementDatesFollowCurrentDeviceTimezone() {
+        val original = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+            assertTrue(FinancePersonStatements.dateTime(0).contains("1970-01-01 00:00:00"))
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("GMT+05:00"))
+            assertTrue(FinancePersonStatements.dateTime(0).contains("1970-01-01 05:00:00"))
+        } finally {
+            java.util.TimeZone.setDefault(original)
+        }
     }
     @Test fun fifoSettlementAllocatesPartialAndSkipsPaidRecords() {
         val rows = listOf(debt(2, at = now - 1000), debt())
