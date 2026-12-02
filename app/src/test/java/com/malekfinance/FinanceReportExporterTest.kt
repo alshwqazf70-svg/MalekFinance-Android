@@ -140,4 +140,19 @@ class FinanceReportExporterTest {
         assertTrue(oldestSheet.indexOf("أقدم") < oldestSheet.indexOf("أحدث"))
     }
 
+    @Test
+    fun exportedDatesAndTransactionKindsUseSanaaPresentation() {
+        val output = ByteArrayOutputStream()
+        val row = rows.first().copy(
+            createdAt = 1_700_000_100_000L,
+            kind = "EXPENSE",
+            note = "مشتريات"
+        )
+        FinanceReportExporter.writeCsv(output, wallet, listOf(row))
+        val csv = output.toString(Charsets.UTF_8.name())
+        assertTrue(csv.contains("2023-11-15 01:30"))
+        assertTrue(csv.contains("مصروف"))
+        assertTrue(!csv.contains("EXPENSE"))
+    }
+
 }
