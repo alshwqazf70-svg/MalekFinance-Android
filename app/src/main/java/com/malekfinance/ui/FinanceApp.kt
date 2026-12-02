@@ -1546,19 +1546,26 @@ private fun ReportsLandingScreen(
         if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = wallets.first().id
     }
     val wallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
+    val matchingRows = remember(
+        wallet?.id, wallet?.currencyCode, transactions, reportWindow.first, reportWindow.second,
+        reportCategoryQuery, reportNewestFirst
+    ) {
+        val selected = wallet
+        if (selected == null) emptyList() else transactions.asSequence()
+            .filter { row ->
+                row.walletId == selected.id && row.currencyCode == selected.currencyCode &&
+                    row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
+                    (reportCategoryQuery.isBlank() ||
+                        row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
+                        row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
+            }
+            .let { rows -> if (reportNewestFirst) rows.sortedByDescending { it.createdAt } else rows.sortedBy { it.createdAt } }
+            .toList()
+    }
     fun exportReport(uri: android.net.Uri?, format: String) {
         val selected = wallet ?: return
         if (uri == null || reportBusy) return
-        val rows = transactions.filter { row ->
-            row.walletId == selected.id && row.currencyCode == selected.currencyCode &&
-                row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
-                (reportCategoryQuery.isBlank() ||
-                    row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
-                    row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
-        }.let { matching ->
-            if (reportNewestFirst) matching.sortedByDescending { it.createdAt }
-            else matching.sortedBy { it.createdAt }
-        }
+        val rows = matchingRows
         reportBusy = true
         scope.launch {
             try {
@@ -1830,16 +1837,6 @@ private fun ReportsLandingScreen(
                     FilterChip(selected = reportNewestFirst, onClick = { reportNewestFirst = true }, label = { Text("الأحدث أولاً") })
                     FilterChip(selected = !reportNewestFirst, onClick = { reportNewestFirst = false }, label = { Text("الأقدم أولاً") })
                     TextButton(onClick = { reportCategoryQuery = "" }) { Text("مسح البحث") }
-                }
-                val matchingRows = transactions.filter { row ->
-                    row.walletId == wallet.id && row.currencyCode == wallet.currencyCode &&
-                        row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
-                        (reportCategoryQuery.isBlank() ||
-                            row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
-                            row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
-                }.let { rows ->
-                    if (reportNewestFirst) rows.sortedByDescending { it.createdAt }
-                    else rows.sortedBy { it.createdAt }
                 }
                 Text("عدد العمليات المطابقة: " + matchingRows.size, color = FinanceColors.TextSecondary)
                 if (matchingRows.isEmpty()) {
