@@ -117,7 +117,7 @@ object FinanceBillPolicy {
     }
 
     fun formatLocalDate(timestamp: Long): String {
-        val calendar = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = timestamp }
         return "%04d-%02d-%02d".format(
             Locale.US,
             calendar.get(Calendar.YEAR),
@@ -129,7 +129,7 @@ object FinanceBillPolicy {
     fun occurrenceKey(dueAt: Long): String = formatLocalDate(dueAt)
 
     fun nextDueAt(dueAt: Long, frequency: String, anchorDay: Int, anchorMonth: Int): Long? {
-        val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = dueAt }
         when (frequency) {
             "MONTHLY" -> {
                 calendar.set(Calendar.DAY_OF_MONTH, 1)
