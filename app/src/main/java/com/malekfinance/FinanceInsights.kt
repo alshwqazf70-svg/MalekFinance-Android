@@ -24,7 +24,7 @@ data class FinanceInsightSnapshot(
 
 object FinanceInsights {
     fun snapshot(rows: List<FinanceTransaction>, currency: String, now: Long): FinanceInsightSnapshot {
-        val today = Calendar.getInstance().apply {
+        val today = Calendar.getInstance(FinanceTime.timeZone()).apply {
             timeInMillis = now
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
