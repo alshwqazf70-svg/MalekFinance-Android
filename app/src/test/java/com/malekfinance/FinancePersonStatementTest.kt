@@ -21,7 +21,7 @@ class FinancePersonStatementTest {
         assertEquals(BigInteger.valueOf(50000), statement.totalPaid)
         assertEquals(BigInteger.valueOf(150000), statement.outstanding)
         assertTrue(statement.asText().contains("عبده مهدي"))
-        assertTrue(statement.asText().contains("Asia/Aden"))
+        assertTrue(statement.asText().contains(FinanceTime.DISPLAY_NAME))
         assertTrue(statement.asText().contains("عملية #2"))
     }
     @Test fun neverMixesNamesCurrenciesOrAmountsOwedToMe() {
