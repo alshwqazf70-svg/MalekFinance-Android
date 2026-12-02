@@ -67,7 +67,7 @@ class FinancePersonStatementTest {
     @Test fun dateRangeKeepsOpeningBalanceAndOnlyInPeriodEvents() {
         val before = debt(at = now - 20_000, principal = 90_000)
         val inside = debt(id = 2, at = now - 10_000, principal = 40_000)
-        val after = debt(id = 3, at = now - 1_000, principal = 70_000)
+        val after = debt(id = 3, at = now - 100, principal = 70_000)
         val paidInside = payment(id = 8, debtId = 1, amount = 20_000, at = now - 15_000)
         val statement = FinancePersonStatements.build(
             "عبده مهدي", "YER", listOf(before, inside, after), listOf(paidInside), now,
