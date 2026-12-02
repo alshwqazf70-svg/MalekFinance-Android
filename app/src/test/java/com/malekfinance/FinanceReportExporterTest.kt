@@ -144,7 +144,7 @@ class FinanceReportExporterTest {
     fun exportedDatesAndTransactionKindsUseSanaaPresentation() {
         val output = ByteArrayOutputStream()
         val row = rows.first().copy(
-            createdAt = 1_700_000_100_000L,
+            createdAt = 1_700_001_000_000L,
             kind = "EXPENSE",
             note = "مشتريات"
         )
