@@ -109,6 +109,7 @@ object FinancePersonStatements {
         require(person.isNotBlank())
         require(currencyCode in setOf("YER", "USD", "SAR", "AED"))
         require(debtType == "OWED_BY_ME" || debtType == "OWED_TO_ME")
+        require(zone == TimeZone.getDefault().id)
         require((startInclusive == null) == (endExclusive == null))
         if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
