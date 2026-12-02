@@ -5,29 +5,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeechCompatibilityTest {
-    @Test fun android6Through11AlwaysUsesActivityWhenAvailableEvenWithReportedLocalService() {
-        for (api in 23..30) {
-            for (reportedLocal in listOf(false, true)) {
-                for (preferLocal in listOf(false, true)) {
-                    assertEquals(SpeechRoute.ACTIVITY, SpeechRoutePolicy.select(SpeechCapabilities(api, true, reportedLocal), preferLocal))
-                    assertEquals(SpeechRoute.UNAVAILABLE, SpeechRoutePolicy.select(SpeechCapabilities(api, false, reportedLocal), preferLocal))
-                }
-            }
-        }
-    }
-
-    @Test fun modernDevicesUseCapabilitiesNotOnlyTheirApiNumber() {
-        for (api in 31..35) {
-            assertEquals(SpeechRoute.ACTIVITY, SpeechRoutePolicy.select(SpeechCapabilities(api, true, true)))
-            assertEquals(SpeechRoute.ACTIVITY, SpeechRoutePolicy.select(SpeechCapabilities(api, true, false), true))
-            assertEquals(SpeechRoute.ON_DEVICE, SpeechRoutePolicy.select(SpeechCapabilities(api, true, true), true))
-            assertEquals(SpeechRoute.ON_DEVICE, SpeechRoutePolicy.select(SpeechCapabilities(api, false, true)))
-            assertEquals(SpeechRoute.UNAVAILABLE, SpeechRoutePolicy.select(SpeechCapabilities(api, false, false)))
+    @Test fun everySupportedAndroidVersionUsesOnlyThePhoneRecognitionActivity() {
+        for (api in 23..35) {
+            assertEquals(SpeechRoute.ACTIVITY, SpeechRoutePolicy.select(SpeechCapabilities(api, true)))
+            assertEquals(SpeechRoute.UNAVAILABLE, SpeechRoutePolicy.select(SpeechCapabilities(api, false)))
         }
     }
 
     @Test fun onlyActiveSuccessfulNonEmptyResultsProduceText() {
-        assertEquals(SpeechOutcome.Transcript("صرفت ١٥٠٠ ريال بنزين"), SpeechResultPolicy.fromActivity(true, SpeechActivityStatus.OK, listOf("  صرفت ١٥٠٠ ريال بنزين ")))
+        assertEquals(
+            SpeechOutcome.Transcript("صرفت ١٥٠٠ ريال بنزين"),
+            SpeechResultPolicy.fromActivity(true, SpeechActivityStatus.OK, listOf("  صرفت ١٥٠٠ ريال بنزين "))
+        )
         for (input in listOf(null, emptyList(), listOf("", "  "))) {
             assertEquals(SpeechOutcome.Empty, SpeechResultPolicy.fromActivity(true, SpeechActivityStatus.OK, input))
         }
