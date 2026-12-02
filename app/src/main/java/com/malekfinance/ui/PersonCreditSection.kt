@@ -49,7 +49,8 @@ internal fun PersonCreditSection(
     var settlementRequest by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var statementStart by rememberSaveable { mutableStateOf<Long?>(null) }
     var statementEndExclusive by rememberSaveable { mutableStateOf<Long?>(null) }
-    val accounts = debts.filter { it.debtType == "OWED_BY_ME" }.map {
+    var statementDebtType by rememberSaveable { mutableStateOf("OWED_BY_ME") }
+    val accounts = debts.filter { it.debtType == statementDebtType }.map {
         FinancePersonStatements.normalizePerson(it.personName) to it.currencyCode
     }.distinct().sortedWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
     val account = selectedAccount?.takeIf { it in accounts } ?: accounts.firstOrNull()
@@ -87,7 +88,7 @@ internal fun PersonCreditSection(
             TextButton(onClick = { statementText = null }) { Text("إغلاق") }
         } }
     )
-    if (settlementRequest != null) AlertDialog(
+    if (settlementRequest != null && statementDebtType == "OWED_BY_ME") AlertDialog(
         onDismissRequest = { if (!busy) settlementRequest = null },
         title = { Text("تأكيد سداد الحساب") },
         text = { Text("سداد ${java.math.BigDecimal.valueOf(settlementRequest!!.first, 2)} ${account?.second} إلى ${account?.first} من المحفظة المختارة. يُوزَّع على أقدم الديون أولاً، بما فيها القروض إن وجدت. هذا تسجيل فقط وليس تحويل أموال.") },
@@ -145,11 +146,15 @@ internal fun PersonCreditSection(
             }
         }) { Text("تأكيد تسجيل شراء بالدين") }
         HorizontalDivider()
-        Text("كشف حساب شخص — يشمل المشتريات والديون والدفعات", fontWeight = FontWeight.Bold)
+        Text("كشف حساب شخص", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = statementDebtType == "OWED_BY_ME", onClick = { statementDebtType = "OWED_BY_ME"; settlementRequest = null }, enabled = !busy, label = { Text("أنا مدين له") })
+            FilterChip(selected = statementDebtType == "OWED_TO_ME", onClick = { statementDebtType = "OWED_TO_ME"; settlementRequest = null }, enabled = !busy, label = { Text("لي عنده") })
+        }
         accounts.forEach { key -> FilterChip(selected = account == key, onClick = { selectedPerson = key.first; selectedCurrency = key.second; repayment = ""; paymentWalletId = null }, enabled = !busy, label = { Text("${key.first} (${key.second})") }) }
-        if (account == null) Text("لا يوجد حساب مستحق عليك بعد.", color = FinanceColors.TextSecondary)
+        if (account == null) Text(if (statementDebtType == "OWED_BY_ME") "لا يوجد حساب مستحق عليك بعد." else "لا يوجد حساب مستحق لك بعد.", color = FinanceColors.TextSecondary)
         else {
-            Text("تُجمع الأسماء المتطابقة فقط بعد إزالة المسافات الزائدة. لا تُخلط العملات أو حسابات «لي عنده».", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
+            Text("تُجمع الأسماء المتطابقة فقط بعد إزالة المسافات الزائدة. لا تُخلط العملات أو اتجاهات الدين.", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = {
                     val cal = FinanceTime.calendar().apply { timeInMillis = statementStart ?: System.currentTimeMillis() }
@@ -179,19 +184,24 @@ internal fun PersonCreditSection(
                 scope.launch {
                     runCatching { db.withTransaction { FinancePersonStatements.build(
                         selected.first, selected.second, db.debtDao().observeAll().first(), db.debtPaymentDao().observeAll().first(),
-                        startInclusive = statementStart, endExclusive = statementEndExclusive
+                        startInclusive = statementStart, endExclusive = statementEndExclusive,
+                        debtType = statementDebtType
                     ).asText() } }
                         .onSuccess { statementText = it }
                         .onFailure { status = "تعذر إعداد كشف متسق؛ راجع تواريخ السجلات والدفعات." }
                     busy = false
                 }
             }) { Text("معاينة كشف الأيام والتاريخ والوقت ومشاركته") }
-            OutlinedTextField(repayment, { repayment = it }, label = { Text("مبلغ سداد لهذا الشخص (${account.second})") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
-            paymentWallets.forEach { w -> FilterChip(selected = paymentWallet?.id == w.id, onClick = { paymentWalletId = w.id }, enabled = !busy, label = { Text("السداد من: ${w.name}") }) }
-            Button(enabled = !busy && paymentWallet != null, onClick = {
-                val value = minor(repayment)
-                if (value == null || value <= 0) status = "أدخل مبلغ سداد صحيحاً." else settlementRequest = value to paymentWallet!!.id
-            }) { Text("مراجعة سداد الحساب") }
+            if (statementDebtType == "OWED_BY_ME") {
+                OutlinedTextField(repayment, { repayment = it }, label = { Text("مبلغ سداد لهذا الشخص (${account.second})") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+                paymentWallets.forEach { w -> FilterChip(selected = paymentWallet?.id == w.id, onClick = { paymentWalletId = w.id }, enabled = !busy, label = { Text("السداد من: ${w.name}") }) }
+                Button(enabled = !busy && paymentWallet != null, onClick = {
+                    val value = minor(repayment)
+                    if (value == null || value <= 0) status = "أدخل مبلغ سداد صحيحاً." else settlementRequest = value to paymentWallet!!.id
+                }) { Text("مراجعة سداد الحساب") }
+            } else {
+                Text("هذا الكشف يعرض المبالغ التي لك عند هذا الشخص والتحصيلات المسجلة. لا تُسجل التحصيلات من شاشة سداد ديونك.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (status.isNotBlank()) Text(status, color = FinanceColors.PrimaryLight)
     }
