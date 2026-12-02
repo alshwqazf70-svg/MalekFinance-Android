@@ -27,10 +27,10 @@ class FinanceBudgetPolicyTest {
     }
 
     @Test
-    fun defaultMonthWindowUsesSanaaEvenWhenDeviceTimezoneIsUtc() {
+    fun defaultMonthWindowFollowsDeviceTimezone() {
         val original = TimeZone.getDefault()
         try {
-            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            TimeZone.setDefault(TimeZone.getTimeZone("GMT+05:00"))
             val at = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                 clear()
                 set(2026, Calendar.NOVEMBER, 30, 22, 0, 0)
