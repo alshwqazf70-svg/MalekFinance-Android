@@ -53,11 +53,11 @@ data class FinancePersonStatement(
             appendLine("────────────────────")
         }
         appendLine("إجمالي الديون والمشتريات: ${amount(totalDebt)}")
-        appendLine("إجمالي السداد: ${amount(totalPaid)}")
+        appendLine(if (debtType == "OWED_BY_ME") "إجمالي السداد: ${amount(totalPaid)}" else "إجمالي التحصيل: ${amount(totalPaid)}")
         appendLine(if (debtType == "OWED_BY_ME") "المتبقي عليّ إجمالاً: ${amount(outstanding)}" else "المتبقي لي إجمالاً: ${amount(outstanding)}")
         if (startInclusive != null && endExclusive != null) {
-            appendLine("ديون/مشتريات داخل الفترة: ${amount(periodDebt)}")
-            appendLine("سداد داخل الفترة: ${amount(periodPaid)}")
+            appendLine(if (debtType == "OWED_BY_ME") "ديون/مشتريات داخل الفترة: ${amount(periodDebt)}" else "مبالغ مستحقة لي داخل الفترة: ${amount(periodDebt)}")
+            appendLine(if (debtType == "OWED_BY_ME") "سداد داخل الفترة: ${amount(periodPaid)}" else "تحصيل داخل الفترة: ${amount(periodPaid)}")
             appendLine("الرصيد في نهاية الفترة: ${amount(closingBalance)}")
         }
         append("كشف من السجلات المدخلة في التطبيق، وليس إثباتاً بتحويل مصرفي أو إقراراً من الطرف الآخر.")
@@ -103,7 +103,8 @@ object FinancePersonStatements {
         generatedAt: Long = System.currentTimeMillis(),
         zone: String = FinanceTime.ZONE_ID,
         startInclusive: Long? = null,
-        endExclusive: Long? = null
+        endExclusive: Long? = null,
+        debtType: String = "OWED_BY_ME"
     ): FinancePersonStatement {
         val person = normalizePerson(personName)
         require(person.isNotBlank())
@@ -129,7 +130,7 @@ object FinancePersonStatements {
         val events = selected.map {
             Event(it.createdAt, 0, it.id, "عملية #${it.id}", it.description.replace(Regex("\\s+"), " ").trim().ifBlank { if (it.cashMovementRecorded) "قرض نقدي" else "دين دون حركة نقدية" }, BigInteger.valueOf(it.principalMinor), BigInteger.ZERO)
         } + selectedPayments.map {
-            Event(it.createdAt, 1, it.id, "دفعة #${it.id} / عملية #${it.debtId}", "سداد مرتبط بالسجل الأصلي", BigInteger.ZERO, BigInteger.valueOf(it.amountMinor))
+            Event(it.createdAt, 1, it.id, "دفعة #${it.id} / عملية #${it.debtId}", if (debtType == "OWED_BY_ME") "سداد مرتبط بالسجل الأصلي" else "تحصيل مرتبط بالسجل الأصلي", BigInteger.ZERO, BigInteger.valueOf(it.amountMinor))
         }
         val orderedEvents = events.sortedWith(compareBy<Event> { it.at }.thenBy { it.order }.thenBy { it.id })
         var balance = BigInteger.ZERO
