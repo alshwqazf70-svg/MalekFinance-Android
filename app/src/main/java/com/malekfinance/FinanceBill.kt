@@ -105,7 +105,7 @@ object FinanceBillPolicy {
         val day = match.groupValues[3].toIntOrNull() ?: return null
         if (year !in 1970..9999 || month !in 1..12 || day !in 1..31) return null
         return runCatching {
-            Calendar.getInstance().apply {
+            Calendar.getInstance(FinanceTime.timeZone()).apply {
                 clear()
                 set(Calendar.YEAR, year)
                 set(Calendar.MONTH, month - 1)
