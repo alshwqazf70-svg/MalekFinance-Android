@@ -1,0 +1,8 @@
+{
+  "app/src/main/java/com/malekfinance/voice/SpeechCompatibility.kt": "3adb3c58ae655cb23cc2f1dd23e27eddb93577db243e8510bb3eaba55f45539a",
+  "app/src/main/java/com/malekfinance/voice/SystemSpeechController.kt": "c290d3df7056f976a1074fbc77c0aad72a9d299ac5021420f9f71f14c143e4fa",
+  "app/src/main/java/com/malekfinance/voice/VoiceQueryEngine.kt": "76df7292f34f503e45a890078df365177d2d93b61e9c2c1a642a0177e9ebb5a8",
+  "app/src/main/java/com/malekfinance/voice/VoiceRecognitionIntentFactory.kt": "6160c2ab05bb36f957f4351c3bb02f75a79a9a22760efd520c7a00c2762024b8",
+  "app/src/main/java/com/malekfinance/voice/VoiceTransactionParser.kt": "6b947afed6e688ef150988a8be543ba7453ac65dc3aa20ec9c4fd6ee8708c969",
+  "app/src/main/java/com/malekfinance/ui/TextCommandPanel.kt": "25cda54f296ee34f9e7d45ea4bb0593400f4cfc7b75a13e176e827afbcd47784"
+}

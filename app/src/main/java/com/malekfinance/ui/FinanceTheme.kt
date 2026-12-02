@@ -3,29 +3,44 @@ package com.malekfinance.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+enum class FinanceAtmosphere(val label: String, val note: String, val primary: Color, val accent: Color) {
+    CHAMPAGNE("أطلس الشامباني", "دفء الذهب · عمق الحبر", Color(0xFFF0D39A), Color(0xFF77E2C3)),
+    OCEAN("المحيط", "أزرق جليدي · صفاء بحري", Color(0xFFA1D9FA), Color(0xFF8AE4D1)),
+    JADE("حديقة اليشم", "زمرد هادئ · ضوء دافئ", Color(0xFF9CE5B7), Color(0xFFF0D39A))
+}
+private val LocalAtmosphere = staticCompositionLocalOf { FinanceAtmosphere.CHAMPAGNE }
+
 object FinanceColors {
-    val Background = Color(0xFF080F13)
-    val Surface = Color(0xFF111D23)
-    val SurfaceElevated = Color(0xFF1B2B31)
-    val Primary = Color(0xFFE3C68D)
-    val PrimaryLight = Color(0xFFF2DBAE)
-    val PrimaryTint = Color(0xFF332E24)
+    val Background = Color(0xFF080F14)
+    val Surface = Color(0xFF111F27)
+    val SurfaceElevated = Color(0xFF1B2E38)
+    val Primary: Color @Composable get() = LocalAtmosphere.current.primary
+    val PrimaryLight: Color @Composable get() = LocalAtmosphere.current.primary
+    val PrimaryTint: Color @Composable get() = LocalAtmosphere.current.primary.copy(alpha = .13f)
     val TextPrimary = Color(0xFFF4F1E9)
     val TextSecondary = Color(0xFFA5B7BD)
     val Income = Color(0xFF73D9B2)
     val Expense = Color(0xFFFFA399)
     val Warning = Color(0xFFE9C879)
-    val Accent = Color(0xFF6BD5C0)
+    val Accent: Color @Composable get() = LocalAtmosphere.current.accent
     val HeroStart = Color(0xFF243B3C)
     val HeroEnd = Color(0xFF29271F)
     val Divider = Color(0xFF2B3C43)
 }
 
 @Composable
-fun FinanceTheme(content: @Composable () -> Unit) {
+fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.CHAMPAGNE, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = FinanceColors.Primary,
@@ -61,6 +76,18 @@ fun FinanceTheme(content: @Composable () -> Unit) {
             errorContainer = FinanceColors.PrimaryTint,
             onErrorContainer = FinanceColors.Expense
         ),
+        typography = Typography(
+            headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 44.sp),
+            headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 38.sp),
+            titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 32.sp),
+            titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 27.sp),
+            bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 28.sp),
+            bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 24.sp),
+            bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 21.sp),
+            labelLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 22.sp),
+            labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 20.sp),
+            labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 18.sp)
+        ),
         shapes = androidx.compose.material3.Shapes(
             small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
             medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
@@ -68,4 +95,5 @@ fun FinanceTheme(content: @Composable () -> Unit) {
         ),
         content = content
     )
+    }
 }

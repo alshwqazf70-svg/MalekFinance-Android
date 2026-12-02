@@ -49,6 +49,7 @@ import kotlin.reflect.KClass
 annotation class Test(val expected: KClass<out Throwable> = None::class) { class None : Throwable() }
 object Assert {
     fun assertEquals(expected: Any?, actual: Any?) { check(expected == actual) { "Expected <$expected>, actual <$actual>" } }
+    fun assertEquals(message: String, expected: Any?, actual: Any?) { check(expected == actual) { "$message: Expected <$expected>, actual <$actual>" } }
     fun assertTrue(value: Boolean) { check(value) { "Expected true" } }
     fun assertFalse(value: Boolean) { check(!value) { "Expected false" } }
     fun assertNull(value: Any?) { check(value == null) { "Expected null: $value" } }
@@ -64,7 +65,7 @@ object Assert {
     files += [str(MAIN / 'voice' / name) for name in ['VoiceTransactionParser.kt', 'VoiceQueryEngine.kt', 'SpeechCompatibility.kt']]
     exporter = (MAIN / 'FinanceReportExporter.kt').read_text()
     exporter = '\n'.join(line for line in exporter.splitlines() if not line.startswith('import android.'))
-    a, b = exporter.index('    fun writePdf('), exporter.index('    private fun decimalAmount(')
+    a, b = exporter.index('    fun writePdf('), exporter.index('    private fun orderedRows(')
     files.append(write('CsvXlsxExporter.kt', exporter[:a] + exporter[b:]))
     # Android framework/shadow tests run in real Gradle/Robolectric, not this shim.
     android_tests = {'SpeechIntentAndroidTest.kt', 'SystemSpeechLifecycleAndroidTest.kt', 'FinanceScheduleAndroidTest.kt'}

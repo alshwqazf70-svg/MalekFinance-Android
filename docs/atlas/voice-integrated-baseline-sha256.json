@@ -1,0 +1,10 @@
+{
+  "baseCommit": "1577af513aef8e770d1699a4b057c38ef1234271",
+  "sha256": {
+    "app/src/main/java/com/malekfinance/ui/TextCommandPanel.kt": "406c9ee739bdca3dcb1313ddebde64162a08639d1e1847758a566cf83654d482",
+    "app/src/main/java/com/malekfinance/voice/SpeechCompatibility.kt": "6504604850c12a223b803feda3ba7ed36a6291f1106f390d45adbc85688f6428",
+    "app/src/main/java/com/malekfinance/voice/VoiceQueryEngine.kt": "76df7292f34f503e45a890078df365177d2d93b61e9c2c1a642a0177e9ebb5a8",
+    "app/src/main/java/com/malekfinance/voice/VoiceRecognitionIntentFactory.kt": "1b39fed59b47ef01fb3a393a3be874f0f04bbd133e433b26dd8adac22c168627",
+    "app/src/main/java/com/malekfinance/voice/VoiceTransactionParser.kt": "4c901c0e0f0679b0369ae0567b3dfe479302434e0cd2455b119ff2830a767d8c"
+  }
+}

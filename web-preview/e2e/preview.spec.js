@@ -11,7 +11,7 @@ test("opens an explicitly labeled preview with no runtime errors or overflow", a
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(
-    page.getByRole("heading", { name: "مساحتك المالية." }),
+    page.getByRole("heading", { name: "لأموالك، أفقٌ أوسع." }),
   ).toBeVisible();
   await expect(
     page.getByText("معاينة تفاعلية، وليست نسخة Android."),
@@ -271,4 +271,34 @@ test('unreadable stored data is preserved until the user explicitly resets the p
   expect(await page.evaluate(key => localStorage.getItem(key), storage)).toBe(unreadable);
   await page.getByRole('button', { name: 'نعم، أعد الأمثلة' }).click();
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).version, storage)).toBe(1);
+});
+
+test('Atlas appearance persists independently without writing financial data', async ({ page }) => {
+  const before = await page.evaluate(key => localStorage.getItem(key), storage);
+  await page.getByRole('button', { name: 'تخصيص ألوان التطبيق' }).click();
+  await page.getByRole('button', { name: /المحيط/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-atmosphere', 'ocean');
+  expect(await page.evaluate(key => localStorage.getItem(key), storage)).toBe(before);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-atmosphere', 'ocean');
+});
+
+test('Atlas private mode removes category map and comparison amounts', async ({ page }) => {
+  await expect(page.locator('.atlas-donut')).toBeVisible();
+  await page.getByRole('button', { name: 'إخفاء المبالغ', exact: true }).click();
+  await expect(page.locator('.atlas-donut')).toHaveCount(0);
+  await expect(page.locator('.atlas-comparison-values')).toHaveCount(0);
+  await expect(page.locator('.atlas-map')).toContainText('التفاصيل المالية مخفية');
+});
+
+test('Atlas color dialog and comparison fit narrow viewports and scaled text', async ({ page }) => {
+  await page.setViewportSize({width: 320, height: 740});
+  await page.addStyleTag({ content: 'html{font-size:125%}' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'تخصيص ألوان التطبيق' }).click();
+  const dialog = await page.locator('#modal').boundingBox();
+  expect(dialog.x).toBeGreaterThanOrEqual(0);
+  expect(dialog.x + dialog.width).toBeLessThanOrEqual(321);
+  await page.getByRole('button', { name: /حديقة اليشم/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-atmosphere', 'jade');
 });
