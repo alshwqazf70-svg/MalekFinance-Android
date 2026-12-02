@@ -83,7 +83,7 @@ object FinanceRecurringIncomePolicy {
             "WEEKLY" -> return now
             "MONTHLY" -> {
                 calendar.set(Calendar.DAY_OF_MONTH, 1)
-                val currentDay = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.DAY_OF_MONTH)
+                val currentDay = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = now }.get(Calendar.DAY_OF_MONTH)
                 if (currentDay > anchorDay) calendar.add(Calendar.MONTH, 1)
                 val lastDay = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
                 calendar.set(Calendar.DAY_OF_MONTH, anchorDay.coerceIn(1, lastDay))
@@ -94,7 +94,7 @@ object FinanceRecurringIncomePolicy {
     }
 
     fun occurrenceKey(dueAt: Long): String {
-        val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = dueAt }
         return "%04d-%02d-%02d".format(
             java.util.Locale.US,
             calendar.get(Calendar.YEAR),
@@ -104,7 +104,7 @@ object FinanceRecurringIncomePolicy {
     }
 
     fun nextDueAt(dueAt: Long, frequency: String, anchorDay: Int): Long? {
-        val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = dueAt }
         when (frequency) {
             "WEEKLY" -> calendar.add(Calendar.DAY_OF_MONTH, 7)
             "MONTHLY" -> {
