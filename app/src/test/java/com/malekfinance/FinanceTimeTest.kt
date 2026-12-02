@@ -36,6 +36,26 @@ class FinanceTimeTest {
     }
 
     @Test
+    fun reportDayBoundaryUsesSanaaEvenWhenDeviceTimezoneIsUtc() {
+        val original = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            val instant = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(2026, Calendar.DECEMBER, 1, 21, 30, 0)
+            }.timeInMillis
+            val (start, end) = FinanceReportAnalytics.periodWindow(FinanceReportRange.DAILY, instant)
+            val localStart = FinanceTime.calendar(start)
+            assertEquals(2, localStart.get(Calendar.DAY_OF_MONTH))
+            assertEquals(0, localStart.get(Calendar.HOUR_OF_DAY))
+            assertEquals(instant - 30L * 60L * 1000L, start)
+            assertEquals(instant + 1L, end)
+        } finally {
+            TimeZone.setDefault(original)
+        }
+    }
+
+    @Test
     fun localBillDatesRoundTripInSanaaTimezone() {
         val parsed = FinanceBillPolicy.parseLocalDate("2026-12-02") ?: error("date should parse")
         assertEquals("2026-12-02", FinanceBillPolicy.formatLocalDate(parsed))
