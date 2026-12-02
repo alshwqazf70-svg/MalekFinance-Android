@@ -23,7 +23,7 @@ object FinanceReportExporter {
                 .forEach { row ->
                     writer.appendLine(listOf(
                         dateText(row.createdAt),
-                        row.kind,
+                        kindLabel(row.kind),
                         decimalAmount(row.amountMinor),
                         row.currencyCode,
                         row.category,
@@ -38,7 +38,7 @@ object FinanceReportExporter {
         val rows = buildList {
             add(listOf("التاريخ", "النوع", "المبلغ", "العملة", "التصنيف", "الوصف"))
             orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = false)
-                .forEach { add(listOf(dateText(it.createdAt), it.kind, decimalAmount(it.amountMinor), it.currencyCode, it.category, it.note)) }
+                .forEach { add(listOf(dateText(it.createdAt), kindLabel(it.kind), decimalAmount(it.amountMinor), it.currencyCode, it.category, it.note)) }
         }
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry("[Content_Types].xml"))
@@ -88,7 +88,7 @@ object FinanceReportExporter {
             add("تقرير مالي — ${wallet.name} (${wallet.currencyCode})")
             add("عدد العمليات: ${rows.size}")
             add(" ")
-            rows.forEach { add("${dateText(it.createdAt)} | ${it.kind} | ${decimalAmount(it.amountMinor)} ${it.currencyCode} | ${it.category} | ${it.note}") }
+            rows.forEach { add("${dateText(it.createdAt)} | ${kindLabel(it.kind)} | ${decimalAmount(it.amountMinor)} ${it.currencyCode} | ${it.category} | ${it.note}") }
         }
         val document = PdfDocument()
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f; color = android.graphics.Color.BLACK }
@@ -145,6 +145,16 @@ object FinanceReportExporter {
         val descending = newestFirst ?: defaultNewestFirst
         val matching = transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
         return if (descending) matching.sortedByDescending { it.createdAt } else matching.sortedBy { it.createdAt }
+    }
+
+    private fun kindLabel(kind: String): String = when (kind) {
+        "INCOME" -> "دخل"
+        "EXPENSE" -> "مصروف"
+        "DEBT_ISSUED" -> "سلفة/دين دفعته"
+        "DEBT_RECEIVED" -> "قرض/دين استلمته"
+        "SAVINGS_CONTRIBUTION" -> "إيداع ادخار"
+        "SAVINGS_WITHDRAWAL" -> "سحب من الادخار"
+        else -> "عملية أخرى"
     }
 
     private fun decimalAmount(minor: Long) =
