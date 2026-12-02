@@ -343,4 +343,38 @@ class VoiceTransactionParserTest {
     @Test fun disconnectedSpokenAmountsAreNotAddedIntoOnePurchase() {
         assertEquals(null, VoiceTransactionParser.parse("صرفت ألف بنزين وخمسمية بقالة").amount)
     }
+
+    @Test fun amountCorrectionPhrasesRemainCorrectionsAndPreserveExactValue() {
+        val digits = VoiceTransactionParser.parse("لا، المبلغ الصحيح ١٥٠٠ ريال")
+        assertEquals(VoiceCommandType.CORRECT_AMOUNT, digits.command)
+        assertEquals("1500", digits.amount)
+        assertEquals(null, digits.kind)
+
+        val words = VoiceTransactionParser.parse("صحح المبلغ إلى ثلاثة آلاف")
+        assertEquals(VoiceCommandType.CORRECT_AMOUNT, words.command)
+        assertEquals("3000", words.amount)
+    }
+
+    @Test fun conflictingDebtPaymentDirectionsNeverGuessWhichDebtToChange() {
+        val parsed = VoiceTransactionParser.parse("سددت دين أحمد ٥٠٠ واستلمت سداد من خالد ٢٠٠")
+        assertEquals(VoiceCommandType.DEBT_PAYMENT_DRAFT, parsed.command)
+        assertEquals(null, parsed.debtPaymentDirection)
+        assertEquals(null, parsed.amount)
+    }
+
+    @Test fun queryPeriodsDistinguishCurrentAndPreviousCalendarWindows() {
+        assertEquals("TODAY", VoiceTransactionParser.parse("كم صرفت اليوم؟").queryPeriod)
+        assertEquals("YESTERDAY", VoiceTransactionParser.parse("كم صرفت أمس؟").queryPeriod)
+        assertEquals("MONTH", VoiceTransactionParser.parse("كم صرفت هذا الشهر؟").queryPeriod)
+        assertEquals("LAST_MONTH", VoiceTransactionParser.parse("كم صرفت الشهر الماضي؟").queryPeriod)
+        assertEquals("YEAR", VoiceTransactionParser.parse("كم دخل هذه السنة؟").queryPeriod)
+        assertEquals("LAST_YEAR", VoiceTransactionParser.parse("كم دخل العام الماضي؟").queryPeriod)
+    }
+
+    @Test fun ambiguousAndApproximateCorrectionsAreRejectedRatherThanRounded() {
+        listOf("صحح المبلغ إلى حوالي ١٥٠٠", "المبلغ الصحيح ١٠٠ و٢٠٠", "عدل المبلغ إلى ١٢٣٫٤٥٦").forEach {
+            assertEquals(null, VoiceTransactionParser.parse(it).amount)
+        }
+    }
+
 }
