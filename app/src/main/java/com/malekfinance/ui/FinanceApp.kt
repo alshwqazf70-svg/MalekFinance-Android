@@ -1847,7 +1847,7 @@ private fun ReportsLandingScreen(
                             Text(row.category + " — " + row.note, fontWeight = FontWeight.Medium)
                             Text(
                                 com.malekfinance.FinancePersonStatements.dateTime(row.createdAt) +
-                                    " · " + row.kind + " · " +
+                                    " · " + com.malekfinance.FinanceTransactionLabels.arabic(row.kind) + " · " +
                                     reportMoney(java.math.BigInteger.valueOf(row.amountMinor), row.currencyCode),
                                 color = FinanceColors.TextSecondary,
                                 style = MaterialTheme.typography.bodySmall
