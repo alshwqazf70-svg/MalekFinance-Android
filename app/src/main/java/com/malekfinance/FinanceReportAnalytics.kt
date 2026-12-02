@@ -112,7 +112,7 @@ object FinanceReportAnalytics {
     }
 
     private fun boundary(nowMillis: Long, range: FinanceReportRange, offset: Int): Long {
-        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val cal = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = nowMillis }
         when (range) {
             FinanceReportRange.DAILY -> {
                 cal.add(Calendar.DAY_OF_YEAR, offset)
@@ -138,7 +138,7 @@ object FinanceReportAnalytics {
     }
 
     private fun label(timestamp: Long, range: FinanceReportRange): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val cal = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = timestamp }
         return when (range) {
             FinanceReportRange.DAILY -> String.format(Locale.ROOT, "%02d/%02d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1)
             FinanceReportRange.WEEKLY -> "أسبوع " + String.format(Locale.ROOT, "%02d/%04d", cal.get(Calendar.WEEK_OF_YEAR), cal.get(Calendar.YEAR))
