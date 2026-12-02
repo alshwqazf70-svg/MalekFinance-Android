@@ -1713,7 +1713,16 @@ private fun ReportsLandingScreen(
                         FinanceReportRange.MONTHLY to "شهري",
                         FinanceReportRange.YEARLY to "سنوي"
                     ).forEach { (range, label) ->
-                        FilterChip(selected = selectedRange == range, onClick = { selectedRange = range }, label = { Text(label) })
+                        FilterChip(
+                            selected = selectedRange == range,
+                            onClick = {
+                                selectedRange = range
+                                customStartMillis = null
+                                customEndExclusive = null
+                                customRangeStatus = ""
+                            },
+                            label = { Text(label) }
+                        )
                     }
                 }
             }
@@ -1791,6 +1800,13 @@ private fun ReportsLandingScreen(
                         customRangeStatus = "تم تحديث نتائج الفترة المخصصة."
                     }
                 }, enabled = wallet != null) { Text("عرض الفترة المخصصة") }
+                if (customStartMillis != null && customEndExclusive != null) {
+                    TextButton(onClick = {
+                        customStartMillis = null
+                        customEndExclusive = null
+                        customRangeStatus = "تم إلغاء الفترة المخصصة والعودة إلى الفترة السريعة المختارة."
+                    }) { Text("إلغاء الفترة المخصصة") }
+                }
                 if (customRangeStatus.isNotBlank()) Text(customRangeStatus, color = FinanceColors.TextSecondary)
                 if (customResult != null && wallet != null) {
                     Text("الدخل: " + reportMoney(customResult.incomeMinor, wallet.currencyCode), color = FinanceColors.Income)
