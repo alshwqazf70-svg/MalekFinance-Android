@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +63,7 @@ internal fun RecurringIncomeSection(
     var incomeType by remember { mutableStateOf("SALARY") }
     var frequency by remember { mutableStateOf("MONTHLY") }
     var monthlyDay by remember { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH).toString()) }
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var walletId by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
