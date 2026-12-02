@@ -150,6 +150,7 @@ class FinanceReportExporterTest {
         )
         FinanceReportExporter.writeCsv(output, wallet, listOf(row))
         val csv = output.toString(Charsets.UTF_8.name())
+        assertTrue(csv.contains("التاريخ (توقيت صنعاء)"))
         assertTrue(csv.contains("2023-11-15 01:30"))
         assertTrue(csv.contains("مصروف"))
         assertTrue(!csv.contains("EXPENSE"))
