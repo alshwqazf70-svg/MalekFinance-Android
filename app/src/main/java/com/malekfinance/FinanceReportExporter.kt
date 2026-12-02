@@ -15,12 +15,11 @@ import java.util.Date
 import java.util.Locale
 
 object FinanceReportExporter {
-    fun writeCsv(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>) {
+    fun writeCsv(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         output.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
         output.writer(StandardCharsets.UTF_8).use { writer ->
             writer.appendLine("التاريخ,النوع,المبلغ,العملة,التصنيف,الوصف")
-            transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
-                .sortedBy { it.createdAt }
+            orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = false)
                 .forEach { row ->
                     writer.appendLine(listOf(
                         dateText(row.createdAt),
@@ -35,7 +34,7 @@ object FinanceReportExporter {
         }
     }
 
-    fun writeXlsx(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>) {
+    fun writeXlsx(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         val rows = buildList {
             add(listOf("التاريخ", "النوع", "المبلغ", "العملة", "التصنيف", "الوصف"))
             transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
@@ -84,9 +83,8 @@ object FinanceReportExporter {
         }
     }
 
-    fun writePdf(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>) {
-        val rows = transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
-            .sortedByDescending { it.createdAt }
+    fun writePdf(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
+        val rows = orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = true)
         val lines = buildList {
             add("تقرير مالي — ${wallet.name} (${wallet.currencyCode})")
             add("عدد العمليات: ${rows.size}")
@@ -137,6 +135,17 @@ object FinanceReportExporter {
         } finally {
             document.close()
         }
+    }
+
+    private fun orderedRows(
+        wallet: FinanceWallet,
+        transactions: List<FinanceTransaction>,
+        newestFirst: Boolean?,
+        defaultNewestFirst: Boolean
+    ): List<FinanceTransaction> {
+        val descending = newestFirst ?: defaultNewestFirst
+        val matching = transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
+        return if (descending) matching.sortedByDescending { it.createdAt } else matching.sortedBy { it.createdAt }
     }
 
     private fun decimalAmount(minor: Long) =
