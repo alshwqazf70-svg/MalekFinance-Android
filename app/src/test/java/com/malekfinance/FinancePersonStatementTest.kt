@@ -30,6 +30,22 @@ class FinancePersonStatementTest {
         assertEquals(1, statement.lines.size)
         assertEquals(BigInteger.valueOf(100000), statement.outstanding)
     }
+    @Test
+    fun statementSupportsAmountsOwedToTheUserAndNamesCollectionsCorrectly() {
+        val owedToMe = debt().copy(debtType = "OWED_TO_ME")
+        val collection = payment(amount = 30_000).copy(createdAt = now - 500)
+        val statement = FinancePersonStatements.build(
+            "عبده مهدي", "YER", listOf(owedToMe), listOf(collection), now,
+            debtType = "OWED_TO_ME"
+        )
+        assertEquals(BigInteger.valueOf(70_000), statement.outstanding)
+        assertEquals("OWED_TO_ME", statement.debtType)
+        assertTrue(statement.asText().contains("مبالغ مستحقة لي على هذا الشخص"))
+        assertTrue(statement.asText().contains("إجمالي التحصيل"))
+        assertTrue(statement.asText().contains("المتبقي لي إجمالاً"))
+        assertTrue(statement.asText().contains("تحصيل:"))
+    }
+
     @Test fun onlyWhitespaceIsNormalizedInNames() {
         val statement = FinancePersonStatements.build("  عبده   مهدي ", "YER", listOf(debt()), emptyList(), now)
         assertEquals("عبده مهدي", statement.person)
