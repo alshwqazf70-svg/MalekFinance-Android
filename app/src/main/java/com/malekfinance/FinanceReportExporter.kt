@@ -160,7 +160,7 @@ object FinanceReportExporter {
     }
 
     private fun dateText(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(timestamp))
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply { timeZone = FinanceTime.timeZone() }.format(Date(timestamp))
 
     // XML 1.0 forbids these code points even inside an escaped text node.
     private fun xmlEscape(value: String): String = value
