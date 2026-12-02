@@ -30,12 +30,13 @@ data class FinancePersonStatement(
     val openingBalance: BigInteger = BigInteger.ZERO,
     val periodDebt: BigInteger = totalDebt,
     val periodPaid: BigInteger = totalPaid,
-    val closingBalance: BigInteger = outstanding
+    val closingBalance: BigInteger = outstanding,
+    val debtType: String = "OWED_BY_ME"
 ) {
     fun asText(): String = buildString {
         appendLine("MK Finance — كشف حساب ديون ومشتريات آجلة")
         appendLine("الشخص: $person")
-        appendLine("الاتجاه: مبالغ مستحقة عليّ لهذا الشخص")
+        appendLine(if (debtType == "OWED_BY_ME") "الاتجاه: مبالغ مستحقة عليّ لهذا الشخص" else "الاتجاه: مبالغ مستحقة لي على هذا الشخص")
         appendLine("العملة: $currency — لا يشمل أي عملة أخرى")
         appendLine("التوقيت: ${FinanceTime.DISPLAY_NAME}")
         appendLine("أُعدّ الكشف: ${FinancePersonStatements.dateTime(generatedAt, timeZoneId)}")
@@ -47,13 +48,13 @@ data class FinancePersonStatement(
         lines.forEachIndexed { index, line ->
             appendLine("${index + 1}. ${FinancePersonStatements.dateTime(line.timestamp, timeZoneId)}")
             appendLine("${line.reference} — ${line.description}")
-            appendLine(if (line.debit.signum() > 0) "دين/شراء: ${amount(line.debit)}" else "سداد: ${amount(line.payment)}")
+            appendLine(if (line.debit.signum() > 0) { if (debtType == "OWED_BY_ME") "دين/شراء: ${amount(line.debit)}" else "مبلغ مستحق لي: ${amount(line.debit)}" } else { if (debtType == "OWED_BY_ME") "سداد: ${amount(line.payment)}" else "تحصيل: ${amount(line.payment)}" })
             appendLine("الرصيد المتبقي بعد الحركة: ${amount(line.balance)}")
             appendLine("────────────────────")
         }
         appendLine("إجمالي الديون والمشتريات: ${amount(totalDebt)}")
         appendLine("إجمالي السداد: ${amount(totalPaid)}")
-        appendLine("المتبقي عليّ إجمالاً: ${amount(outstanding)}")
+        appendLine(if (debtType == "OWED_BY_ME") "المتبقي عليّ إجمالاً: ${amount(outstanding)}" else "المتبقي لي إجمالاً: ${amount(outstanding)}")
         if (startInclusive != null && endExclusive != null) {
             appendLine("ديون/مشتريات داخل الفترة: ${amount(periodDebt)}")
             appendLine("سداد داخل الفترة: ${amount(periodPaid)}")
@@ -107,11 +108,12 @@ object FinancePersonStatements {
         val person = normalizePerson(personName)
         require(person.isNotBlank())
         require(currencyCode in setOf("YER", "USD", "SAR", "AED"))
+        require(debtType == "OWED_BY_ME" || debtType == "OWED_TO_ME")
         require(zone in TimeZone.getAvailableIDs())
         require((startInclusive == null) == (endExclusive == null))
         if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
-            normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == "OWED_BY_ME"
+            normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == debtType
         }
         require(selected.map { it.id }.distinct().size == selected.size)
         val byId = selected.associateBy { it.id }
@@ -152,7 +154,8 @@ object FinancePersonStatements {
         return FinancePersonStatement(
             person, currencyCode, lines, totalDebt, totalPaid, outstanding, generatedAt, zone,
             startInclusive, endExclusive, openingBalance, periodDebt, periodPaid,
-            if (startInclusive == null) outstanding else openingBalance.add(periodDebt).subtract(periodPaid)
+            if (startInclusive == null) outstanding else openingBalance.add(periodDebt).subtract(periodPaid),
+            debtType
         )
     }
 }
