@@ -6,6 +6,7 @@ import com.malekfinance.FinanceBillOperations
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.core.net.toUri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,7 +103,7 @@ internal fun BillManagementSection(
     var categoryName by remember { mutableStateOf("") }
     var frequency by remember { mutableStateOf("ONCE") }
     var walletId by remember { mutableStateOf<Long?>(null) }
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var status by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     val busyBills = remember { mutableStateMapOf<Long, Boolean>() }
@@ -158,7 +160,7 @@ internal fun BillManagementSection(
                 } else {
                     val appDetails = android.content.Intent(
                         android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:${context.packageName}")
+                        "package:${context.packageName}".toUri()
                     )
                     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         android.content.Intent(
