@@ -79,4 +79,15 @@ class FinanceReportAnalyticsTest {
         assertEquals(2, FinanceReportAnalytics.customCategoryBreakdown(rows, 1, "YER", start, endExclusive).size)
     }
 
+    @Test
+    fun quickPeriodWindowHasInclusiveStartAndExclusiveFutureSafeEnd() {
+        val now = time(20)
+        val (start, end) = FinanceReportAnalytics.periodWindow(FinanceReportRange.MONTHLY, now)
+        val calendar = Calendar.getInstance().apply { timeInMillis = start }
+        assertEquals(1, calendar.get(Calendar.DAY_OF_MONTH))
+        assertEquals(0, calendar.get(Calendar.HOUR_OF_DAY))
+        assertEquals(true, end > now)
+        assertEquals(true, end <= now + 1L)
+    }
+
 }
