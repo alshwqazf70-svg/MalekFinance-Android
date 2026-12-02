@@ -337,7 +337,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     var status by remember { mutableStateOf("اكتب العملية، ثم راجع كل التفاصيل قبل الحفظ.") }
     var hasDraft by rememberSaveable { mutableStateOf(false) }
     var isSavingDraft by remember { mutableStateOf(false) }
-    var draftCreatedAt by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    var draftCreatedAt by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var hasTransferDraft by rememberSaveable { mutableStateOf(false) }
     var transferAmountText by rememberSaveable { mutableStateOf("") }
     var transferNote by rememberSaveable { mutableStateOf("") }
@@ -353,7 +353,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     var debtRecordCashMovement by rememberSaveable { mutableStateOf(true) }
     var debtIsCreditPurchase by rememberSaveable { mutableStateOf(false) }
     var debtCreditConfirmed by rememberSaveable { mutableStateOf(true) }
-    var debtCreatedAt by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    var debtCreatedAt by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var isDebtSaving by remember { mutableStateOf(false) }
     var hasDebtPaymentDraft by rememberSaveable { mutableStateOf(false) }
     var debtPaymentDirection by rememberSaveable { mutableStateOf("OWED_BY_ME") }
