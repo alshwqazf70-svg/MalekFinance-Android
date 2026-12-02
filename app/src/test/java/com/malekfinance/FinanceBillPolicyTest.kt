@@ -8,13 +8,13 @@ import java.util.Calendar
 
 class FinanceBillPolicyTest {
     private fun date(year: Int, month: Int, day: Int): Long =
-        Calendar.getInstance().apply {
+        Calendar.getInstance(FinanceTime.timeZone()).apply {
             clear()
             set(year, month - 1, day, 9, 0, 0)
         }.timeInMillis
 
     private fun parts(value: Long): Triple<Int, Int, Int> {
-        val c = Calendar.getInstance().apply { timeInMillis = value }
+        val c = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = value }
         return Triple(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 
