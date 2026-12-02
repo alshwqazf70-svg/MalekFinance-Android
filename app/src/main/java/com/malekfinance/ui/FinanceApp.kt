@@ -1543,7 +1543,7 @@ private fun ReportsLandingScreen(
     fun exportReport(uri: android.net.Uri?, format: String) {
         val selected = wallet ?: return
         if (uri == null || reportBusy) return
-        val rows = transactions.toList()
+        val rows = transactions.filter { row -> row.walletId == selected.id && row.currencyCode == selected.currencyCode && (customStartMillis == null || row.createdAt >= customStartMillis!!) && (customEndExclusive == null || row.createdAt < customEndExclusive!!) }
         reportBusy = true
         scope.launch {
             try {
