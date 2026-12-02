@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ internal fun RecurringExpenseSection(
     rules: List<FinanceRecurringExpenseRule>,
     entries: List<FinanceRecurringExpenseEntry>
 ) {
+    var composerOpen by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -87,11 +90,14 @@ internal fun RecurringExpenseSection(
     val expenseCategories = categories.filter { it.kind == "EXPENSE" || it.kind == "BOTH" }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("المصروفات المتكررة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        AtelierChapter("08 / COMMITMENTS", "التزاماتك، بلا مفاجآت", "كل استحقاق له مكان. وكل دفعة لها تأكيد.", Icons.Default.Repeat)
+        AtelierFacts("سجلات نشطة" to "${rules.count { it.isActive }}", "حان موعدها" to "${rules.count { it.isActive && it.nextDueAt <= now }}", "دفعات مسجلة" to "${entries.size}")
+        TextButton(onClick = { composerOpen = !composerOpen }) { Text(if (composerOpen) "طي نموذج الإضافة" else "التزام دوري جديد") }
         Text(
             "سجّل الإيجار والفواتير والاشتراكات الدورية. لن يُخصم أي مبلغ تلقائياً؛ يجب تأكيد الدفع عند حلول الموعد.",
             color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall
         )
+        if (composerOpen) {
         if (wallets.isEmpty() || expenseCategories.isEmpty()) {
             Text(
                 if (wallets.isEmpty()) "أنشئ محفظة أولاً لتحديد مصدر الدفع."
@@ -182,6 +188,8 @@ internal fun RecurringExpenseSection(
             ) { Text(if (creating) "جارٍ الإنشاء..." else "إضافة مصروف متكرر") }
         }
 
+        }
+
         HorizontalDivider(color = FinanceColors.Divider)
         if (rules.isEmpty()) {
             Text("لا توجد مصروفات متكررة مسجلة بعد.", color = FinanceColors.TextSecondary)
@@ -191,8 +199,8 @@ internal fun RecurringExpenseSection(
                 val wallet = wallets.firstOrNull { it.id == rule.walletId }
                 val ruleEntries = entries.filter { it.ruleId == rule.id }
                 Card(
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

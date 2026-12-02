@@ -30,6 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +75,7 @@ internal fun BillManagementSection(
     bills: List<FinanceBill>,
     payments: List<FinanceBillPayment>
 ) {
+    var composerOpen by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -140,7 +143,9 @@ internal fun BillManagementSection(
     val selectedWallet = wallets.firstOrNull { it.id == walletId }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("الفواتير ومواعيد الاستحقاق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        AtelierChapter("06 / ON YOUR CALENDAR", "كل موعد، في وقته", "رتّب الاستحقاقات، واحتفظ بقرار الدفع بين يديك.", Icons.Default.EventNote)
+        AtelierFacts("سجلات نشطة" to "${bills.count { it.isActive }}", "حان موعدها" to "${bills.count { it.isActive && it.nextDueAt <= now }}", "دفعات مسجلة" to "${payments.size}")
+        TextButton(onClick = { composerOpen = !composerOpen }) { Text(if (composerOpen) "طي نموذج الإضافة" else "فاتورة جديدة") }
         Text(
             "أضف فواتير الكهرباء والإنترنت والإيجار وغيرها. يظهر التذكير داخل التطبيق، ولا يُسجل أي مصروف أو يُخصم أي مبلغ إلا بعد تأكيد الدفع.",
             color = FinanceColors.TextSecondary,
@@ -174,6 +179,7 @@ internal fun BillManagementSection(
                 Text("فتح إعدادات إشعارات التطبيق", color = FinanceColors.PrimaryLight)
             }
         }
+        if (composerOpen) {
         if (wallets.isEmpty() || expenseCategories.isEmpty()) {
             Text(
                 if (wallets.isEmpty()) "أنشئ محفظة أولاً لتحديد مصدر دفع الفاتورة."
@@ -288,6 +294,8 @@ internal fun BillManagementSection(
             ) { Text(if (creating) "جارٍ الإضافة..." else "إضافة فاتورة") }
         }
 
+        }
+
         HorizontalDivider(color = FinanceColors.Divider)
         if (bills.isEmpty()) {
             Text("لا توجد فواتير مسجلة بعد.", color = FinanceColors.TextSecondary)
@@ -301,8 +309,8 @@ internal fun BillManagementSection(
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

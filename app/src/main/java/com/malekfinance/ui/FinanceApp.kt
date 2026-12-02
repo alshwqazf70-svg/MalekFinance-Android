@@ -16,6 +16,12 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -159,6 +165,11 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     var search by rememberSaveable { mutableStateOf("") }
     var kindFilter by rememberSaveable { mutableStateOf("ALL") }
     var categoryFilter by rememberSaveable { mutableStateOf("الكل") }
+    var journalCurrency by rememberSaveable { mutableStateOf("الكل") }
+    var journalPeriod by rememberSaveable { mutableStateOf("الكل") }
+    var journalNewest by rememberSaveable { mutableStateOf(true) }
+    var journalSummary by rememberSaveable { mutableStateOf(false) }
+    val journalNow = rememberFinanceClock()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editAmount by rememberSaveable { mutableStateOf("") }
     var editNote by rememberSaveable { mutableStateOf("") }
@@ -193,22 +204,52 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     )
 
     val categories = rows.map { it.category }.distinct().sorted()
-    val filteredRows = rows.filter { row ->
-        (kindFilter == "ALL" || row.kind == kindFilter) &&
-            (categoryFilter == "الكل" || row.category == categoryFilter) &&
-            (search.isBlank() || row.note.contains(search.trim(), ignoreCase = true) ||
-                row.category.contains(search.trim(), ignoreCase = true) ||
-                row.amountMinor.toString().contains(search.trim()))
+    val journalStart = when (journalPeriod) {
+        "اليوم" -> com.malekfinance.FinanceTime.calendar(journalNow).apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        "هذا الشهر" -> com.malekfinance.FinanceBudgetPolicy.monthWindow(journalNow).startMillis
+        else -> null
+    }
+    val filteredRows = remember(rows, kindFilter, categoryFilter, search, journalCurrency, journalStart, journalNewest, journalNow, journalPeriod) {
+        com.malekfinance.FinanceJournal.filter(rows, com.malekfinance.FinanceJournalQuery(
+            text = search, kind = kindFilter.takeUnless { it == "ALL" }, category = categoryFilter.takeUnless { it == "الكل" },
+            currency = journalCurrency.takeUnless { it == "الكل" }, startInclusive = journalStart,
+            endExclusive = if (journalPeriod != "الكل") journalNow + 1 else null, newestFirst = journalNewest))
     }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().testTag("atlas-journal"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            AtelierCard {
-                AtelierHeading("YOUR FINANCIAL JOURNAL", "كل حركة، لها حكاية", Icons.Default.ReceiptLong)
-                Text("${filteredRows.size} عملية مطابقة من ${rows.size} · العملات تبقى منفصلة", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("راجع التفاصيل قبل التعديل أو الحذف؛ الحركات المرتبطة محمية من التغيير العام.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            AtelierChapter("02 / THE JOURNAL", "كل حركة، لها حكاية", "سجل واضح. بحث أدق. وكل قرار يبقى بيدك.", Icons.Default.ReceiptLong)
+        }
+        item {
+            AtelierFacts("نتائج البحث" to "${filteredRows.size}", "كل السجلات" to "${rows.size}", "العملات" to "${filteredRows.map { it.currencyCode }.distinct().size}")
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("الكل", "اليوم", "هذا الشهر")) { value ->
+                    FilterChip(selected = journalPeriod == value, onClick = { journalPeriod = value }, label = { Text(value) })
+                }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("الكل") + rows.map { it.currencyCode }.distinct().sorted()) { value ->
+                    FilterChip(selected = journalCurrency == value, onClick = { journalCurrency = value }, label = { Text(if (value == "الكل") "كل العملات" else value) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { journalNewest = !journalNewest }) {
+                    Icon(Icons.Default.SwapVert, null); Text(if (journalNewest) "الأحدث أولاً" else "الأقدم أولاً")
+                }
+                TextButton(onClick = { journalSummary = !journalSummary }) { Text(if (journalSummary) "إغلاق الحصيلة" else "حصيلة النتائج") }
+            }
+            if (search.isNotBlank() || kindFilter != "ALL" || categoryFilter != "الكل" || journalCurrency != "الكل" || journalPeriod != "الكل") {
+                TextButton(onClick = { search = ""; kindFilter = "ALL"; categoryFilter = "الكل"; journalCurrency = "الكل"; journalPeriod = "الكل" }) {
+                    Icon(Icons.Default.Close, null); Text("مسح جميع الفلاتر")
+                }
             }
         }
+        if (journalSummary) item { AtelierJournalTotals(filteredRows) }
         item {
             Text("ابحث بالوصف أو التصنيف أو المبلغ", color = FinanceColors.TextSecondary)
             OutlinedTextField(
@@ -216,6 +257,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                 onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("بحث في العمليات") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true
             )
         }
@@ -1383,6 +1425,7 @@ private fun DebtManagementSection(
     debts: List<com.malekfinance.FinanceDebt>,
     debtPayments: List<com.malekfinance.FinanceDebtPayment>
 ) {
+    var debtWorkspace by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var person by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
@@ -1400,7 +1443,13 @@ private fun DebtManagementSection(
 
     Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PersonCreditSection(db, wallets, debts)
+            AtelierChapter("10 / PEOPLE & TRUST", "الوضوح يحفظ الودّ", "حسابات بأسماء أصحابها، ومبالغ بعملاتها، وقصة واضحة لكل تسوية.", Icons.Default.ReceiptLong)
+            AtelierFacts("الأشخاص" to "${debts.map { com.malekfinance.FinancePersonStatements.normalizePerson(it.personName) }.distinct().size}", "سجلات الدين" to "${debts.size}", "دفعات مسجلة" to "${debtPayments.size}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !debtWorkspace, onClick = { debtWorkspace = false }, label = { Text("دفتر الأشخاص") })
+                FilterChip(selected = debtWorkspace, onClick = { debtWorkspace = true }, label = { Text("قرض أو سلفة") })
+            }
+            if (!debtWorkspace) { PersonCreditSection(db, wallets, debts) } else {
             HorizontalDivider(color = FinanceColors.Divider)
             Text("الديون والسلف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("سجّل الدين أولاً، ثم أضف السداد أو التحصيل على دفعات. كل دفعة تُسجّل كعملية دخل أو مصروف مرتبطة بالدين، حتى يبقى رصيد المحفظة صحيحاً.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -1538,6 +1587,7 @@ private fun DebtManagementSection(
                 }
             }
             status?.let { Text(it, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
+            }
         }
     }
 }
@@ -1551,6 +1601,7 @@ private fun ReportsLandingScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var reportVault by rememberSaveable { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf("") }
     var reportBusy by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }
@@ -1659,9 +1710,11 @@ private fun ReportsLandingScreen(
     val timeline = wallet?.let {
         FinanceReportAnalytics.timeline(transactions, it.id, it.currencyCode, selectedRange, reportNow)
     }.orEmpty()
-    val current = timeline.lastOrNull()
+    val current = wallet?.let {
+        FinanceReportAnalytics.customRange(matchingRows, it.id, it.currencyCode, reportWindow.first, reportWindow.second)
+    }
     val categories = wallet?.let {
-        FinanceReportAnalytics.categoryBreakdown(transactions, it.id, it.currencyCode, selectedRange, reportNow)
+        FinanceReportAnalytics.customCategoryBreakdown(matchingRows, it.id, it.currencyCode, reportWindow.first, reportWindow.second)
     }.orEmpty()
     val maximum = timeline.flatMap { listOf(it.incomeMinor, it.expenseMinor) }
         .maxOrNull()?.coerceAtLeast(java.math.BigInteger.ONE) ?: java.math.BigInteger.ONE
@@ -1672,7 +1725,17 @@ private fun ReportsLandingScreen(
         FinanceReportAnalytics.customCategoryBreakdown(transactions, wallet.id, wallet.currencyCode, customStartMillis!!, customEndExclusive!!)
     } else emptyList()
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().testTag("atlas-reports"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            AtelierChapter("04 / THE OBSERVATORY", "الصورة، بكل أبعادها", "من الأرقام إلى الفهم. تقارير لمحفظتك، وخزنة مستقلة لحماية نسختك.", Icons.Default.Insights)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(selected = !reportVault, onClick = { reportVault = false }, label = { Text("مرصد التقارير") }, leadingIcon = { Icon(Icons.Default.Insights, null) })
+                FilterChip(selected = reportVault, onClick = { reportVault = true }, label = { Text("الخزنة والنسخ") }, leadingIcon = { Icon(Icons.Default.Lock, null) })
+            }
+        }
+        if (reportVault) {
         item {
             Text("النسخ الاحتياطي المشفر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             OutlinedTextField(
@@ -1718,15 +1781,7 @@ private fun ReportsLandingScreen(
                 )
             }
         }
-        item {
-            Text("تصدير التقارير", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = { csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("CSV") }
-                TextButton(onClick = { xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("Excel") }
-                TextButton(onClick = { pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("PDF") }
-            }
-            if (exportStatus.isNotBlank()) Text(exportStatus, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-        }
+        } else {
         item {
             Text("التقارير حسب المحفظة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("لا نخلط العملات المختلفة؛ اختر المحفظة لعرض أرقامها وحدها.", color = FinanceColors.TextSecondary)
@@ -1766,7 +1821,7 @@ private fun ReportsLandingScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ملخص الفترة الحالية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("ملخص النتائج المطابقة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("الدخل: " + reportMoney(current?.incomeMinor ?: java.math.BigInteger.ZERO, wallet.currencyCode), color = FinanceColors.Income)
                         Text("المصروف: " + reportMoney(current?.expenseMinor ?: java.math.BigInteger.ZERO, wallet.currencyCode), color = FinanceColors.Expense)
                         Text("الصافي: " + reportMoney((current?.incomeMinor ?: java.math.BigInteger.ZERO).subtract(current?.expenseMinor ?: java.math.BigInteger.ZERO), wallet.currencyCode), fontWeight = FontWeight.Bold)
@@ -1774,7 +1829,7 @@ private fun ReportsLandingScreen(
                 }
             }
             item {
-                Text("التدفق المالي عبر الفترات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("السياق التاريخي للمحفظة · دون فلتر البحث", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     timeline.forEach { bucket ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1782,11 +1837,11 @@ private fun ReportsLandingScreen(
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("دخل", modifier = Modifier.width(36.dp), color = FinanceColors.Income, style = MaterialTheme.typography.labelSmall)
                                 Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
-                                    Box(Modifier.fillMaxWidth((bucket.incomeMinor.toDouble() / maximum.toDouble()).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(FinanceColors.Income, RoundedCornerShape(8.dp)))
+                                    Box(Modifier.fillMaxWidth(atelierRatio(bucket.incomeMinor, maximum)).fillMaxHeight().background(FinanceColors.Income, RoundedCornerShape(8.dp)))
                                 }
                                 Text("مصروف", modifier = Modifier.width(48.dp), color = FinanceColors.Expense, style = MaterialTheme.typography.labelSmall)
                                 Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
-                                    Box(Modifier.fillMaxWidth((bucket.expenseMinor.toDouble() / maximum.toDouble()).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(FinanceColors.Expense, RoundedCornerShape(8.dp)))
+                                    Box(Modifier.fillMaxWidth(atelierRatio(bucket.expenseMinor, maximum)).fillMaxHeight().background(FinanceColors.Expense, RoundedCornerShape(8.dp)))
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1904,7 +1959,7 @@ private fun ReportsLandingScreen(
                     val total = categories.fold(java.math.BigInteger.ZERO) { sum, item -> sum.add(item.amountMinor) }
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         categories.forEach { item ->
-                            val fraction = (item.amountMinor.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat()
+                            val fraction = atelierRatio(item.amountMinor, total)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(item.category)
                                 Text(reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
@@ -1917,6 +1972,16 @@ private fun ReportsLandingScreen(
                 }
             }
         }
+        item {
+            Text("تصدير التقارير", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = { csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("CSV") }
+                TextButton(onClick = { xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("Excel") }
+                TextButton(onClick = { pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("PDF") }
+            }
+        }
+        }
+        if (exportStatus.isNotBlank()) item { Text(exportStatus, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -1944,8 +2009,8 @@ private fun MoneyLandingScreen(
     modifier: Modifier = Modifier,
     initialTool: String = "المحافظ"
 ) {
+    var directoryOpen by rememberSaveable { mutableStateOf(true) }
     var tool by androidx.compose.runtime.saveable.rememberSaveable(initialTool) { mutableStateOf(initialTool) }
-    val tools = listOf("المحافظ", "التحويلات", "الميزانيات", "الديون", "الادخار", "الفواتير", "الدخل المتكرر", "المصروف المتكرر", "التصنيفات")
     val scope = rememberCoroutineScope()
     var walletName by rememberSaveable { mutableStateOf("") }
     var openingBalance by rememberSaveable { mutableStateOf("0") }
@@ -1985,42 +2050,31 @@ private fun MoneyLandingScreen(
     val toWallet = wallets.firstOrNull { it.id == toWalletId && it.id != fromWallet?.id }
         ?: wallets.firstOrNull { it.id != fromWallet?.id }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(modifier.fillMaxSize().testTag("atlas-money"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text(if (tool == "المحافظ") "محافظك وأرصدتك" else tool, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("مساحة واحدة لتنظيم ثروتك. اختر الأداة التي تحتاجها.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(12.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(tools) { title ->
-                    FilterChip(selected = tool == title, onClick = { tool = title; status = null }, label = { Text(title) })
-                }
-            }
+            AtelierChapter("05 / YOUR MONEY STUDIO", "مساحةٌ لكل طموح", "تسع أدوات مترابطة. اختر وجهتك، واجعل التفاصيل تعمل لأجلك.", Icons.Default.AccountBalanceWallet)
+        }
+        item {
+            TextButton(onClick = { directoryOpen = !directoryOpen }) { Text(if (directoryOpen) "طي دليل الأدوات" else "تبديل الأداة · $tool") }
+            if (directoryOpen) AtelierToolDirectory(tool) { tool = it; status = null; directoryOpen = false }
+        }
+        item {
+            val selectedTool = atelierTools.first { it.title == tool }
+            AtelierHeading("YOUR WORKSPACE", if (tool == "المحافظ") "محافظك وأرصدتك" else tool, selectedTool.icon)
         }
         if (tool == "المحافظ" && wallets.isEmpty()) {
             item { SectionCard("لم تُنشأ محفظة بعد", "ابدأ بإنشاء محفظتك الرئيسية لتسجيل الدخل والمصروفات.") }
         } else if (tool == "المحافظ") {
             items(wallets, key = { it.id }) { wallet ->
                 val balance = com.malekfinance.FinanceLedger.calculateBalance(wallet, transactions, transfers)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(wallet.name, fontWeight = FontWeight.Bold)
-                            Text(walletTypeLabel(wallet.walletType), color = FinanceColors.PrimaryLight, style = MaterialTheme.typography.labelMedium)
-                        }
-                        Text(formatCurrencyMoney(balance, wallet.currencyCode), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("العملة: " + wallet.currencyCode + " • الرصيد الافتتاحي: " + formatCurrencyMoney(wallet.openingBalanceMinor, wallet.currencyCode), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                AtelierWalletCard(wallet, balance, transactions.count { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode })
             }
         }
         if (tool == "التصنيفات") item {
             Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("إدارة التصنيفات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    AtelierHeading("DESIGNED BY YOU", "إدارة التصنيفات", Icons.Default.Tune)
+                    AtelierFacts("تصنيفات نشطة" to "${categories.count { it.isActive }}", "مؤرشفة" to "${categories.count { !it.isActive }}")
                     Text("أنشئ تصنيفاتك الخاصة أو أعد تفعيل المؤرشف منها. أرشفة التصنيف لا تغيّر العمليات القديمة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = categoryName,
@@ -2214,7 +2268,8 @@ private fun MoneyLandingScreen(
         if (tool == "الميزانيات") item {
             Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("الميزانيات الشهرية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    AtelierHeading("SPEND WITH INTENT", "الميزانيات الشهرية", Icons.Default.Tune)
+                    AtelierFacts("ميزانيات الشهر" to "${budgets.count { it.periodKey == budgetMonth.periodKey }}", "تصنيفات متاحة" to "${budgetCategories.size}")
                     Text("حدد سقفاً لكل تصنيف وعملة. الإنفاق يُحسب من المصروفات المسجلة خلال الشهر الحالي فقط.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     if (budgetCategories.isEmpty()) {
                         Text("أضف تصنيف مصروف نشطاً أولاً.", color = FinanceColors.TextSecondary)
@@ -2318,7 +2373,7 @@ private fun MoneyLandingScreen(
                                     Text("$percent%", color = if (alert == "OVER_LIMIT") FinanceColors.Expense else if (alert == "NEAR_LIMIT") FinanceColors.PrimaryLight else FinanceColors.TextSecondary)
                                 }
                                 LinearProgressIndicator(
-                                    progress = { (spent.toDouble() / budget.limitMinor.toDouble()).toFloat().coerceIn(0f, 1f) },
+                                    progress = { atelierRatio(spent, java.math.BigInteger.valueOf(budget.limitMinor)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     color = if (alert == "OVER_LIMIT") FinanceColors.Expense else FinanceColors.Primary
                                 )

@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 internal fun PersonCreditSection(
     db: FinanceDb, wallets: List<FinanceWallet>, debts: List<FinanceDebt>
 ) {
+    var statementMode by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var person by rememberSaveable { mutableStateOf("") }
@@ -108,6 +109,11 @@ internal fun PersonCreditSection(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("دفتر المشتريات بالدين وكشف الشخص", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("كل شراء سجل مستقل بمبلغه ويومه وتاريخه ووقته. لا تتغير المحفظة عند الشراء الآجل؛ تسجَّل حركة المصروف عند السداد.", color = FinanceColors.TextSecondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !statementMode, onClick = { statementMode = false }, label = { Text("شراء بالدين") })
+            FilterChip(selected = statementMode, onClick = { statementMode = true }, label = { Text("الكشف والسداد") })
+        }
+        if (!statementMode) {
         OutlinedTextField(person, { person = it.take(120) }, label = { Text("اسم البائع كاملاً، مثل عبده مهدي") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         OutlinedTextField(item, { item = it.take(160) }, label = { Text("المشتريات، مثل قات") }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         OutlinedTextField(amount, { amount = it }, label = { Text("مبلغ الشراء بالدين") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
@@ -145,6 +151,7 @@ internal fun PersonCreditSection(
                 }
             }
         }) { Text("تأكيد تسجيل شراء بالدين") }
+        } else {
         HorizontalDivider()
         Text("كشف حساب شخص", fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,6 +209,7 @@ internal fun PersonCreditSection(
             } else {
                 Text("هذا الكشف يعرض المبالغ التي لك عند هذا الشخص والتحصيلات المسجلة. لا تُسجل التحصيلات من شاشة سداد ديونك.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
+        }
         }
         if (status.isNotBlank()) Text(status, color = FinanceColors.PrimaryLight)
     }

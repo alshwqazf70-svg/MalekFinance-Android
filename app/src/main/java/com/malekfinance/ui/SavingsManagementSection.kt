@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +24,7 @@ internal fun SavingsManagementSection(
     goals: List<FinanceSavingsGoal>,
     entries: List<FinanceSavingsEntry>
 ) {
+    var composerOpen by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     var goalName by remember { mutableStateOf("") }
     var targetAmount by remember { mutableStateOf("") }
@@ -40,12 +43,16 @@ internal fun SavingsManagementSection(
     val selectedWallet = wallets.firstOrNull { it.id == selectedWalletId }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("أهداف الادخار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        AtelierChapter("09 / MAKE ROOM FOR MORE", "أحلامك تستحق مساحة", "خطوة صغيرة اليوم، ومساحة أكبر لطموحك غداً.", Icons.Default.Flag)
+        val savedByGoal = entries.groupBy { it.goalId }
+        AtelierFacts("أهدافك" to "${goals.size}", "أهداف مكتملة" to "${goals.count { FinanceSavingsPolicy.balance(savedByGoal[it.id].orEmpty()) >= BigInteger.valueOf(it.targetMinor) }}", "حركات الادخار" to "${entries.size}")
+        TextButton(onClick = { composerOpen = !composerOpen }) { Text(if (composerOpen) "طي نموذج الإضافة" else "هدف جديد") }
         Text(
             "أنشئ هدفاً وحدد محفظته. المساهمة تحجز المال من رصيد المحفظة دون تسجيل مصروف، والسحب يعيده دون تسجيل دخل.",
             color = FinanceColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )
+        if (composerOpen) {
         if (wallets.isEmpty()) {
             Text("أنشئ محفظة أولاً حتى تتمكن من ربط هدف الادخار بها.", color = FinanceColors.TextSecondary)
         } else {
@@ -91,6 +98,8 @@ internal fun SavingsManagementSection(
             ) { Text(if (creating) "جارٍ إنشاء الهدف..." else "إنشاء هدف الادخار") }
         }
 
+        }
+
         HorizontalDivider(color = FinanceColors.Divider)
         if (goals.isEmpty()) {
             Text("لم تنشئ أهداف ادخار بعد.", color = FinanceColors.TextSecondary)
@@ -101,7 +110,7 @@ internal fun SavingsManagementSection(
                 val remaining = BigInteger.valueOf(goal.targetMinor).subtract(balance).max(BigInteger.ZERO)
                 val percent = FinanceSavingsPolicy.progressPercent(balance, goal.targetMinor)
                 val goalWallet = wallets.firstOrNull { it.id == goal.walletId }
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)) {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(goal.name, fontWeight = FontWeight.Bold)
@@ -109,7 +118,7 @@ internal fun SavingsManagementSection(
                         }
                         Text(formatSavingsMoney(balance, goal.currencyCode) + " من " + formatSavingsMoney(goal.targetMinor, goal.currencyCode), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                         LinearProgressIndicator(
-                            progress = { (balance.toDouble() / goal.targetMinor.toDouble()).toFloat().coerceIn(0f, 1f) },
+                            progress = { atelierRatio(balance, BigInteger.valueOf(goal.targetMinor)) },
                             modifier = Modifier.fillMaxWidth(), color = FinanceColors.Primary
                         )
                         Text("المتبقي للوصول: " + formatSavingsMoney(remaining, goal.currencyCode) + (goalWallet?.let { " • " + it.name } ?: ""), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)

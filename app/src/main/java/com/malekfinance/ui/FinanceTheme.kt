@@ -7,11 +7,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import com.malekfinance.R
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+private val AtlasTypeface = FontFamily(
+    Font(R.font.tajawal_regular, FontWeight.Normal),
+    Font(R.font.tajawal_medium, FontWeight.Medium),
+    Font(R.font.tajawal_bold, FontWeight.SemiBold),
+    Font(R.font.tajawal_bold, FontWeight.Bold)
+)
 
 enum class FinanceAtmosphere(val label: String, val note: String, val primary: Color, val accent: Color) {
     CHAMPAGNE("أطلس الشامباني", "دفء الذهب · عمق الحبر", Color(0xFFF0D39A), Color(0xFF77E2C3)),
@@ -77,16 +86,21 @@ fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.CHAMPAGNE, co
             onErrorContainer = FinanceColors.Expense
         ),
         typography = Typography(
-            headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 44.sp),
-            headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 38.sp),
-            titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 32.sp),
-            titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 27.sp),
-            bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 28.sp),
-            bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 24.sp),
-            bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 21.sp),
-            labelLarge = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 22.sp),
-            labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 20.sp),
-            labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 18.sp)
+            displayLarge = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 64.sp),
+            displayMedium = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 56.sp),
+            displaySmall = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 48.sp),
+            headlineSmall = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 34.sp),
+            titleSmall = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 24.sp),
+            headlineLarge = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 44.sp),
+            headlineMedium = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 38.sp),
+            titleLarge = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 32.sp),
+            titleMedium = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 27.sp),
+            bodyLarge = TextStyle(fontFamily = AtlasTypeface, fontSize = 16.sp, lineHeight = 28.sp),
+            bodyMedium = TextStyle(fontFamily = AtlasTypeface, fontSize = 14.sp, lineHeight = 24.sp),
+            bodySmall = TextStyle(fontFamily = AtlasTypeface, fontSize = 12.sp, lineHeight = 21.sp),
+            labelLarge = TextStyle(fontFamily = AtlasTypeface, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 22.sp),
+            labelMedium = TextStyle(fontFamily = AtlasTypeface, fontSize = 12.sp, lineHeight = 20.sp),
+            labelSmall = TextStyle(fontFamily = AtlasTypeface, fontSize = 11.sp, lineHeight = 18.sp)
         ),
         shapes = androidx.compose.material3.Shapes(
             small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),

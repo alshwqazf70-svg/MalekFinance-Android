@@ -25,3 +25,14 @@ Integrated onto `1577af513aef8e770d1699a4b057c38ef1234271` on the same existing 
 ## Physical-device acceptance still required
 
 Install as a compatible signed update without uninstalling/clearing data. Confirm Android 10 system speech entry still launches and returns an editable draft, never auto-saves; check Arabic large fonts/RTL, all three palettes after restart, private mode across home tabs, real empty data, debt purchase/repayment statement and bill/tool deep links. Verify the produced APK is below 30 MB using CI's actual artifact measurement.
+
+## Comprehensive workspace expansion
+
+- Shared illustrated chapter headers, real-record metric strips, outlined cards and a complete bundled Tajawal Arabic type system (regular, medium and bold; ~183 KB uncompressed font data; OFL license in `docs/licenses`). No runtime font download.
+- Nine-tool financial directory with explicit destinations and selected state; collapses after choosing a tool. Wallets have dedicated balance cards. Categories and monthly budgets include actual counts.
+- Journal: Arabic/Persian numeric decimal search, currency + day/month + kind/category filters, deterministic order toggle, clear filters and optional exact per-currency results summary. New read-only `FinanceJournal` tested independently; mutations unchanged.
+- Reports: dedicated analysis and encrypted-vault modes. Backup is no longer the first form. Current summary and category totals follow the actual filtered/exported rows; historical context explicitly labeled independent of search. Status feedback visible in either mode. Export/password/restore callbacks preserved.
+- Debts: separate people/purchase/statement flow from general loans. Purchase and statement/repayment are distinct tabs; names, dates, directions, repayment confirmation and statement generation retained.
+- Savings, bills and recurring income/expense: unique chapter art, real record counts, collapsible creation form, consistent outlined record cards. Existing payment/withdrawal/notification/occurrence logic retained. Amount progress ratios computed from BigDecimal rather than converting money to Double.
+- Added physical-device-only workspace navigation tests (CI compilation, not emulator execution). Full `VoiceLandingScreen`, all voice files and TextCommandPanel remain byte-identical; automated SHA-256 CI guard now enforces this boundary.
+- Isolated audit after expansion: **203 passed / 0 failed in each of three timezones**. This remains a JVM shim, not Android validation. The successful initial ATLAS Android build is run `46943269375`, source `4188b2f`; expansion requires its own CI evidence.

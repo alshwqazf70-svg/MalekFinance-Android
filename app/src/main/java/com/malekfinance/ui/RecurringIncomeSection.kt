@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ internal fun RecurringIncomeSection(
     rules: List<FinanceRecurringIncomeRule>,
     entries: List<FinanceRecurringIncomeEntry>
 ) {
+    var composerOpen by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -82,12 +85,15 @@ internal fun RecurringIncomeSection(
     val selectedWallet = wallets.firstOrNull { it.id == walletId }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("الرواتب والدخل المتكرر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        AtelierChapter("07 / INCOME RHYTHM", "لدخلك، إيقاعٌ واضح", "مصادر منظّمة. استلام مؤكّد. لا دخل يُسجّل قبل وصوله.", Icons.Default.TrendingUp)
+        AtelierFacts("سجلات نشطة" to "${rules.count { it.isActive }}", "حان موعدها" to "${rules.count { it.isActive && it.nextDueAt <= now }}", "دفعات مسجلة" to "${entries.size}")
+        TextButton(onClick = { composerOpen = !composerOpen }) { Text(if (composerOpen) "طي نموذج الإضافة" else "مصدر دخل جديد") }
         Text(
             "أنشئ استحقاقاً دورياً. لن يُضاف إلى دخلك تلقائياً؛ أنت من يراجع الاستحقاق ويضغط تسجيل عند وصوله، لمنع تسجيل أموال لم تستلمها.",
             color = FinanceColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall
         )
+        if (composerOpen || editingRuleId != null) {
         if (wallets.isEmpty()) {
             Text("أنشئ محفظة أولاً لتحديد مكان استلام الراتب أو الدخل.", color = FinanceColors.TextSecondary)
         } else {
@@ -191,6 +197,8 @@ internal fun RecurringIncomeSection(
             }
         }
 
+        }
+
         HorizontalDivider(color = FinanceColors.Divider)
         if (rules.isEmpty()) {
             Text("لا توجد رواتب أو مصادر دخل متكررة مسجلة بعد.", color = FinanceColors.TextSecondary)
@@ -201,8 +209,8 @@ internal fun RecurringIncomeSection(
                 val ruleEntries = entries.filter { it.ruleId == rule.id }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
+                    shape = RoundedCornerShape(24.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
