@@ -157,7 +157,6 @@ class FinanceReportExporterTest {
         assertTrue(csv.contains("2023-11-14 22:30"))
         assertTrue(csv.contains("مصروف"))
         assertTrue(!csv.contains("EXPENSE"))
-        assertTrue(csv.contains("2023-11-14 22:30"))
         } finally {
             java.util.TimeZone.setDefault(original)
         }
