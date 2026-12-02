@@ -15,6 +15,13 @@ data class FinanceReportBucket(
 data class FinanceCategoryTotal(val category: String, val amountMinor: BigInteger)
 
 object FinanceReportAnalytics {
+    /** Inclusive start and exclusive end for the selected quick report period. */
+    fun periodWindow(range: FinanceReportRange, nowMillis: Long = System.currentTimeMillis()): Pair<Long, Long> {
+        val start = boundary(nowMillis, range, 0)
+        val next = boundary(nowMillis, range, 1)
+        return start to minOf(next, nowMillis + 1L)
+    }
+
     fun customRange(
         transactions: List<FinanceTransaction>,
         walletId: Long,
