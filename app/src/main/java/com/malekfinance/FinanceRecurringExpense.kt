@@ -94,7 +94,7 @@ object FinanceRecurringExpensePolicy {
     }
 
     fun occurrenceKey(dueAt: Long): String {
-        val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = dueAt }
         return "%04d-%02d-%02d".format(
             Locale.US, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1,
             calendar.get(Calendar.DAY_OF_MONTH)
@@ -102,7 +102,7 @@ object FinanceRecurringExpensePolicy {
     }
 
     fun nextDueAt(dueAt: Long, frequency: String, anchorDay: Int): Long? {
-        val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = dueAt }
         when (frequency) {
             "WEEKLY" -> calendar.add(Calendar.DAY_OF_MONTH, 7)
             "MONTHLY" -> {
