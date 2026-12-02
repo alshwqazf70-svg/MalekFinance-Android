@@ -114,4 +114,30 @@ class FinanceReportExporterTest {
         assertTrue(oldestCsv.indexOf("أقدم") < oldestCsv.indexOf("أحدث"))
     }
 
+    @Test
+    fun xlsxHonorsNewestFirstAndOldestFirstExportSelection() {
+        val older = rows.first().copy(createdAt = 1_600_000_000_000, note = "أقدم")
+        val newer = rows.first().copy(createdAt = 1_700_000_000_000, note = "أحدث")
+
+        fun worksheet(newestFirst: Boolean): String {
+            val output = ByteArrayOutputStream()
+            FinanceReportExporter.writeXlsx(output, wallet, listOf(older, newer), newestFirst)
+            ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == "xl/worksheets/sheet1.xml") {
+                        return zip.readBytes().toString(Charsets.UTF_8)
+                    }
+                }
+            }
+            error("Worksheet not found")
+        }
+
+        val newestSheet = worksheet(newestFirst = true)
+        assertTrue(newestSheet.indexOf("أحدث") < newestSheet.indexOf("أقدم"))
+
+        val oldestSheet = worksheet(newestFirst = false)
+        assertTrue(oldestSheet.indexOf("أقدم") < oldestSheet.indexOf("أحدث"))
+    }
+
 }
