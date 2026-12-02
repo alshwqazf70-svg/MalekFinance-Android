@@ -1459,7 +1459,7 @@ private fun DebtManagementSection(
                             Text(debt.personName, fontWeight = FontWeight.Bold)
                             Text(if (iOwe) "أنا مدين" else "لي عنده", color = FinanceColors.PrimaryLight, style = MaterialTheme.typography.labelMedium)
                         }
-                        Text("تاريخ العملية: " + com.malekfinance.FinancePersonStatements.dateTime(debt.createdAt) + " (" + com.malekfinance.FinanceTime.DISPLAY_NAME + ")", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("تاريخ العملية: " + com.malekfinance.FinancePersonStatements.dateTime(debt.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                         if (debt.description.isNotBlank()) Text(debt.description, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Text("الأصل: " + formatCurrencyMoney(debt.principalMinor, debt.currencyCode) + " • المدفوع: " + formatCurrencyMoney(paid, debt.currencyCode), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                         Text(
