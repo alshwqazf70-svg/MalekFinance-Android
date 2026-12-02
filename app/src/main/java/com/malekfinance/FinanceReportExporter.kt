@@ -85,7 +85,7 @@ object FinanceReportExporter {
     fun writePdf(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         val rows = orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = true)
         val lines = buildList {
-            add("تقرير مالي — ${wallet.name} (${wallet.currencyCode}) — ${FinanceTime.DISPLAY_NAME}")
+            add("تقرير مالي — ${wallet.name} (${wallet.currencyCode})")
             add("عدد العمليات: ${rows.size}")
             add(" ")
             rows.forEach { add("${dateText(it.createdAt)} | ${FinanceTransactionLabels.arabic(it.kind)} | ${decimalAmount(it.amountMinor)} ${it.currencyCode} | ${it.category} | ${it.note}") }
