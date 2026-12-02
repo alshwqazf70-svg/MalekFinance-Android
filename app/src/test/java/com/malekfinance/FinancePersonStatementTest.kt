@@ -64,4 +64,36 @@ class FinancePersonStatementTest {
     @Test(expected = IllegalArgumentException::class) fun rejectsCorruptExcessPayments() {
         FinancePersonStatements.build("عبده مهدي", "YER", listOf(debt()), listOf(payment(amount = 100001)), now)
     }
+    @Test fun dateRangeKeepsOpeningBalanceAndOnlyInPeriodEvents() {
+        val before = debt(at = now - 20_000, principal = 90_000)
+        val inside = debt(id = 2, at = now - 10_000, principal = 40_000)
+        val after = debt(id = 3, at = now - 1_000, principal = 70_000)
+        val paidInside = payment(id = 8, debtId = 1, amount = 20_000, at = now - 15_000)
+        val statement = FinancePersonStatements.build(
+            "عبده مهدي", "YER", listOf(before, inside, after), listOf(paidInside), now,
+            startInclusive = now - 12_000, endExclusive = now - 500
+        )
+        assertEquals(1, statement.lines.size)
+        assertEquals("عملية #2", statement.lines.single().reference)
+        assertEquals(BigInteger.valueOf(70_000), statement.openingBalance)
+        assertEquals(BigInteger.valueOf(40_000), statement.periodDebt)
+        assertEquals(BigInteger.ZERO, statement.periodPaid)
+        assertEquals(BigInteger.valueOf(110_000), statement.closingBalance)
+        assertEquals(BigInteger.valueOf(180_000), statement.outstanding)
+        assertTrue(statement.asText().contains("الرصيد قبل بداية الفترة"))
+        assertTrue(statement.asText().contains("الرصيد في نهاية الفترة"))
+    }
+
+    @Test fun dateRangeUsesStartInclusiveAndEndExclusiveBoundaries() {
+        val atStart = debt(at = now - 10_000)
+        val atEnd = debt(id = 2, at = now - 5_000)
+        val statement = FinancePersonStatements.build(
+            "عبده مهدي", "YER", listOf(atStart, atEnd), emptyList(), now,
+            startInclusive = now - 10_000, endExclusive = now - 5_000
+        )
+        assertEquals(listOf("عملية #1"), statement.lines.map { it.reference })
+        assertEquals(BigInteger.ZERO, statement.openingBalance)
+        assertEquals(BigInteger.valueOf(100_000), statement.closingBalance)
+    }
+
 }
