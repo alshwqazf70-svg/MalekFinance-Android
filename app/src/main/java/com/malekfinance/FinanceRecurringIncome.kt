@@ -78,7 +78,7 @@ interface FinanceRecurringIncomeEntryDao {
 
 object FinanceRecurringIncomePolicy {
     fun firstDueAt(now: Long, frequency: String, anchorDay: Int): Long? {
-        val calendar = Calendar.getInstance().apply { timeInMillis = now }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = now }
         when (frequency) {
             "WEEKLY" -> return now
             "MONTHLY" -> {
