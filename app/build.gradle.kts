@@ -13,7 +13,7 @@ val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKe
 
 android {
     namespace = "com.malekfinance"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.malekfinance"
         minSdk = 23
