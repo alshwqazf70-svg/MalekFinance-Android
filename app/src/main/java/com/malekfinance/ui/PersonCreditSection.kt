@@ -113,7 +113,7 @@ internal fun PersonCreditSection(
         OutlinedTextField(amount, { amount = it }, label = { Text("مبلغ الشراء بالدين") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         Text("محفظة مرجعية للعملة فقط؛ لا يزيد رصيدها ولا ينقص عند الشراء.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
         wallets.forEach { w -> FilterChip(selected = wallet?.id == w.id, onClick = { walletId = w.id }, enabled = !busy, label = { Text("${w.name} (${w.currencyCode})") }) }
-        Text(if (customAt == null) "التاريخ والوقت: يُسجَّلان تلقائياً عند الحفظ (توقيت صنعاء)." else FinancePersonStatements.dateTime(customAt!!), color = FinanceColors.Accent)
+        Text(if (customAt == null) "التاريخ والوقت: يُسجَّلان تلقائياً عند الحفظ." else FinancePersonStatements.dateTime(customAt!!), color = FinanceColors.Accent)
         Row {
             TextButton(enabled = !busy, onClick = {
                 val cal = FinanceTime.calendar().apply { timeInMillis = customAt ?: System.currentTimeMillis() }
