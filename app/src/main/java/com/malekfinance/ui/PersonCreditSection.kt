@@ -48,6 +48,8 @@ internal fun PersonCreditSection(
     var status by remember { mutableStateOf("") }
     var statementText by remember { mutableStateOf<String?>(null) }
     var settlementRequest by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var statementStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var statementEndExclusive by rememberSaveable { mutableStateOf<Long?>(null) }
     val accounts = debts.filter { it.debtType == "OWED_BY_ME" }.map {
         FinancePersonStatements.normalizePerson(it.personName) to it.currencyCode
     }.distinct().sortedWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
@@ -149,11 +151,37 @@ internal fun PersonCreditSection(
         if (account == null) Text("لا يوجد حساب مستحق عليك بعد.", color = FinanceColors.TextSecondary)
         else {
             Text("تُجمع الأسماء المتطابقة فقط بعد إزالة المسافات الزائدة. لا تُخلط العملات أو حسابات «لي عنده».", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
-            OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(enabled = !busy, onClick = {
+                    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = statementStart ?: System.currentTimeMillis() }
+                    DatePickerDialog(context, { _, year, month, day ->
+                        cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
+                        statementStart = cal.timeInMillis
+                    }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                }) { Text("من تاريخ") }
+                TextButton(enabled = !busy, onClick = {
+                    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = statementEndExclusive?.minus(1) ?: System.currentTimeMillis() }
+                    DatePickerDialog(context, { _, year, month, day ->
+                        cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
+                        cal.add(Calendar.DAY_OF_YEAR, 1)
+                        statementEndExclusive = cal.timeInMillis
+                    }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+                }) { Text("إلى تاريخ") }
+                TextButton(enabled = !busy, onClick = { statementStart = null; statementEndExclusive = null }) { Text("كل المدة") }
+            }
+            Text(
+                if (statementStart == null && statementEndExclusive == null) "الفترة: كامل السجل"
+                else "من ${statementStart?.let { FinancePersonStatements.dateTime(it) } ?: "البداية"} إلى ${statementEndExclusive?.let { FinancePersonStatements.dateTime(it - 1) } ?: "النهاية"}",
+                color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(enabled = !busy && (statementStart == null || statementEndExclusive == null || statementEndExclusive!! > statementStart!!), modifier = Modifier.fillMaxWidth(), onClick = {
                 busy = true
                 val selected = account
                 scope.launch {
-                    runCatching { db.withTransaction { FinancePersonStatements.build(selected.first, selected.second, db.debtDao().observeAll().first(), db.debtPaymentDao().observeAll().first()).asText() } }
+                    runCatching { db.withTransaction { FinancePersonStatements.build(
+                        selected.first, selected.second, db.debtDao().observeAll().first(), db.debtPaymentDao().observeAll().first(),
+                        startInclusive = statementStart, endExclusive = statementEndExclusive
+                    ).asText() } }
                         .onSuccess { statementText = it }
                         .onFailure { status = "تعذر إعداد كشف متسق؛ راجع تواريخ السجلات والدفعات." }
                     busy = false
