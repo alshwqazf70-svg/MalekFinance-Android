@@ -117,7 +117,7 @@ object VoiceTransactionParser {
             amount = amount,
             kind = kind,
             category = category,
-            description = if (creditPurchase) "شراء آجل: " + (if (category == "قات") "قات" else description) else description,
+            description = if (creditPurchase) "شراء آجل: " + extractCreditPurchaseDescription(normalized, extractCreditPersonName(normalized)) else description,
             command = command,
             queryPeriod = detectPeriod(lower),
             relativeDayOffset = detectRelativeDay(lower),
@@ -136,7 +136,7 @@ object VoiceTransactionParser {
         containsAny(text, repaymentPhrases + collectionPhrases) -> VoiceCommandType.DEBT_PAYMENT_DRAFT
         containsAny(text, listOf("حوّل", "حول", "تحويل", "انقل")) && containsAny(text, listOf("من")) && containsAny(text, listOf("إلى", "الى")) -> VoiceCommandType.TRANSFER_DRAFT
         isExplicitCreditPurchase(text) || isShortCreditPurchase(text) -> VoiceCommandType.DEBT_CREATE_DRAFT
-        containsAny(text, listOf("أعطيت", "اعطيت", "أقرضت", "اقرضت", "سلفت", "استلفت", "اقترضت", "أخذت قرض", "اخذت قرض")) -> VoiceCommandType.DEBT_CREATE_DRAFT
+        containsAny(text, listOf("أعطيت", "اعطيت", "أقرضت", "اقرضت", "سلفت", "استلفت", "اقترضت", "تدينت", "تديّنت", "أخذت قرض", "اخذت قرض")) -> VoiceCommandType.DEBT_CREATE_DRAFT
         containsAny(text, listOf("ما الفواتير المستحقة", "ما علي من فواتير", "الفواتير القادمة", "متى الفاتورة القادمة", "ما هي الفواتير")) -> VoiceCommandType.UPCOMING_BILLS_QUERY
         containsAny(text, listOf("سدد فاتورة", "سدد الفاتورة", "ادفع فاتورة", "ادفع الفاتورة", "دفع فاتورة", "دفع الفاتورة")) -> VoiceCommandType.BILL_PAYMENT_DRAFT
         containsAny(text, listOf("كم ادخرت", "كم ادخاري", "كم وفرت", "رصيد الادخار", "رصيد التوفير")) -> VoiceCommandType.SAVINGS_BALANCE_QUERY
@@ -153,12 +153,35 @@ object VoiceTransactionParser {
     }
 
 
-    private fun creditNegated(text: String) = Regex("""(?:^|\s)(?:ما|لم|لا)\s""").containsMatchIn(text)
-    private fun isExplicitCreditPurchase(text: String): Boolean =
-        !creditNegated(text) && (Regex("""(?<![\p{L}])قات(?![\p{L}])""").containsMatchIn(text) ||
-            containsAny(text, listOf("اشتريت", "شريت", "شراء"))) &&
-            containsAny(text, listOf("بالدين", "على الحساب", "عالحساب", "آجل", "اجل", "تدينت", "تديّنت", "سجل علي", "سجّل علي")) &&
-            !containsAny(text, listOf("استلفت", "اقترضت", "قرض", "سلفت"))
+    private fun creditNegated(text: String) =
+        Regex("""(?:^|\s)(?:ما|لم|لا)\s""").containsMatchIn(text)
+
+    private fun hasCreditMarker(text: String): Boolean = containsAny(
+        text, listOf("بالدين", "على الحساب", "عالحساب", "آجل", "اجل", "تدينت", "تديّنت", "سجل علي", "سجّل علي")
+    )
+
+    private fun isBorrowedCashPhrase(text: String): Boolean = containsAny(
+        text, listOf("استلفت", "اقترضت", "قرض", "أخذت قرض", "اخذت قرض", "سلفت من")
+    )
+
+    private fun hasItemAfterBorrowingFromPerson(text: String): Boolean {
+        val tail = Regex("""(?:تدينت|تديّنت)\s+من\s+(.+)$""").find(text)?.groupValues?.get(1)
+            ?: return false
+        val itemTail = tail
+            .replace(Regex("""\b(?:بمبلغ|مبلغ|بقيمة|قيمة)\b.*$"""), " ")
+            .replace(digitAmount, " ")
+            .replace(spokenNumberPattern, " ")
+            .replace(Regex("""\b(?:ريال|ريالات|ر\.ي|اليوم|أمس|امس)\b.*$"""), " ")
+            .trim()
+        // This word order is only unambiguous with a two-word seller followed by an item.
+        return itemTail.split(Regex("""\s+""")).filter { it.isNotBlank() }.size >= 3
+    }
+
+    private fun isExplicitCreditPurchase(text: String): Boolean {
+        if (creditNegated(text) || isBorrowedCashPhrase(text) || !hasCreditMarker(text)) return false
+        val hasPurchaseVerb = containsAny(text, listOf("اشتريت", "شريت", "شراء", "أخذت", "اخذت"))
+        return hasPurchaseVerb || hasItemAfterBorrowingFromPerson(text)
+    }
 
     private fun isShortCreditPurchase(text: String): Boolean =
         !creditNegated(text) && Regex("""^.+?\s+حق\s+قات\s+.+$""").matches(text) &&
@@ -168,13 +191,39 @@ object VoiceTransactionParser {
         val tail = Regex("""(?:من|عند)\s+(.+)$""").find(text)?.groupValues?.get(1)
             ?: Regex("""حق\s+قات\s+(.+)$""").find(text)?.groupValues?.get(1)
             ?: return null
+        val sellerTail = if (Regex("""(?:تدينت|تديّنت)\s+من\s+""").containsMatchIn(text)) {
+            val words = tail.split(Regex("""\s+""")).filter { it.isNotBlank() }
+            if (words.size >= 3) words.take(2).joinToString(" ") else tail
+        } else tail
         val stops = listOfNotNull(
-            digitAmount.find(tail)?.range?.first,
-            spokenNumberPattern.find(tail)?.range?.first,
-            Regex("""(?:^|\s)(?:قات|حق|بألف|بالف|ريال|بالدين|اليوم|أمس|امس|اول|أول)(?:\s|$)""").find(tail)?.range?.first
+            digitAmount.find(sellerTail)?.range?.first,
+            spokenNumberPattern.find(sellerTail)?.range?.first,
+            Regex("""(?:^|\s)(?:قات|حق|بألف|بالف|ريال|ريالات|ر\.ي|بالدين|على الحساب|عالحساب|آجل|اجل|بمبلغ|مبلغ|بقيمة|قيمة|اليوم|أمس|امس|اول|أول)(?:\s|$)""").find(sellerTail)?.range?.first
         )
-        return tail.take(stops.minOrNull() ?: tail.length).trim().trim('،', ',', '.', '؟', '?')
+        return sellerTail.take(stops.minOrNull() ?: sellerTail.length).trim().trim('،', ',', '.', '؟', '?')
             .replace(Regex("""\s+"""), " ").ifBlank { null }
+    }
+
+    private fun extractCreditPurchaseDescription(text: String, sellerName: String?): String {
+        var value = text
+        sellerName?.takeIf { it.isNotBlank() }?.let { value = value.replaceFirst(it, " ") }
+        value = value
+            .replace(Regex("""(?:تدينت|تديّنت)\s+من"""), " ")
+            .replace(Regex("""(?:اشتريت|شريت|شراء|أخذت|اخذت)"""), " ")
+            .replace(Regex("""(?:بالدين|على الحساب|عالحساب|آجل|اجل|سجل علي|سجّل علي)"""), " ")
+            .replace(Regex("""(?:بمبلغ|مبلغ|بقيمة|قيمة)"""), " ")
+            .replace(digitAmount, " ")
+            .replace(spokenNumberPattern, " ")
+            .replace(Regex("""(?:ريال|ريالات|ر\.ي|من|عند|حق|اليوم|أمس|امس)"""), " ")
+            .replace(Regex("""[،,.؟?]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (value.isBlank() && Regex("""(?:تدينت|تديّنت)\s+من\s+""").containsMatchIn(text)) {
+            val tail = Regex("""(?:تدينت|تديّنت)\s+من\s+(.+)$""").find(text)?.groupValues?.get(1).orEmpty()
+            val words = tail.split(Regex("""\s+""")).filter { it.isNotBlank() }
+            if (words.size >= 3) value = words.drop(2).joinToString(" ")
+        }
+        return value.ifBlank { "مشتريات" }
     }
 
     private fun detectDebtPaymentDirection(text: String): String? {
@@ -188,7 +237,7 @@ object VoiceTransactionParser {
     }
 
     private fun detectDebtType(text: String): String? = when {
-        containsAny(text, listOf("استلفت", "اقترضت", "سلفت من", "أخذت قرض", "اخذت قرض")) -> "OWED_BY_ME"
+        containsAny(text, listOf("استلفت", "اقترضت", "سلفت من", "تدينت", "تديّنت", "أخذت قرض", "اخذت قرض")) -> "OWED_BY_ME"
         containsAny(text, listOf("أعطيت", "اعطيت", "أقرضت", "اقرضت", "سلفت")) -> "OWED_TO_ME"
         else -> null
     }
@@ -197,7 +246,7 @@ object VoiceTransactionParser {
         val queryMatch = Regex("""(?:عند|لدى)\s+([^؟،,]+)""").find(text)
         if (queryMatch != null) return queryMatch.groupValues[1].trim().trimEnd('؟', '?', '.', '،', ',').ifBlank { null }
         // Capture the full name, not its first token. Never strip an actual initial ل (لؤي).
-        val tail = Regex("""(?:استلفت|اقترضت|سلفت)\s+من\s+(.+)$""").find(text)?.groupValues?.get(1)
+        val tail = Regex("""(?:استلفت|اقترضت|سلفت|تدينت|تديّنت)\s+من\s+(.+)$""").find(text)?.groupValues?.get(1)
             ?: Regex("""(?:أعطيت|اعطيت|أقرضت|اقرضت|سلفت)\s+(?:لـ)?(.+)$""").find(text)?.groupValues?.get(1)
             ?: Regex("""(?:حصلت دين من|تحصيل دين من|استلمت سداد من|حصلت دين|تحصيل دين|سددت دين|سدد الدين|سدد دين|سداد دين|دفعت دين)\s+(.+)$""").find(text)?.groupValues?.get(1)
             ?: return null
