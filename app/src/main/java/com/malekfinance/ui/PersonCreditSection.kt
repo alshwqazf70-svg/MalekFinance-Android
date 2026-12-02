@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import com.malekfinance.*
 import java.util.Calendar
-import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -113,10 +112,10 @@ internal fun PersonCreditSection(
         OutlinedTextField(amount, { amount = it }, label = { Text("مبلغ الشراء بالدين") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
         Text("محفظة مرجعية للعملة فقط؛ لا يزيد رصيدها ولا ينقص عند الشراء.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
         wallets.forEach { w -> FilterChip(selected = wallet?.id == w.id, onClick = { walletId = w.id }, enabled = !busy, label = { Text("${w.name} (${w.currencyCode})") }) }
-        Text(if (customAt == null) "التاريخ والوقت: يُسجَّلان تلقائياً عند الحفظ (توقيت عدن)." else FinancePersonStatements.dateTime(customAt!!), color = FinanceColors.Accent)
+        Text(if (customAt == null) "التاريخ والوقت: يُسجَّلان تلقائياً عند الحفظ (توقيت صنعاء)." else FinancePersonStatements.dateTime(customAt!!), color = FinanceColors.Accent)
         Row {
             TextButton(enabled = !busy, onClick = {
-                val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = customAt ?: System.currentTimeMillis() }
+                val cal = FinanceTime.calendar().apply { timeInMillis = customAt ?: System.currentTimeMillis() }
                 DatePickerDialog(context, { _, year, month, day ->
                     cal.set(year, month, day)
                     TimePickerDialog(context, { _, hour, minute ->
@@ -153,14 +152,14 @@ internal fun PersonCreditSection(
             Text("تُجمع الأسماء المتطابقة فقط بعد إزالة المسافات الزائدة. لا تُخلط العملات أو حسابات «لي عنده».", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = {
-                    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = statementStart ?: System.currentTimeMillis() }
+                    val cal = FinanceTime.calendar().apply { timeInMillis = statementStart ?: System.currentTimeMillis() }
                     DatePickerDialog(context, { _, year, month, day ->
                         cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
                         statementStart = cal.timeInMillis
                     }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
                 }) { Text("من تاريخ") }
                 TextButton(enabled = !busy, onClick = {
-                    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = statementEndExclusive?.minus(1) ?: System.currentTimeMillis() }
+                    val cal = FinanceTime.calendar().apply { timeInMillis = statementEndExclusive?.minus(1) ?: System.currentTimeMillis() }
                     DatePickerDialog(context, { _, year, month, day ->
                         cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
                         cal.add(Calendar.DAY_OF_YEAR, 1)
