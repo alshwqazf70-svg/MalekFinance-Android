@@ -209,12 +209,12 @@ object VoiceTransactionParser {
         sellerName?.takeIf { it.isNotBlank() }?.let { value = value.replaceFirst(it, " ") }
         value = value
             .replace(Regex("""(?:تدينت|تديّنت)\s+من"""), " ")
-            .replace(Regex("""(?<![\\p{L}])(?:اشتريت|شريت|شراء|أخذت|اخذت)(?![\\p{L}])"""), " ")
-            .replace(Regex("""(?<![\\p{L}])(?:بالدين|على الحساب|عالحساب|آجل|اجل|سجل علي|سجّل علي)(?![\\p{L}])"""), " ")
-            .replace(Regex("""(?<![\\p{L}])(?:بمبلغ|مبلغ|بقيمة|قيمة)(?![\\p{L}])"""), " ")
+            .replace(Regex("""(?<![\p{L}])(?:اشتريت|شريت|شراء|أخذت|اخذت)(?![\p{L}])"""), " ")
+            .replace(Regex("""(?<![\p{L}])(?:بالدين|على الحساب|عالحساب|آجل|اجل|سجل علي|سجّل علي)(?![\p{L}])"""), " ")
+            .replace(Regex("""(?<![\p{L}])(?:بمبلغ|مبلغ|بقيمة|قيمة)(?![\p{L}])"""), " ")
             .replace(digitAmount, " ")
             .replace(spokenNumberPattern, " ")
-            .replace(Regex("""(?<![\\p{L}])(?:ريال|ريالات|ر\\.ي|من|عند|حق|اليوم|أمس|امس)(?![\\p{L}])"""), " ")
+            .replace(Regex("""(?<![\p{L}])(?:ريال|ريالات|ر\.ي|من|عند|حق|اليوم|أمس|امس)(?![\p{L}])"""), " ")
             .replace(Regex("""[،,.؟?]"""), " ")
             .replace(Regex("""\s+"""), " ")
             .trim()
