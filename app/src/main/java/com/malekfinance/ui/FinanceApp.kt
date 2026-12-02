@@ -1172,7 +1172,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         }
                         Text("اليوم والتاريخ والوقت: " + com.malekfinance.FinancePersonStatements.dateTime(debtCreatedAt) + " (" + com.malekfinance.FinanceTime.DISPLAY_NAME + ")", color = FinanceColors.Accent, style = MaterialTheme.typography.bodySmall)
                         TextButton(enabled = !isDebtSaving, onClick = {
-                            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = debtCreatedAt }
+                            val cal = com.malekfinance.FinanceTime.calendar().apply { timeInMillis = debtCreatedAt }
                             android.app.DatePickerDialog(context, { _, year, month, day ->
                                 cal.set(year, month, day)
                                 android.app.TimePickerDialog(context, { _, hour, minute ->
