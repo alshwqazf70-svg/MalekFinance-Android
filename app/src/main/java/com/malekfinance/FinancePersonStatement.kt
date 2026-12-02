@@ -24,7 +24,7 @@ data class FinancePersonStatement(
     val totalPaid: BigInteger,
     val outstanding: BigInteger,
     val generatedAt: Long,
-    val timeZoneId: String = FinanceTime.ZONE_ID,
+    val timeZoneId: String = TimeZone.getDefault().id,
     val startInclusive: Long? = null,
     val endExclusive: Long? = null,
     val openingBalance: BigInteger = BigInteger.ZERO,
@@ -38,7 +38,6 @@ data class FinancePersonStatement(
         appendLine("الشخص: $person")
         appendLine(if (debtType == "OWED_BY_ME") "الاتجاه: مبالغ مستحقة عليّ لهذا الشخص" else "الاتجاه: مبالغ مستحقة لي على هذا الشخص")
         appendLine("العملة: $currency — لا يشمل أي عملة أخرى")
-        appendLine("التوقيت: ${FinanceTime.DISPLAY_NAME}")
         appendLine("أُعدّ الكشف: ${FinancePersonStatements.dateTime(generatedAt, timeZoneId)}")
         if (startInclusive != null && endExclusive != null) {
             appendLine("الفترة: ${FinancePersonStatements.dateTime(startInclusive, timeZoneId)} إلى ${FinancePersonStatements.dateTime(endExclusive - 1, timeZoneId)}")
@@ -68,7 +67,7 @@ data class FinancePersonStatement(
 object FinancePersonStatements {
     fun normalizePerson(value: String) = value.trim().replace(Regex("\\s+"), " ")
 
-    fun dateTime(timestamp: Long, zone: String = FinanceTime.ZONE_ID): String {
+    fun dateTime(timestamp: Long, zone: String = TimeZone.getDefault().id): String {
         val timeZone = TimeZone.getTimeZone(zone)
         val day = SimpleDateFormat("EEEE", Locale("ar")).apply { this.timeZone = timeZone }.format(Date(timestamp))
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).apply { this.timeZone = timeZone }.format(Date(timestamp))
@@ -110,7 +109,6 @@ object FinancePersonStatements {
         require(person.isNotBlank())
         require(currencyCode in setOf("YER", "USD", "SAR", "AED"))
         require(debtType == "OWED_BY_ME" || debtType == "OWED_TO_ME")
-        require(zone == FinanceTime.ZONE_ID)
         require((startInclusive == null) == (endExclusive == null))
         if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
