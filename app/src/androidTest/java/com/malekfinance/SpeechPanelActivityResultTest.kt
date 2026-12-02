@@ -63,7 +63,7 @@ class SpeechPanelActivityResultTest {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides provider, LocalLifecycleOwner provides owner) {
-                FinanceTheme { TextCommandPanel(true, results::add) { SpeechCapabilities(29, true, false) } }
+                FinanceTheme { TextCommandPanel(true, results::add) { SpeechCapabilities(29, true) } }
             }
         }
         composeRule.onNodeWithText("ابدأ التحدث").performClick()
@@ -71,6 +71,8 @@ class SpeechPanelActivityResultTest {
         assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, provider.input!!.action)
         assertEquals("ar-YE", provider.input!!.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
         assertFalse(provider.input!!.hasExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE))
+        composeRule.onNodeWithText("التعرف المحلي المباشر (اختياري)").assertDoesNotExist()
+        composeRule.onNodeWithText("تفضيل عدم الاتصال لواجهة الهاتف (اختياري)").assertDoesNotExist()
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         restoration.emulateSavedInstanceStateRestore()
         composeRule.runOnIdle {
@@ -88,7 +90,7 @@ class SpeechPanelActivityResultTest {
         val results = mutableListOf<String>()
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides provider) {
-                FinanceTheme { TextCommandPanel(true, results::add) { SpeechCapabilities(29, true, false) } }
+                FinanceTheme { TextCommandPanel(true, results::add) { SpeechCapabilities(29, true) } }
             }
         }
         composeRule.onNodeWithText("ابدأ التحدث").performClick()
