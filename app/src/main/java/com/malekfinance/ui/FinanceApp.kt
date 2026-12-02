@@ -1726,6 +1726,8 @@ private fun ReportsLandingScreen(
                                 selectedRange = range
                                 customStartMillis = null
                                 customEndExclusive = null
+                                customStartText = ""
+                                customEndText = ""
                                 customRangeStatus = ""
                             },
                             label = { Text(label) }
@@ -1811,6 +1813,8 @@ private fun ReportsLandingScreen(
                     TextButton(onClick = {
                         customStartMillis = null
                         customEndExclusive = null
+                        customStartText = ""
+                        customEndText = ""
                         customRangeStatus = "تم إلغاء الفترة المخصصة والعودة إلى الفترة السريعة المختارة."
                     }) { Text("إلغاء الفترة المخصصة") }
                 }
