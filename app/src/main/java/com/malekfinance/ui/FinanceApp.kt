@@ -1536,6 +1536,8 @@ private fun ReportsLandingScreen(
     var customRangeStatus by remember { mutableStateOf("") }
     var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRange by remember { mutableStateOf(FinanceReportRange.MONTHLY) }
+    var reportCategoryQuery by rememberSaveable { mutableStateOf("") }
+    var reportNewestFirst by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(wallets) {
         if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = wallets.first().id
     }
@@ -1543,7 +1545,17 @@ private fun ReportsLandingScreen(
     fun exportReport(uri: android.net.Uri?, format: String) {
         val selected = wallet ?: return
         if (uri == null || reportBusy) return
-        val rows = transactions.filter { row -> row.walletId == selected.id && row.currencyCode == selected.currencyCode && (customStartMillis == null || row.createdAt >= customStartMillis!!) && (customEndExclusive == null || row.createdAt < customEndExclusive!!) }
+        val rows = transactions.filter { row ->
+            row.walletId == selected.id && row.currencyCode == selected.currencyCode &&
+                (customStartMillis == null || row.createdAt >= customStartMillis!!) &&
+                (customEndExclusive == null || row.createdAt < customEndExclusive!!) &&
+                (reportCategoryQuery.isBlank() ||
+                    row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
+                    row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
+        }.let { matching ->
+            if (reportNewestFirst) matching.sortedByDescending { it.createdAt }
+            else matching.sortedBy { it.createdAt }
+        }
         reportBusy = true
         scope.launch {
             try {
@@ -1785,6 +1797,59 @@ private fun ReportsLandingScreen(
                         Text(item.category + ": " + reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
                     }
                 }
+            }
+            item {
+                Text("البحث في العمليات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = reportCategoryQuery,
+                    onValueChange = { reportCategoryQuery = it.take(100) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("التصنيف أو السلعة، مثل البقالة أو الخبز") },
+                    supportingText = { Text("يبحث في اسم التصنيف ووصف العملية، ضمن المحفظة والفترة المحددتين.") }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = reportNewestFirst, onClick = { reportNewestFirst = true }, label = { Text("الأحدث أولاً") })
+                    FilterChip(selected = !reportNewestFirst, onClick = { reportNewestFirst = false }, label = { Text("الأقدم أولاً") })
+                    TextButton(onClick = { reportCategoryQuery = "" }) { Text("مسح البحث") }
+                }
+                val matchingRows = transactions.filter { row ->
+                    row.walletId == wallet.id && row.currencyCode == wallet.currencyCode &&
+                        (customStartMillis == null || row.createdAt >= customStartMillis!!) &&
+                        (customEndExclusive == null || row.createdAt < customEndExclusive!!) &&
+                        (reportCategoryQuery.isBlank() ||
+                            row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
+                            row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
+                }.let { rows ->
+                    if (reportNewestFirst) rows.sortedByDescending { it.createdAt }
+                    else rows.sortedBy { it.createdAt }
+                }
+                Text("عدد العمليات المطابقة: " + matchingRows.size, color = FinanceColors.TextSecondary)
+                if (matchingRows.isEmpty()) {
+                    Text("لا توجد عمليات مطابقة. جرّب كلمة أخرى أو امسح البحث.", color = FinanceColors.TextSecondary)
+                } else {
+                    matchingRows.take(100).forEach { row ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Text(row.category + " — " + row.note, fontWeight = FontWeight.Medium)
+                            Text(
+                                com.malekfinance.FinancePersonStatements.dateTime(row.createdAt) +
+                                    " · " + row.kind + " · " +
+                                    reportMoney(java.math.BigInteger.valueOf(row.amountMinor), row.currencyCode),
+                                color = FinanceColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        HorizontalDivider(color = FinanceColors.SurfaceElevated)
+                    }
+                    if (matchingRows.size > 100) {
+                        Text("تُعرض أول 100 عملية على الشاشة، ويشمل التصدير كل النتائج المطابقة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    "ملفات CSV وExcel وPDF ستستخدم البحث والفترة والترتيب الحالي.",
+                    color = FinanceColors.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
             item {
                 Text("توزيع المصروفات حسب التصنيف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
