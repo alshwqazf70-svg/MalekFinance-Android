@@ -1714,7 +1714,7 @@ private fun ReportsLandingScreen(
                         FinanceReportRange.YEARLY to "سنوي"
                     ).forEach { (range, label) ->
                         FilterChip(
-                            selected = selectedRange == range,
+                            selected = customStartMillis == null && customEndExclusive == null && selectedRange == range,
                             onClick = {
                                 selectedRange = range
                                 customStartMillis = null
