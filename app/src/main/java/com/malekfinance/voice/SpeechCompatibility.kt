@@ -1,20 +1,14 @@
 package com.malekfinance.voice
 
 /** Android-free decisions, exercised for every supported API level without a virtual device. */
-enum class SpeechRoute { ACTIVITY, ON_DEVICE, UNAVAILABLE }
+enum class SpeechRoute { ACTIVITY, UNAVAILABLE }
 
-data class SpeechCapabilities(val sdk: Int, val activityAvailable: Boolean, val onDeviceAvailable: Boolean)
+data class SpeechCapabilities(val sdk: Int, val activityAvailable: Boolean)
 
 object SpeechRoutePolicy {
-    fun select(capabilities: SpeechCapabilities, preferOnDevice: Boolean = false): SpeechRoute = with(capabilities) {
-        val local = sdk >= 31 && onDeviceAvailable
-        when {
-            preferOnDevice && local -> SpeechRoute.ON_DEVICE
-            activityAvailable -> SpeechRoute.ACTIVITY // Includes the proven Note 9 / API29 flow.
-            local -> SpeechRoute.ON_DEVICE
-            else -> SpeechRoute.UNAVAILABLE
-        }
-    }
+    /** The app deliberately exposes no on-device/local recognition route. */
+    fun select(capabilities: SpeechCapabilities): SpeechRoute =
+        if (capabilities.activityAvailable) SpeechRoute.ACTIVITY else SpeechRoute.UNAVAILABLE
 }
 
 enum class SpeechActivityStatus { OK, CANCELLED, NO_MATCH, AUDIO_ERROR, CLIENT_ERROR, NETWORK_ERROR, SERVER_ERROR, UNKNOWN_ERROR }
