@@ -1562,9 +1562,9 @@ private fun ReportsLandingScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         when (format) {
-                            "CSV" -> FinanceReportExporter.writeCsv(output, selected, rows)
-                            "Excel" -> FinanceReportExporter.writeXlsx(output, selected, rows)
-                            "PDF" -> FinanceReportExporter.writePdf(output, selected, rows)
+                            "CSV" -> FinanceReportExporter.writeCsv(output, selected, rows, reportNewestFirst)
+                            "Excel" -> FinanceReportExporter.writeXlsx(output, selected, rows, reportNewestFirst)
+                            "PDF" -> FinanceReportExporter.writePdf(output, selected, rows, reportNewestFirst)
                         }
                     } ?: error("Unable to open output")
                 }
