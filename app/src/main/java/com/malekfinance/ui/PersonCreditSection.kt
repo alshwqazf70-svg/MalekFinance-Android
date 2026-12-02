@@ -174,7 +174,7 @@ internal fun PersonCreditSection(
                 else "من ${statementStart?.let { FinancePersonStatements.dateTime(it) } ?: "البداية"} إلى ${statementEndExclusive?.let { FinancePersonStatements.dateTime(it - 1) } ?: "النهاية"}",
                 color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall
             )
-            OutlinedButton(enabled = !busy && (statementStart == null || statementEndExclusive == null || statementEndExclusive!! > statementStart!!), modifier = Modifier.fillMaxWidth(), onClick = {
+            OutlinedButton(enabled = !busy && ((statementStart == null && statementEndExclusive == null) || (statementStart != null && statementEndExclusive != null && statementEndExclusive!! > statementStart!!)), modifier = Modifier.fillMaxWidth(), onClick = {
                 busy = true
                 val selected = account
                 scope.launch {
