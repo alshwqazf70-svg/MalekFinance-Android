@@ -24,7 +24,13 @@ data class FinancePersonStatement(
     val totalPaid: BigInteger,
     val outstanding: BigInteger,
     val generatedAt: Long,
-    val timeZoneId: String
+    val timeZoneId: String,
+    val startInclusive: Long? = null,
+    val endExclusive: Long? = null,
+    val openingBalance: BigInteger = BigInteger.ZERO,
+    val periodDebt: BigInteger = totalDebt,
+    val periodPaid: BigInteger = totalPaid,
+    val closingBalance: BigInteger = outstanding
 ) {
     fun asText(): String = buildString {
         appendLine("MK Finance — كشف حساب ديون ومشتريات آجلة")
@@ -33,7 +39,10 @@ data class FinancePersonStatement(
         appendLine("العملة: $currency — لا يشمل أي عملة أخرى")
         appendLine("التوقيت: $timeZoneId")
         appendLine("أُعدّ الكشف: ${FinancePersonStatements.dateTime(generatedAt, timeZoneId)}")
-        appendLine("يشمل جميع سجلات هذا الشخص بهذه العملة، بما فيها المسددة والقروض إن وُجدت.")
+        if (startInclusive != null && endExclusive != null) {
+            appendLine("الفترة: ${FinancePersonStatements.dateTime(startInclusive, timeZoneId)} إلى ${FinancePersonStatements.dateTime(endExclusive - 1, timeZoneId)}")
+            appendLine("الرصيد قبل بداية الفترة: ${amount(openingBalance)}")
+        } else appendLine("يشمل جميع سجلات هذا الشخص بهذه العملة، بما فيها المسددة والقروض إن وُجدت.")
         appendLine("────────────────────")
         lines.forEachIndexed { index, line ->
             appendLine("${index + 1}. ${FinancePersonStatements.dateTime(line.timestamp, timeZoneId)}")
@@ -44,7 +53,12 @@ data class FinancePersonStatement(
         }
         appendLine("إجمالي الديون والمشتريات: ${amount(totalDebt)}")
         appendLine("إجمالي السداد: ${amount(totalPaid)}")
-        appendLine("المتبقي عليّ: ${amount(outstanding)}")
+        appendLine("المتبقي عليّ إجمالاً: ${amount(outstanding)}")
+        if (startInclusive != null && endExclusive != null) {
+            appendLine("ديون/مشتريات داخل الفترة: ${amount(periodDebt)}")
+            appendLine("سداد داخل الفترة: ${amount(periodPaid)}")
+            appendLine("الرصيد في نهاية الفترة: ${amount(closingBalance)}")
+        }
         append("كشف من السجلات المدخلة في التطبيق، وليس إثباتاً بتحويل مصرفي أو إقراراً من الطرف الآخر.")
     }
     private fun amount(value: BigInteger) = BigDecimal(value, 2).toPlainString() + " " + currency
@@ -86,12 +100,16 @@ object FinancePersonStatements {
         debts: List<FinanceDebt>,
         payments: List<FinanceDebtPayment>,
         generatedAt: Long = System.currentTimeMillis(),
-        zone: String = "Asia/Aden"
+        zone: String = "Asia/Aden",
+        startInclusive: Long? = null,
+        endExclusive: Long? = null
     ): FinancePersonStatement {
         val person = normalizePerson(personName)
         require(person.isNotBlank())
         require(currencyCode in setOf("YER", "USD", "SAR", "AED"))
         require(zone in TimeZone.getAvailableIDs())
+        require((startInclusive == null) == (endExclusive == null))
+        if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
             normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == "OWED_BY_ME"
         }
@@ -111,13 +129,30 @@ object FinancePersonStatements {
         } + selectedPayments.map {
             Event(it.createdAt, 1, it.id, "دفعة #${it.id} / عملية #${it.debtId}", "سداد مرتبط بالسجل الأصلي", BigInteger.ZERO, BigInteger.valueOf(it.amountMinor))
         }
+        val orderedEvents = events.sortedWith(compareBy<Event> { it.at }.thenBy { it.order }.thenBy { it.id })
         var balance = BigInteger.ZERO
-        val lines = events.sortedWith(compareBy<Event> { it.at }.thenBy { it.order }.thenBy { it.id }).map {
-            balance = balance.add(it.debit).subtract(it.payment)
-            FinanceStatementLine(it.at, it.ref, it.description, it.debit, it.payment, balance)
+        var openingBalance = BigInteger.ZERO
+        var periodDebt = BigInteger.ZERO
+        var periodPaid = BigInteger.ZERO
+        val lines = mutableListOf<FinanceStatementLine>()
+        orderedEvents.forEach { event ->
+            balance = balance.add(event.debit).subtract(event.payment)
+            if (startInclusive != null && event.at < startInclusive) openingBalance = balance
+            val inPeriod = (startInclusive == null || event.at >= startInclusive) &&
+                (endExclusive == null || event.at < endExclusive)
+            if (inPeriod) {
+                periodDebt = periodDebt.add(event.debit)
+                periodPaid = periodPaid.add(event.payment)
+                lines += FinanceStatementLine(event.at, event.ref, event.description, event.debit, event.payment, balance)
+            }
         }
         val totalDebt = selected.fold(BigInteger.ZERO) { sum, debt -> sum.add(BigInteger.valueOf(debt.principalMinor)) }
         val totalPaid = FinanceDebtPolicy.paidAmount(selectedPayments)
-        return FinancePersonStatement(person, currencyCode, lines, totalDebt, totalPaid, totalDebt.subtract(totalPaid), generatedAt, zone)
+        val outstanding = totalDebt.subtract(totalPaid)
+        return FinancePersonStatement(
+            person, currencyCode, lines, totalDebt, totalPaid, outstanding, generatedAt, zone,
+            startInclusive, endExclusive, openingBalance, periodDebt, periodPaid,
+            if (startInclusive == null) outstanding else openingBalance.add(periodDebt).subtract(periodPaid)
+        )
     }
 }
