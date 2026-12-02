@@ -52,7 +52,7 @@ data class FinancePersonStatement(
             appendLine("الرصيد المتبقي بعد الحركة: ${amount(line.balance)}")
             appendLine("────────────────────")
         }
-        appendLine("إجمالي الديون والمشتريات: ${amount(totalDebt)}")
+        appendLine(if (debtType == "OWED_BY_ME") "إجمالي الديون والمشتريات: ${amount(totalDebt)}" else "إجمالي المبالغ المستحقة لي: ${amount(totalDebt)}")
         appendLine(if (debtType == "OWED_BY_ME") "إجمالي السداد: ${amount(totalPaid)}" else "إجمالي التحصيل: ${amount(totalPaid)}")
         appendLine(if (debtType == "OWED_BY_ME") "المتبقي عليّ إجمالاً: ${amount(outstanding)}" else "المتبقي لي إجمالاً: ${amount(outstanding)}")
         if (startInclusive != null && endExclusive != null) {
