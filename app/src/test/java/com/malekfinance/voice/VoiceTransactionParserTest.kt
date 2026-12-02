@@ -377,4 +377,48 @@ class VoiceTransactionParserTest {
         }
     }
 
+
+    @Test fun recognizesGenericCreditPurchasesAcrossDifferentGoods() {
+        val cases = listOf(
+            "اشتريت هاتف بالدين من عبده مهدي بمبلغ 50000" to ("عبده مهدي" to "هاتف"),
+            "شريت ملابس على الحساب من محمد 7000" to ("محمد" to "ملابس"),
+            "اشتريت مواد غذائية آجل من متجر النور بمبلغ 12000" to ("متجر النور" to "مواد غذائية"),
+            "اشتريت زيت وسكر على الحساب من بقالة السلام 3500" to ("بقالة السلام" to "زيت وسكر"),
+            "أخذت قات بألف ريال بالدين من عبده مهدي" to ("عبده مهدي" to "قات")
+        )
+        cases.forEach { (phrase, expected) ->
+            val parsed = VoiceTransactionParser.parse(phrase)
+            assertEquals(phrase, VoiceCommandType.DEBT_CREATE_DRAFT, parsed.command)
+            assertEquals(phrase, "OWED_BY_ME", parsed.debtType)
+            assertEquals(phrase, expected.first, parsed.debtPersonName)
+            assertEquals(phrase, true, parsed.isCreditPurchase)
+            assertEquals(phrase, false, parsed.requiresDebtClarification)
+            assertEquals(phrase, "شراء آجل: " + expected.second, parsed.description)
+        }
+    }
+
+    @Test fun interpretsTadayantWithSellerAndItemAsCreditPurchase() {
+        val parsed = VoiceTransactionParser.parse("تدينت من عبده مهدي هاتف بمبلغ 50000")
+        assertEquals(VoiceCommandType.DEBT_CREATE_DRAFT, parsed.command)
+        assertEquals("OWED_BY_ME", parsed.debtType)
+        assertEquals("عبده مهدي", parsed.debtPersonName)
+        assertEquals(true, parsed.isCreditPurchase)
+        assertEquals("شراء آجل: هاتف", parsed.description)
+    }
+
+    @Test fun cashBorrowingWithoutAnItemIsNotACreditPurchase() {
+        listOf("استلفت من أحمد 1000", "اقترضت من خالد خمسة آلاف", "تدينت من أحمد 1000").forEach { phrase ->
+            val parsed = VoiceTransactionParser.parse(phrase)
+            assertEquals(phrase, VoiceCommandType.DEBT_CREATE_DRAFT, parsed.command)
+            assertEquals(phrase, "OWED_BY_ME", parsed.debtType)
+            assertEquals(phrase, false, parsed.isCreditPurchase)
+        }
+    }
+
+    @Test fun creditPurchaseDescriptionAndSellerAreNotMixed() {
+        val parsed = VoiceTransactionParser.parse("اشتريت هاتف بالدين من عبده مهدي بمبلغ 50000")
+        assertEquals("عبده مهدي", parsed.debtPersonName)
+        assertEquals("شراء آجل: هاتف", parsed.description)
+    }
+
 }
