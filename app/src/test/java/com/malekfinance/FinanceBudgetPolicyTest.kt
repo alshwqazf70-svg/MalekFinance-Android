@@ -27,6 +27,26 @@ class FinanceBudgetPolicyTest {
     }
 
     @Test
+    fun defaultMonthWindowUsesSanaaEvenWhenDeviceTimezoneIsUtc() {
+        val original = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            val at = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(2026, Calendar.NOVEMBER, 30, 22, 0, 0)
+            }.timeInMillis
+            val window = FinanceBudgetPolicy.monthWindow(at)
+            assertEquals("2026-12", window.periodKey)
+            val start = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = window.startMillis }
+            assertEquals(1, start.get(Calendar.DAY_OF_MONTH))
+            assertEquals(Calendar.DECEMBER, start.get(Calendar.MONTH))
+            assertEquals(0, start.get(Calendar.HOUR_OF_DAY))
+        } finally {
+            TimeZone.setDefault(original)
+        }
+    }
+
+    @Test
     fun spendingIncludesOnlyMatchingExpenseCategoryCurrencyAndMonth() {
         val budget = FinanceBudget(
             categoryName = "مطاعم",
