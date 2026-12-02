@@ -1170,7 +1170,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             )
                             Text("تحديث رصيد المحفظة بأصل الدين", style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("اليوم والتاريخ والوقت: " + com.malekfinance.FinancePersonStatements.dateTime(debtCreatedAt) + " (" + com.malekfinance.FinanceTime.DISPLAY_NAME + ")", color = FinanceColors.Accent, style = MaterialTheme.typography.bodySmall)
+                        Text("اليوم والتاريخ والوقت: " + com.malekfinance.FinancePersonStatements.dateTime(debtCreatedAt), color = FinanceColors.Accent, style = MaterialTheme.typography.bodySmall)
                         TextButton(enabled = !isDebtSaving, onClick = {
                             val cal = com.malekfinance.FinanceTime.calendar().apply { timeInMillis = debtCreatedAt }
                             android.app.DatePickerDialog(context, { _, year, month, day ->
@@ -1183,7 +1183,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                                     debtCreatedAt = cal.timeInMillis
                                 }, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), true).show()
                             }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
-                        }) { Text("تعديل يوم ووقت العملية (توقيت صنعاء)") }
+                        }) { Text("تعديل يوم ووقت العملية") }
                         if (debtIsCreditPurchase) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = debtCreditConfirmed, onCheckedChange = { debtCreditConfirmed = it }, enabled = !isDebtSaving)
