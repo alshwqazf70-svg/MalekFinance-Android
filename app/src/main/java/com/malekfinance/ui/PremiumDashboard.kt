@@ -36,7 +36,7 @@ internal fun PremiumDashboard(
     onReports: () -> Unit, onMoney: () -> Unit
 ) {
     var currency by rememberSaveable { mutableStateOf("YER") }
-    var reduction by rememberSaveable { mutableStateOf(20f) }
+    var reduction by rememberSaveable { mutableFloatStateOf(20f) }
     val now = rememberFinanceClock()
     val snapshot = remember(transactions, currency, now) { FinanceInsights.snapshot(transactions, currency, now) }
     val selectedWallets = wallets.filter { it.currencyCode == currency }
