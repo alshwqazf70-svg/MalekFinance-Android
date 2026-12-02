@@ -1538,6 +1538,10 @@ private fun ReportsLandingScreen(
     var selectedRange by remember { mutableStateOf(FinanceReportRange.MONTHLY) }
     var reportCategoryQuery by rememberSaveable { mutableStateOf("") }
     var reportNewestFirst by rememberSaveable { mutableStateOf(true) }
+    val reportNow = rememberFinanceClock()
+    val reportWindow = if (customStartMillis != null && customEndExclusive != null) {
+        customStartMillis!! to customEndExclusive!!
+    } else FinanceReportAnalytics.periodWindow(selectedRange, reportNow)
     LaunchedEffect(wallets) {
         if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = wallets.first().id
     }
@@ -1547,8 +1551,7 @@ private fun ReportsLandingScreen(
         if (uri == null || reportBusy) return
         val rows = transactions.filter { row ->
             row.walletId == selected.id && row.currencyCode == selected.currencyCode &&
-                (customStartMillis == null || row.createdAt >= customStartMillis!!) &&
-                (customEndExclusive == null || row.createdAt < customEndExclusive!!) &&
+                row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
                 (reportCategoryQuery.isBlank() ||
                     row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
                     row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
@@ -1618,7 +1621,6 @@ private fun ReportsLandingScreen(
             }
         } else if (backupPassword.length < 8) exportStatus = "أدخل كلمة مرور النسخة الاحتياطية أولاً."
     }
-    val reportNow = rememberFinanceClock()
     val timeline = wallet?.let {
         FinanceReportAnalytics.timeline(transactions, it.id, it.currencyCode, selectedRange, reportNow)
     }.orEmpty()
@@ -1815,8 +1817,7 @@ private fun ReportsLandingScreen(
                 }
                 val matchingRows = transactions.filter { row ->
                     row.walletId == wallet.id && row.currencyCode == wallet.currencyCode &&
-                        (customStartMillis == null || row.createdAt >= customStartMillis!!) &&
-                        (customEndExclusive == null || row.createdAt < customEndExclusive!!) &&
+                        row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
                         (reportCategoryQuery.isBlank() ||
                             row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
                             row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
