@@ -29,7 +29,7 @@ class FinanceTimeTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
             assertTrue(FinancePersonStatements.dateTime(0L).contains("1970-01-01 03:00:00"))
-            assertEquals(0, FinanceTime.calendar(0L).get(Calendar.HOUR_OF_DAY) - 3)
+            assertEquals(3, FinanceTime.calendar(0L).get(Calendar.HOUR_OF_DAY))
         } finally {
             TimeZone.setDefault(original)
         }
