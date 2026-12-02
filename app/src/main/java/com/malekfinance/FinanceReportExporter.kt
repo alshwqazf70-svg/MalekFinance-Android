@@ -18,7 +18,7 @@ object FinanceReportExporter {
     fun writeCsv(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         output.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
         output.writer(StandardCharsets.UTF_8).use { writer ->
-            writer.appendLine("التاريخ,النوع,المبلغ,العملة,التصنيف,الوصف")
+            writer.appendLine("التاريخ (توقيت صنعاء),النوع,المبلغ,العملة,التصنيف,الوصف")
             orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = false)
                 .forEach { row ->
                     writer.appendLine(listOf(
@@ -36,7 +36,7 @@ object FinanceReportExporter {
 
     fun writeXlsx(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         val rows = buildList {
-            add(listOf("التاريخ", "النوع", "المبلغ", "العملة", "التصنيف", "الوصف"))
+            add(listOf("التاريخ (توقيت صنعاء)", "النوع", "المبلغ", "العملة", "التصنيف", "الوصف"))
             orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = false)
                 .forEach { add(listOf(dateText(it.createdAt), FinanceTransactionLabels.arabic(it.kind), decimalAmount(it.amountMinor), it.currencyCode, it.category, it.note)) }
         }
@@ -85,7 +85,7 @@ object FinanceReportExporter {
     fun writePdf(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         val rows = orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = true)
         val lines = buildList {
-            add("تقرير مالي — ${wallet.name} (${wallet.currencyCode})")
+            add("تقرير مالي — ${wallet.name} (${wallet.currencyCode}) — ${FinanceTime.DISPLAY_NAME}")
             add("عدد العمليات: ${rows.size}")
             add(" ")
             rows.forEach { add("${dateText(it.createdAt)} | ${FinanceTransactionLabels.arabic(it.kind)} | ${decimalAmount(it.amountMinor)} ${it.currencyCode} | ${it.category} | ${it.note}") }
