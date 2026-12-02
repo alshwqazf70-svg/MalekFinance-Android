@@ -37,8 +37,7 @@ object FinanceReportExporter {
     fun writeXlsx(output: OutputStream, wallet: FinanceWallet, transactions: List<FinanceTransaction>, newestFirst: Boolean? = null) {
         val rows = buildList {
             add(listOf("التاريخ", "النوع", "المبلغ", "العملة", "التصنيف", "الوصف"))
-            transactions.filter { it.walletId == wallet.id && it.currencyCode == wallet.currencyCode }
-                .sortedBy { it.createdAt }
+            orderedRows(wallet, transactions, newestFirst, defaultNewestFirst = false)
                 .forEach { add(listOf(dateText(it.createdAt), it.kind, decimalAmount(it.amountMinor), it.currencyCode, it.category, it.note)) }
         }
         ZipOutputStream(output).use { zip ->
