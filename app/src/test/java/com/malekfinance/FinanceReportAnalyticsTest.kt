@@ -6,7 +6,7 @@ import org.junit.Test
 
 class FinanceReportAnalyticsTest {
     private fun time(day: Int, month: Int = Calendar.JUNE, year: Int = 2026): Long =
-        Calendar.getInstance().apply { clear(); set(year, month, day, 12, 0, 0) }.timeInMillis
+        Calendar.getInstance(FinanceTime.timeZone()).apply { clear(); set(year, month, day, 12, 0, 0) }.timeInMillis
 
     @Test
     fun monthlyTimelineSeparatesIncomeExpenseAndCurrency() {
@@ -83,7 +83,7 @@ class FinanceReportAnalyticsTest {
     fun quickPeriodWindowHasInclusiveStartAndExclusiveFutureSafeEnd() {
         val now = time(20)
         val (start, end) = FinanceReportAnalytics.periodWindow(FinanceReportRange.MONTHLY, now)
-        val calendar = Calendar.getInstance().apply { timeInMillis = start }
+        val calendar = Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = start }
         assertEquals(1, calendar.get(Calendar.DAY_OF_MONTH))
         assertEquals(0, calendar.get(Calendar.HOUR_OF_DAY))
         assertEquals(true, end > now)
