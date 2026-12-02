@@ -14,7 +14,7 @@ An independent Arabic-first Android personal finance manager. The approved produ
 - **Language and locale:** Arabic-first, right-to-left (RTL).
 - **Default currency:** Yemeni rial (YER); the current wallet screen supports YER, USD, SAR and AED with separate balances.
 - **Platform:** Native Android; minimum Android 6.0 (API 23).
-- **Offline-first:** Core records, calculations and reports work on-device. Speech uses the installed system Activity (`ar-YE`) by default, with optional on-device recognition where supported. No model is bundled or imported; offline speech availability must be checked on the phone.
+- **Offline-first core, online speech:** Core records, calculations and reports work on-device. Speech recognition uses the phone's external system recognition Activity with `ar-YE` and depends on that provider's network connection. The app contains no on-device speech engine or bundled model.
 
 ## Product capabilities in the approved plan
 
