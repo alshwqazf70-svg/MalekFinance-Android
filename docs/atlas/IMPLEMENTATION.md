@@ -36,3 +36,11 @@ Install as a compatible signed update without uninstalling/clearing data. Confir
 - Savings, bills and recurring income/expense: unique chapter art, real record counts, collapsible creation form, consistent outlined record cards. Existing payment/withdrawal/notification/occurrence logic retained. Amount progress ratios computed from BigDecimal rather than converting money to Double.
 - Added physical-device-only workspace navigation tests (CI compilation, not emulator execution). Full `VoiceLandingScreen`, all voice files and TextCommandPanel remain byte-identical; automated SHA-256 CI guard now enforces this boundary.
 - Isolated audit after expansion: **203 passed / 0 failed in each of three timezones**. This remains a JVM shim, not Android validation. The successful initial ATLAS Android build is run `46943269375`, source `4188b2f`; expansion requires its own CI evidence.
+
+### Comprehensive expansion evidence
+
+Android CI run **46945217029** for `f49c5ef` succeeded: **222 JVM tests passed**, 23 XML reports, debug APK **18,639,138 bytes** (18.639138 MB), instrumentation compilation and lint passed. Signing/release steps skipped; no device execution. This run covers the workspace/font/journal redesign, but not the subsequent launch-theme and shared-report-card polish; those require the final run.
+
+Browser expansion now covers all five workspaces: illustrated chapter banners, six explicit demo-tool cards, wallet art, assistant review journey, Arabic decimal journal search, day/month filters, sort/clear controls and exact result summaries. Demo-only budgets/goals/bills remain explicitly labeled, not passed off as real functionality. **31 Node tests / 18 Playwright tests passed**, including every money tool at 320px with 125% text. Ten desktop/mobile screenshots are in this directory; all checked without horizontal overflow. Browser and Android are separate implementations.
+
+Launch window polished for pre-Android-12 and Android-12+ system splash: dark ink background and existing MK icon, no artificial delay, no recognition/permission/launch-intent changes. Final report controls use shared card surfaces. Full speech workspace guard still passes.

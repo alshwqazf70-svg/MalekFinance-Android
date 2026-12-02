@@ -302,3 +302,36 @@ test('Atlas color dialog and comparison fit narrow viewports and scaled text', a
   await page.getByRole('button', { name: /حديقة اليشم/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-atmosphere', 'jade');
 });
+
+test('Journal filters Arabic decimal amounts and exposes ordering without mutating finance storage', async ({ page }) => {
+  await page.getByRole('button', { name: 'العمليات', exact: true }).first().click();
+  const before = await page.evaluate(key => localStorage.getItem(key), storage);
+  await page.getByRole('button', { name: 'هذا الشهر', exact: true }).click();
+  await page.getByRole('button', { name: 'الأحدث أولاً', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'الأقدم أولاً', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'مسح الفلاتر', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'الأحدث أولاً', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'البحث في العمليات' }).fill('١٢٫٥٠');
+  await expect(page.locator('.results-count')).toContainText('0 عمليات');
+  expect(await page.evaluate(key => localStorage.getItem(key), storage)).toBe(before);
+});
+
+test('Comprehensive workspaces remain within 320px with scaled Arabic text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addStyleTag({ content: 'html{font-size:125%}' });
+  for (const name of ['العمليات', 'التقارير', 'المساعد', 'مالي']) {
+    await page.getByRole('button', { name, exact: true }).first().click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
+  }
+  for (const tool of ['المحافظ','التحويلات','دفتر الدين','الميزانيات','الادخار','الفواتير']) {
+    await page.locator('.tool-tabs').getByRole('button', { name: tool, exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tool).toBe(true);
+  }
+});
+
+test('Journal hides result-summary amounts when home privacy is active', async ({ page }) => {
+  await page.getByRole('button', { name: 'إخفاء المبالغ', exact: true }).click();
+  await page.getByRole('button', { name: 'العمليات', exact: true }).first().click();
+  await expect(page.locator('.journal-totals')).toHaveCount(0);
+  await expect(page.locator('.transaction-info').first()).toContainText('عملية مخفية');
+});

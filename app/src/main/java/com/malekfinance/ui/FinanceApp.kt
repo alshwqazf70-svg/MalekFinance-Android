@@ -1737,87 +1737,93 @@ private fun ReportsLandingScreen(
         }
         if (reportVault) {
         item {
-            Text("النسخ الاحتياطي المشفر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OutlinedTextField(
-                value = backupPassword,
-                onValueChange = { backupPassword = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                label = { Text("كلمة مرور النسخة (8 أحرف على الأقل)") }
-            )
-            OutlinedTextField(
-                value = backupPasswordConfirm,
-                onValueChange = { backupPasswordConfirm = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                label = { Text("تأكيد كلمة المرور عند إنشاء نسخة") }
-            )
-            if (backupPassword.isNotBlank() && backupPassword != backupPasswordConfirm) {
-                Text("كلمتا المرور غير متطابقتين.", color = FinanceColors.Warning)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { backupLauncher.launch("malek-finance-backup.mfb") }, enabled = !backupBusy && backupPassword.length >= 8 && backupPassword == backupPasswordConfirm) {
-                    Text(if (backupBusy) "جارٍ العمل..." else "إنشاء نسخة")
-                }
-                OutlinedButton(onClick = { showRestoreConfirmation = true }, enabled = !backupBusy && backupPassword.length >= 8) {
-                    Text("استعادة نسخة")
-                }
-            }
-            Text("النسخة مشفرة محلياً بكلمة مرور تختارها. لا تحفظ كلمة المرور في التطبيق؛ ستحتاجها عند الاستعادة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            if (showRestoreConfirmation) {
-                AlertDialog(
-                    onDismissRequest = { showRestoreConfirmation = false },
-                    title = { Text("استبدال البيانات الحالية؟") },
-                    text = { Text("ستستبدل الاستعادة بيانات التطبيق الحالية بالكامل. أنشئ نسخة احتياطية من بياناتك الحالية قبل المتابعة.") },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showRestoreConfirmation = false
-                            restoreLauncher.launch(arrayOf("application/octet-stream", "application/x-malek-finance-backup", "*/*"))
-                        }) { Text("متابعة الاستعادة") }
-                    },
-                    dismissButton = { TextButton(onClick = { showRestoreConfirmation = false }) { Text("إلغاء") } }
+            AtelierCard {
+                Text("النسخ الاحتياطي المشفر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = backupPassword,
+                    onValueChange = { backupPassword = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("كلمة مرور النسخة (8 أحرف على الأقل)") }
                 )
-            }
+                OutlinedTextField(
+                    value = backupPasswordConfirm,
+                    onValueChange = { backupPasswordConfirm = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("تأكيد كلمة المرور عند إنشاء نسخة") }
+                )
+                if (backupPassword.isNotBlank() && backupPassword != backupPasswordConfirm) {
+                    Text("كلمتا المرور غير متطابقتين.", color = FinanceColors.Warning)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { backupLauncher.launch("malek-finance-backup.mfb") }, enabled = !backupBusy && backupPassword.length >= 8 && backupPassword == backupPasswordConfirm) {
+                        Text(if (backupBusy) "جارٍ العمل..." else "إنشاء نسخة")
+                    }
+                    OutlinedButton(onClick = { showRestoreConfirmation = true }, enabled = !backupBusy && backupPassword.length >= 8) {
+                        Text("استعادة نسخة")
+                    }
+                }
+                Text("النسخة مشفرة محلياً بكلمة مرور تختارها. لا تحفظ كلمة المرور في التطبيق؛ ستحتاجها عند الاستعادة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                if (showRestoreConfirmation) {
+                    AlertDialog(
+                        onDismissRequest = { showRestoreConfirmation = false },
+                        title = { Text("استبدال البيانات الحالية؟") },
+                        text = { Text("ستستبدل الاستعادة بيانات التطبيق الحالية بالكامل. أنشئ نسخة احتياطية من بياناتك الحالية قبل المتابعة.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRestoreConfirmation = false
+                                restoreLauncher.launch(arrayOf("application/octet-stream", "application/x-malek-finance-backup", "*/*"))
+                            }) { Text("متابعة الاستعادة") }
+                        },
+                        dismissButton = { TextButton(onClick = { showRestoreConfirmation = false }) { Text("إلغاء") } }
+                    )
+                }
+        }
         }
         } else {
         item {
-            Text("التقارير حسب المحفظة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("لا نخلط العملات المختلفة؛ اختر المحفظة لعرض أرقامها وحدها.", color = FinanceColors.TextSecondary)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(wallets, key = { it.id }) { item ->
-                    FilterChip(selected = wallet?.id == item.id, onClick = { selectedWalletId = item.id }, label = { Text(item.name + " · " + item.currencyCode) })
+            AtelierCard {
+                Text("التقارير حسب المحفظة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("لا نخلط العملات المختلفة؛ اختر المحفظة لعرض أرقامها وحدها.", color = FinanceColors.TextSecondary)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(wallets, key = { it.id }) { item ->
+                        FilterChip(selected = wallet?.id == item.id, onClick = { selectedWalletId = item.id }, label = { Text(item.name + " · " + item.currencyCode) })
+                    }
                 }
-            }
+        }
         }
         if (wallet == null) {
             item { SectionCard("لا توجد محافظ", "أنشئ محفظة أولاً لبدء التقارير.") }
         } else {
             item {
-                Text("الفترة الزمنية", color = FinanceColors.TextSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        FinanceReportRange.DAILY to "يومي",
-                        FinanceReportRange.WEEKLY to "أسبوعي",
-                        FinanceReportRange.MONTHLY to "شهري",
-                        FinanceReportRange.YEARLY to "سنوي"
-                    ).forEach { (range, label) ->
-                        FilterChip(
-                            selected = customStartMillis == null && customEndExclusive == null && selectedRange == range,
-                            onClick = {
-                                selectedRange = range
-                                customStartMillis = null
-                                customEndExclusive = null
-                                customStartText = ""
-                                customEndText = ""
-                                customRangeStatus = ""
-                            },
-                            label = { Text(label) }
-                        )
+            AtelierCard {
+                    Text("الفترة الزمنية", color = FinanceColors.TextSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            FinanceReportRange.DAILY to "يومي",
+                            FinanceReportRange.WEEKLY to "أسبوعي",
+                            FinanceReportRange.MONTHLY to "شهري",
+                            FinanceReportRange.YEARLY to "سنوي"
+                        ).forEach { (range, label) ->
+                            FilterChip(
+                                selected = customStartMillis == null && customEndExclusive == null && selectedRange == range,
+                                onClick = {
+                                    selectedRange = range
+                                    customStartMillis = null
+                                    customEndExclusive = null
+                                    customStartText = ""
+                                    customEndText = ""
+                                    customRangeStatus = ""
+                                },
+                                label = { Text(label) }
+                            )
+                        }
                     }
-                }
             }
+        }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1829,159 +1835,171 @@ private fun ReportsLandingScreen(
                 }
             }
             item {
-                Text("السياق التاريخي للمحفظة · دون فلتر البحث", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    timeline.forEach { bucket ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(bucket.label, style = MaterialTheme.typography.labelMedium, color = FinanceColors.TextSecondary)
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("دخل", modifier = Modifier.width(36.dp), color = FinanceColors.Income, style = MaterialTheme.typography.labelSmall)
-                                Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
-                                    Box(Modifier.fillMaxWidth(atelierRatio(bucket.incomeMinor, maximum)).fillMaxHeight().background(FinanceColors.Income, RoundedCornerShape(8.dp)))
+            AtelierCard {
+                    Text("السياق التاريخي للمحفظة · دون فلتر البحث", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        timeline.forEach { bucket ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(bucket.label, style = MaterialTheme.typography.labelMedium, color = FinanceColors.TextSecondary)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("دخل", modifier = Modifier.width(36.dp), color = FinanceColors.Income, style = MaterialTheme.typography.labelSmall)
+                                    Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
+                                        Box(Modifier.fillMaxWidth(atelierRatio(bucket.incomeMinor, maximum)).fillMaxHeight().background(FinanceColors.Income, RoundedCornerShape(8.dp)))
+                                    }
+                                    Text("مصروف", modifier = Modifier.width(48.dp), color = FinanceColors.Expense, style = MaterialTheme.typography.labelSmall)
+                                    Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
+                                        Box(Modifier.fillMaxWidth(atelierRatio(bucket.expenseMinor, maximum)).fillMaxHeight().background(FinanceColors.Expense, RoundedCornerShape(8.dp)))
+                                    }
                                 }
-                                Text("مصروف", modifier = Modifier.width(48.dp), color = FinanceColors.Expense, style = MaterialTheme.typography.labelSmall)
-                                Box(Modifier.weight(1f).height(9.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
-                                    Box(Modifier.fillMaxWidth(atelierRatio(bucket.expenseMinor, maximum)).fillMaxHeight().background(FinanceColors.Expense, RoundedCornerShape(8.dp)))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(reportMoney(bucket.incomeMinor, wallet.currencyCode), color = FinanceColors.Income, style = MaterialTheme.typography.labelSmall)
+                                    Text(reportMoney(bucket.expenseMinor, wallet.currencyCode), color = FinanceColors.Expense, style = MaterialTheme.typography.labelSmall)
                                 }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(reportMoney(bucket.incomeMinor, wallet.currencyCode), color = FinanceColors.Income, style = MaterialTheme.typography.labelSmall)
-                                Text(reportMoney(bucket.expenseMinor, wallet.currencyCode), color = FinanceColors.Expense, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
-                }
             }
+        }
             item {
-                Text("مقارنة فترة مخصصة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = customStartText,
-                    onValueChange = { customStartText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("من تاريخ YYYY-MM-DD") }
-                )
-                OutlinedTextField(
-                    value = customEndText,
-                    onValueChange = { customEndText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("إلى تاريخ YYYY-MM-DD") }
-                )
-                Button(onClick = {
-                    val start = com.malekfinance.FinanceBillPolicy.parseLocalDate(customStartText)
-                    val end = com.malekfinance.FinanceBillPolicy.parseLocalDate(customEndText)
-                    if (start == null || end == null || end < start) {
-                        customRangeStatus = "أدخل تاريخي بداية ونهاية صحيحين، وتأكد أن النهاية ليست قبل البداية."
-                        customStartMillis = null
-                        customEndExclusive = null
+            AtelierCard {
+                    Text("مقارنة فترة مخصصة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = customStartText,
+                        onValueChange = { customStartText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("من تاريخ YYYY-MM-DD") }
+                    )
+                    OutlinedTextField(
+                        value = customEndText,
+                        onValueChange = { customEndText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("إلى تاريخ YYYY-MM-DD") }
+                    )
+                    Button(onClick = {
+                        val start = com.malekfinance.FinanceBillPolicy.parseLocalDate(customStartText)
+                        val end = com.malekfinance.FinanceBillPolicy.parseLocalDate(customEndText)
+                        if (start == null || end == null || end < start) {
+                            customRangeStatus = "أدخل تاريخي بداية ونهاية صحيحين، وتأكد أن النهاية ليست قبل البداية."
+                            customStartMillis = null
+                            customEndExclusive = null
+                        } else {
+                            val startDay = com.malekfinance.FinanceTime.calendar().apply {
+                                timeInMillis = start
+                                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                            }
+                            val endDay = com.malekfinance.FinanceTime.calendar().apply {
+                                timeInMillis = end
+                                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                                add(java.util.Calendar.DAY_OF_YEAR, 1)
+                            }
+                            customStartMillis = startDay.timeInMillis
+                            customEndExclusive = endDay.timeInMillis
+                            customRangeStatus = "تم تحديث نتائج الفترة المخصصة."
+                        }
+                    }, enabled = wallet != null) { Text("عرض الفترة المخصصة") }
+                    if (customStartMillis != null && customEndExclusive != null) {
+                        TextButton(onClick = {
+                            customStartMillis = null
+                            customEndExclusive = null
+                            customStartText = ""
+                            customEndText = ""
+                            customRangeStatus = "تم إلغاء الفترة المخصصة والعودة إلى الفترة السريعة المختارة."
+                        }) { Text("إلغاء الفترة المخصصة") }
+                    }
+                    if (customRangeStatus.isNotBlank()) Text(customRangeStatus, color = FinanceColors.TextSecondary)
+                    if (customResult != null && wallet != null) {
+                        Text("الدخل: " + reportMoney(customResult.incomeMinor, wallet.currencyCode), color = FinanceColors.Income)
+                        Text("المصروف: " + reportMoney(customResult.expenseMinor, wallet.currencyCode), color = FinanceColors.Expense)
+                        customCategories.forEach { item ->
+                            Text(item.category + ": " + reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
+                        }
+                    }
+            }
+        }
+            item {
+            AtelierCard {
+                    Text("البحث في العمليات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = reportCategoryQuery,
+                        onValueChange = { reportCategoryQuery = it.take(100) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("التصنيف أو السلعة، مثل البقالة أو الخبز") },
+                        supportingText = { Text("يبحث في اسم التصنيف ووصف العملية، ضمن المحفظة والفترة المحددتين.") }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = reportNewestFirst, onClick = { reportNewestFirst = true }, label = { Text("الأحدث أولاً") })
+                        FilterChip(selected = !reportNewestFirst, onClick = { reportNewestFirst = false }, label = { Text("الأقدم أولاً") })
+                        TextButton(onClick = { reportCategoryQuery = "" }) { Text("مسح البحث") }
+                    }
+                    Text("عدد العمليات المطابقة: " + matchingRows.size, color = FinanceColors.TextSecondary)
+                    if (matchingRows.isEmpty()) {
+                        Text("لا توجد عمليات مطابقة. جرّب كلمة أخرى أو امسح البحث.", color = FinanceColors.TextSecondary)
                     } else {
-                        val startDay = com.malekfinance.FinanceTime.calendar().apply {
-                            timeInMillis = start
-                            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-                            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-                        }
-                        val endDay = com.malekfinance.FinanceTime.calendar().apply {
-                            timeInMillis = end
-                            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-                            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-                            add(java.util.Calendar.DAY_OF_YEAR, 1)
-                        }
-                        customStartMillis = startDay.timeInMillis
-                        customEndExclusive = endDay.timeInMillis
-                        customRangeStatus = "تم تحديث نتائج الفترة المخصصة."
-                    }
-                }, enabled = wallet != null) { Text("عرض الفترة المخصصة") }
-                if (customStartMillis != null && customEndExclusive != null) {
-                    TextButton(onClick = {
-                        customStartMillis = null
-                        customEndExclusive = null
-                        customStartText = ""
-                        customEndText = ""
-                        customRangeStatus = "تم إلغاء الفترة المخصصة والعودة إلى الفترة السريعة المختارة."
-                    }) { Text("إلغاء الفترة المخصصة") }
-                }
-                if (customRangeStatus.isNotBlank()) Text(customRangeStatus, color = FinanceColors.TextSecondary)
-                if (customResult != null && wallet != null) {
-                    Text("الدخل: " + reportMoney(customResult.incomeMinor, wallet.currencyCode), color = FinanceColors.Income)
-                    Text("المصروف: " + reportMoney(customResult.expenseMinor, wallet.currencyCode), color = FinanceColors.Expense)
-                    customCategories.forEach { item ->
-                        Text(item.category + ": " + reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
-                    }
-                }
-            }
-            item {
-                Text("البحث في العمليات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = reportCategoryQuery,
-                    onValueChange = { reportCategoryQuery = it.take(100) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("التصنيف أو السلعة، مثل البقالة أو الخبز") },
-                    supportingText = { Text("يبحث في اسم التصنيف ووصف العملية، ضمن المحفظة والفترة المحددتين.") }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = reportNewestFirst, onClick = { reportNewestFirst = true }, label = { Text("الأحدث أولاً") })
-                    FilterChip(selected = !reportNewestFirst, onClick = { reportNewestFirst = false }, label = { Text("الأقدم أولاً") })
-                    TextButton(onClick = { reportCategoryQuery = "" }) { Text("مسح البحث") }
-                }
-                Text("عدد العمليات المطابقة: " + matchingRows.size, color = FinanceColors.TextSecondary)
-                if (matchingRows.isEmpty()) {
-                    Text("لا توجد عمليات مطابقة. جرّب كلمة أخرى أو امسح البحث.", color = FinanceColors.TextSecondary)
-                } else {
-                    matchingRows.take(100).forEach { row ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                            Text(row.category + " — " + row.note, fontWeight = FontWeight.Medium)
-                            Text(
-                                com.malekfinance.FinancePersonStatements.dateTime(row.createdAt) +
-                                    " · " + com.malekfinance.FinanceTransactionLabels.arabic(row.kind) + " · " +
-                                    reportMoney(java.math.BigInteger.valueOf(row.amountMinor), row.currencyCode),
-                                color = FinanceColors.TextSecondary,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        HorizontalDivider(color = FinanceColors.SurfaceElevated)
-                    }
-                    if (matchingRows.size > 100) {
-                        Text("تُعرض أول 100 عملية على الشاشة، ويشمل التصدير كل النتائج المطابقة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Text(
-                    "ملفات CSV وExcel وPDF ستستخدم البحث والفترة والترتيب الحالي.",
-                    color = FinanceColors.TextSecondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            item {
-                Text("توزيع المصروفات حسب التصنيف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (categories.isEmpty()) Text("لا توجد مصروفات في هذه الفترة.", color = FinanceColors.TextSecondary)
-                else {
-                    val total = categories.fold(java.math.BigInteger.ZERO) { sum, item -> sum.add(item.amountMinor) }
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        categories.forEach { item ->
-                            val fraction = atelierRatio(item.amountMinor, total)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.category)
-                                Text(reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
+                        matchingRows.take(100).forEach { row ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                Text(row.category + " — " + row.note, fontWeight = FontWeight.Medium)
+                                Text(
+                                    com.malekfinance.FinancePersonStatements.dateTime(row.createdAt) +
+                                        " · " + com.malekfinance.FinanceTransactionLabels.arabic(row.kind) + " · " +
+                                        reportMoney(java.math.BigInteger.valueOf(row.amountMinor), row.currencyCode),
+                                    color = FinanceColors.TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
-                            Box(Modifier.fillMaxWidth().height(8.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
-                                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(FinanceColors.Primary, RoundedCornerShape(8.dp)))
+                            HorizontalDivider(color = FinanceColors.SurfaceElevated)
+                        }
+                        if (matchingRows.size > 100) {
+                            Text("تُعرض أول 100 عملية على الشاشة، ويشمل التصدير كل النتائج المطابقة.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text(
+                        "ملفات CSV وExcel وPDF ستستخدم البحث والفترة والترتيب الحالي.",
+                        color = FinanceColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+            }
+        }
+            item {
+            AtelierCard {
+                    Text("توزيع المصروفات حسب التصنيف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (categories.isEmpty()) Text("لا توجد مصروفات في هذه الفترة.", color = FinanceColors.TextSecondary)
+                    else {
+                        val total = categories.fold(java.math.BigInteger.ZERO) { sum, item -> sum.add(item.amountMinor) }
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            categories.forEach { item ->
+                                val fraction = atelierRatio(item.amountMinor, total)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(item.category)
+                                    Text(reportMoney(item.amountMinor, wallet.currencyCode), color = FinanceColors.TextSecondary)
+                                }
+                                Box(Modifier.fillMaxWidth().height(8.dp).background(FinanceColors.SurfaceElevated, RoundedCornerShape(8.dp))) {
+                                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(FinanceColors.Primary, RoundedCornerShape(8.dp)))
+                                }
                             }
                         }
                     }
-                }
             }
+        }
         }
         item {
-            Text("تصدير التقارير", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = { csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("CSV") }
-                TextButton(onClick = { xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("Excel") }
-                TextButton(onClick = { pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("PDF") }
-            }
+            AtelierCard {
+                Text("تصدير التقارير", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("CSV") }
+                    TextButton(onClick = { xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("Excel") }
+                    TextButton(onClick = { pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("PDF") }
+                }
         }
         }
-        if (exportStatus.isNotBlank()) item { Text(exportStatus, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
+        }
+        if (exportStatus.isNotBlank()) item {
+            AtelierCard {     Text(exportStatus, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
+        }
     }
 }
 

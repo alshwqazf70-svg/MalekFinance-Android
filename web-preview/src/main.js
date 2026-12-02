@@ -4,6 +4,7 @@ import "@fontsource/tajawal/arabic-700.css";
 import "@fontsource/tajawal/arabic-800.css";
 import "./style.css";
 import { comparableSpending } from "./atlas.js";
+import { journalRows, journalTotals } from "./journal.js";
 import { icon } from "./icons.js";
 import {
   CURRENCIES,
@@ -58,6 +59,7 @@ let page = "home",
 let search = "",
   kindFilter = "ALL",
   toastTimer;
+let journalPeriod = "all", journalNewest = true;
 let creditSelection = null;
 const routes = [
   ["home", "الرئيسية", "home"],
@@ -115,6 +117,7 @@ function navigate(next) {
   page = next;
   search = "";
   kindFilter = "ALL";
+  journalPeriod = "all";
   render();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -122,7 +125,7 @@ const nav = () =>
   routes
     .map(
       ([id, name, symbol]) =>
-        `<button class="nav-item ${page === id ? "active" : ""}" data-page="${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(symbol)}<span>${name}</span>${id === "voice" ? '<small aria-hidden="true">محلي</small>' : ""}</button>`,
+        `<button class="nav-item ${page === id ? "active" : ""}" data-page="${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(symbol)}<span>${name}</span>${id === "voice" ? '<small aria-hidden="true">راجع</small>' : ""}</button>`,
     )
     .join("");
 const currencyPicker = () =>
@@ -180,38 +183,22 @@ function homePage() {
   </div>`;
 }
 function transactionsPage() {
-  return `<section class="page-intro"><div>${eyebrow("THE DETAILS MATTER")}<h1>كل حركة، في مكانها<span class="gold">.</span></h1><p>مساحة مرتبة لتفاصيل يومك المالي.</p></div><button class="button primary" data-action="add">${icon("plus")} إضافة عملية</button></section><section class="card"><div class="filters"><label class="search-box">${icon("search")}<input id="search" placeholder="ابحث بالوصف أو التصنيف" aria-label="البحث في العمليات" value="${esc(search)}"/></label>${currencyPicker()}<div class="segmented">${[
-    ["ALL", "الكل"],
-    ["INCOME", "الدخل"],
-    ["EXPENSE", "المصروف"],
-  ]
-    .map(
-      ([v, label]) =>
-        `<button data-kind="${v}" class="${v === kindFilter ? "selected" : ""}" aria-pressed="${v === kindFilter}">${label}</button>`,
-    )
-    .join("")}</div></div><div id="transaction-results"></div></section>`;
+  return `<section class="page-intro atlas-chapter"><div>${eyebrow("02 / THE FINANCIAL JOURNAL")}<h1>كل حركة، لها حكاية<span class="gold">.</span></h1><p>ابحث بالأرقام العربية، اختر وقتك، وشاهد التفاصيل بوضوح.</p></div><button class="button primary" data-action="add">${icon("plus")} إضافة عملية</button></section><section class="card journal-workspace"><div class="workspace-caption">${icon("search")} عدستك على التفاصيل <span>سجلات المتصفح التجريبية فقط</span></div><div class="filters"><label class="search-box">${icon("search")}<input id="search" placeholder="ابحث بالوصف أو التصنيف أو المبلغ" aria-label="البحث في العمليات" value="${esc(search)}"/></label>${currencyPicker()}<div class="segmented">${[["ALL", "الكل"], ["INCOME", "الدخل"], ["EXPENSE", "المصروف"]].map(([v,label]) => `<button data-kind="${v}" class="${v === kindFilter ? "selected" : ""}" aria-pressed="${v === kindFilter}">${label}</button>`).join("")}</div></div><div class="journal-controls"><div class="segmented" aria-label="فترة السجل">${[["all","كل الأوقات"],["today","اليوم"],["month","هذا الشهر"]].map(([id,label]) => `<button data-journal-period="${id}" class="${journalPeriod === id ? 'selected' : ''}" aria-pressed="${journalPeriod === id}">${label}</button>`).join("")}</div><button class="button secondary" data-action="journal-order">${icon("transfer")} ${journalNewest ? 'الأحدث أولاً' : 'الأقدم أولاً'}</button><button class="button ghost" data-action="journal-clear">مسح الفلاتر</button></div><div id="transaction-results" aria-live="polite"></div></section>`;
 }
 function updateTransactionResults() {
   const node = document.querySelector("#transaction-results");
   if (!node) return;
-  const rows = data.transactions
-    .filter(
-      (r) =>
-        r.currency === currency &&
-        (kindFilter === "ALL" || r.kind === kindFilter) &&
-        (r.note.includes(search) || r.category.includes(search)),
-    )
-    .sort((a, b) => new Date(b.at) - new Date(a.at));
-  node.innerHTML =
-    `<p class="results-count">${rows.length} عمليات تجريبية · ${currency}</p>` +
-    transactionRows(rows, true);
+  const rows = journalRows(data.transactions, { currency, kind: kindFilter, text: search, period: journalPeriod, newest: journalNewest });
+  const totals = journalTotals(rows)[0];
+  node.innerHTML = `<div class="journal-result-head"><p class="results-count">${rows.length} عمليات تجريبية · ${currency}</p><span class="fine-print">الدخل والمصروف فقط · لا نخلط العملات</span></div>` +
+    (totals && !hidden ? `<div class="journal-totals"><div><small>دخل النتائج</small><strong class="income">${amount(totals.income)}</strong></div><div><small>مصروف النتائج</small><strong>${amount(totals.expense)}</strong></div><div><small>صافي النتائج</small><strong class="gold">${amount(totals.income-totals.expense)}</strong></div></div>` : '') + transactionRows(rows, true);
 }
 function reportsPage() {
   const s = snapshot(data, currency, new Date(), range);
-  return `<section class="page-intro"><div>${eyebrow("A CLEARER PICTURE")}<h1>الأرقام تحكي قصتك<span class="gold">.</span></h1><p>افهم التفاصيل. واتخذ خطوتك القادمة بوضوح.</p></div>${icon("chart", "page-mark")}</section><div class="section-top">${currencyPicker()}<div class="segmented">${[7, 30, 90].map((d) => `<button data-range="${d}" class="${range === d ? "selected" : ""}" aria-pressed="${range === d}">${d} أيام</button>`).join("")}</div></div><div class="report-stats"><section class="card"><span class="subtle">الدخل خلال الفترة</span><strong class="income">${amount(s.income)}</strong></section><section class="card"><span class="subtle">المصروف خلال الفترة</span><strong>${amount(s.expense)}</strong></section><section class="card"><span class="subtle">صافي العمليات، وليس الرصيد</span><strong class="gold">${amount(s.income - s.expense)}</strong></section></div><div class="two-column"><section class="card">${cardHeading("SPENDING BREAKDOWN", "أين تذهب أموالك؟")}${hidden ? '<div class="private-state">التفاصيل مخفية</div>' : s.categories.length ? s.categories.map(([name, total], i) => `<div class="category-item"><div><span>${esc(name)}</span><strong>${amount(total)}</strong></div><div class="progress-track"><span style="width:${ratio(total, s.expense)}%;background:var(${i % 2 ? "--accent" : "--gold"})"></span></div></div>`).join("") : '<p class="empty-copy">لا توجد مصروفات في هذه الفترة.</p>'}</section><section class="card">${cardHeading("WEEKLY RHYTHM", "إيقاع الأسبوع")}<p class="subtle">آخر ٧ أيام، مستقلة عن فترة الملخص أعلاه.</p>${chart(s)}<p class="fine-print">التقارير في هذه المعاينة تستخدم بيانات متصفحك التجريبية فقط.</p></section></div>`;
+  return `<section class="page-intro"><div>${eyebrow("04 / THE OBSERVATORY")}<h1>الصورة، بكل أبعادها<span class="gold">.</span></h1><p>افهم التفاصيل. واتخذ خطوتك القادمة بوضوح.</p></div>${icon("chart", "page-mark")}</section><div class="section-top">${currencyPicker()}<div class="segmented">${[7, 30, 90].map((d) => `<button data-range="${d}" class="${range === d ? "selected" : ""}" aria-pressed="${range === d}">${d} أيام</button>`).join("")}</div></div><div class="report-stats"><section class="card"><span class="subtle">الدخل خلال الفترة</span><strong class="income">${amount(s.income)}</strong></section><section class="card"><span class="subtle">المصروف خلال الفترة</span><strong>${amount(s.expense)}</strong></section><section class="card"><span class="subtle">صافي العمليات، وليس الرصيد</span><strong class="gold">${amount(s.income - s.expense)}</strong></section></div><div class="two-column"><section class="card">${cardHeading("SPENDING BREAKDOWN", "أين تذهب أموالك؟")}${hidden ? '<div class="private-state">التفاصيل مخفية</div>' : s.categories.length ? s.categories.map(([name, total], i) => `<div class="category-item"><div><span>${esc(name)}</span><strong>${amount(total)}</strong></div><div class="progress-track"><span style="width:${ratio(total, s.expense)}%;background:var(${i % 2 ? "--accent" : "--gold"})"></span></div></div>`).join("") : '<p class="empty-copy">لا توجد مصروفات في هذه الفترة.</p>'}</section><section class="card">${cardHeading("WEEKLY RHYTHM", "إيقاع الأسبوع")}<p class="subtle">آخر ٧ أيام، مستقلة عن فترة الملخص أعلاه.</p>${chart(s)}<p class="fine-print">التقارير في هذه المعاينة تستخدم بيانات متصفحك التجريبية فقط.</p></section></div>`;
 }
 function voicePage() {
-  return `<section class="page-intro"><div>${eyebrow("PRIVATE BY DESIGN")}<h1>مساعد يفهم تفاصيلك<span class="gold">.</span></h1><p>من عبارة بسيطة إلى مسودة واضحة، والقرار لك.</p></div></section><div class="two-column voice-layout"><section class="card assistant-card"><span class="tag">${icon("shield")} تجربة واجهة المساعد</span><div class="large-orb">${icon("mic")}<span></span></div><h2>عبارتك، ثم مراجعتك.</h2><p>يستخدم تطبيق Android خدمة التعرف الصوتي المثبتة على الهاتف؛ تعتمد الشبكة وإتاحة التعرف دون اتصال على الخدمة وإعداداتها. <strong>المحرك الصوتي لا يعمل في معاينة المتصفح هذه.</strong></p><button class="button secondary" data-action="voice-info">${icon("info")} كيف سيعمل الصوت على الهاتف؟</button><div class="assistant-footnotes"><span>${icon("check")} مراجعة قبل الحفظ</span><span>${icon("check")} بديل كتابي دائماً</span></div></section><section class="card text-assistant">${cardHeading("TRY THE FLOW", "جرّب الفكرة بالكتابة")}<p class="subtle">محلل ويب مبسط لتجربة مسار المراجعة، وليس محرك Android نفسه. استخدم مبلغاً واحداً بأرقام مكتوبة.</p><form id="text-command-form"><label for="command">ماذا تريد أن تسجل؟</label><textarea id="command" name="command" rows="4" maxlength="160" placeholder="مثال: صرفت ١٥٠٠ ريال بنزين" required></textarea><div class="example-chips"><button type="button" data-example="صرفت ١٥٠٠ ريال بنزين">صرفت ١٥٠٠ بنزين</button><button type="button" data-example="استلمت ٧٥٠٠٠ ريال راتب">استلمت ٧٥٠٠٠ راتب</button><button type="button" data-example="كم رصيدي؟">كم رصيدي؟</button></div><p id="command-error" class="form-error" role="alert"></p><button class="button primary" type="submit">${icon("sparkle")} فهم العبارة ومراجعتها</button></form><div id="query-answer" role="status"></div><div class="secure-note">${icon("shield")} هذه التجربة لا تطلب الميكروفون، ولا ترسل نصك إلى خدمة ذكاء اصطناعي.</div></section></div>`;
+  return `<section class="page-intro"><div>${eyebrow("03 / YOUR WORDS, YOUR DECISION")}<h1>الكلمات تصبح أوضح<span class="gold">.</span></h1><p>من عبارة بسيطة إلى مسودة واضحة، والقرار لك.</p></div></section><div class="atlas-journey"><div><b>01</b><span><strong>قلها أو اكتبها</strong><small>عبارتك نقطة البداية</small></span></div><i></i><div><b>02</b><span><strong>راجع التفاصيل</strong><small>مبلغ، محفظة وتصنيف</small></span></div><i></i><div><b>03</b><span><strong>أكّد بنفسك</strong><small>لا تسجيل تلقائي</small></span></div></div><div class="two-column voice-layout"><section class="card assistant-card"><span class="tag">${icon("shield")} تجربة واجهة المساعد</span><div class="large-orb">${icon("mic")}<span></span></div><h2>عبارتك، ثم مراجعتك.</h2><p>يستخدم تطبيق Android خدمة التعرف الصوتي المثبتة على الهاتف؛ تعتمد الشبكة وإتاحة التعرف دون اتصال على الخدمة وإعداداتها. <strong>المحرك الصوتي لا يعمل في معاينة المتصفح هذه.</strong></p><button class="button secondary" data-action="voice-info">${icon("info")} كيف سيعمل الصوت على الهاتف؟</button><div class="assistant-footnotes"><span>${icon("check")} مراجعة قبل الحفظ</span><span>${icon("check")} بديل كتابي دائماً</span></div></section><section class="card text-assistant">${cardHeading("TRY THE FLOW", "جرّب الفكرة بالكتابة")}<p class="subtle">محلل ويب مبسط لتجربة مسار المراجعة، وليس محرك Android نفسه. استخدم مبلغاً واحداً بأرقام مكتوبة.</p><form id="text-command-form"><label for="command">ماذا تريد أن تسجل؟</label><textarea id="command" name="command" rows="4" maxlength="160" placeholder="مثال: صرفت ١٥٠٠ ريال بنزين" required></textarea><div class="example-chips"><button type="button" data-example="صرفت ١٥٠٠ ريال بنزين">صرفت ١٥٠٠ بنزين</button><button type="button" data-example="استلمت ٧٥٠٠٠ ريال راتب">استلمت ٧٥٠٠٠ راتب</button><button type="button" data-example="كم رصيدي؟">كم رصيدي؟</button></div><p id="command-error" class="form-error" role="alert"></p><button class="button primary" type="submit">${icon("sparkle")} فهم العبارة ومراجعتها</button></form><div id="query-answer" role="status"></div><div class="secure-note">${icon("shield")} هذه التجربة لا تطلب الميكروفون، ولا ترسل نصك إلى خدمة ذكاء اصطناعي.</div></section></div>`;
 }
 function creditPage() {
   if (hidden) return `<section class="card empty-state">${icon("lock")}<h2>تفاصيل دفتر الدين مخفية</h2><p>أوقف وضع الخصوصية لعرض أسماء الأشخاص والكشوف أو إضافة مشتريات وسداد.</p></section>`;
@@ -267,7 +254,7 @@ function moneyPage() {
           `<div class="transaction-row"><span class="transaction-icon">${icon("bill")}</span><div class="transaction-info"><strong>${name}</strong><small>${subtitle} · مثال توضيحي</small></div><strong>${amount(total, "YER")}</strong></div>`,
       )
       .join("")}</section>`;
-  return `<section class="page-intro"><div>${eyebrow("ORGANIZE YOUR AMBITIONS")}<h1>مساحة لكل طموح<span class="gold">.</span></h1><p>محافظك، خططك، وتفاصيلك. بتنظيم يشبهك.</p></div><button class="button primary" data-action="wallet">${icon("plus")} محفظة جديدة</button></section><div class="tool-tabs" role="group" aria-label="أدوات مالي">${tools.map(([id, title, symbol]) => `<button data-tool="${id}" aria-pressed="${tool === id}" class="${tool === id ? "selected" : ""}">${icon(symbol)} ${title}</button>`).join("")}</div>${body}`;
+  return `<section class="page-intro"><div>${eyebrow("05 / YOUR MONEY STUDIO")}<h1>مساحة لكل طموح<span class="gold">.</span></h1><p>محافظك، خططك، وتفاصيلك. بتنظيم يشبهك.</p></div><button class="button primary" data-action="wallet">${icon("plus")} محفظة جديدة</button></section><div class="tool-tabs" role="group" aria-label="أدوات مالي">${tools.map(([id, title, symbol]) => `<button data-tool="${id}" aria-pressed="${tool === id}" class="${tool === id ? "selected" : ""}">${icon(symbol)}<strong>${title}</strong><small aria-hidden="true">${({credit:"لك… وعليك",wallets:"نقدك، منظماً",transfers:"بين مساحاتك",budgets:"أنفق بوعي",savings:"اقترب من حلمك",bills:"كل موعد في مكانه"})[id]}</small></button>`).join("")}</div>${body}`;
 }
 function render() {
   const title = routes.find((r) => r[0] === page)?.[1];
@@ -420,7 +407,7 @@ function transferDialog() {
 function featureDialog() {
   openDialog(
     "ما الذي يمكنك تجربته هنا؟",
-    `<div class="feature-guide"><span class="tag">معاينة ويب منفصلة عن تطبيق Android</span><h3>تفاعلي في المتصفح</h3><ul><li>الشاشات الخمس، العملات، عرض الهاتف وإخفاء المبالغ.</li><li>إضافة وحذف عمليات تجريبية والبحث والتصفية.</li><li>إنشاء محافظ وتحويلات داخلية تجريبية مع فحص الرصيد.</li><li>دفتر مشتريات بالدين بالأيام والتواريخ والأوقات، وسداد وكشف قابل للنسخ والمشاركة.</li><li>تقارير من بيانات المعاينة ومختبر التوفير الافتراضي.</li><li>إدخال نصي مبسط مع مسودة قابلة للمراجعة.</li></ul><h3>عرض بصري فقط هنا</h3><p>بطاقات الميزانيات والادخار والفواتير. إدارتها الكاملة وتسجيل مساهماتها ومدفوعاتها ليست مفعلة في الويب.</p><h3>يحتاج تطبيق Android</h3><p>التعرف الصوتي عبر خدمة الهاتف، Room، الإشعارات، النسخ الاحتياطي المشفر وتصدير ملفات التطبيق. لا تُشغّل هذه المعاينة كود Kotlin، ولا تثبت نجاح بناء APK.</p><h3>كيف نراجع التصميم؟</h3><p>تنقّل، جرّب عرض الهاتف، ثم أرسل في المحادثة اسم الشاشة وما تريد تغييره. التغييرات هنا لا تنتقل تلقائياً إلى واجهات Android؛ نعتمدها ثم نطبقها على المصدر الأصلي.</p><p class="fine-print">التخزين محلي في هذا المتصفح فقط وغير مشفر؛ لا تستخدم بياناتك الحقيقية. يمكنك إعادة التجربة أو إفراغها.</p><button class="button secondary" data-action="empty">إفراغ بيانات المعاينة</button></div>`,
+    `<div class="feature-guide"><span class="tag">معاينة ويب منفصلة عن تطبيق Android</span><h3>تفاعلي في المتصفح</h3><ul><li>الشاشات الخمس، العملات، عرض الهاتف وإخفاء المبالغ.</li><li>إضافة وحذف عمليات تجريبية والبحث والتصفية.</li><li>إنشاء محافظ وتحويلات داخلية تجريبية مع فحص الرصيد.</li><li>دفتر مشتريات بالدين بالأيام والتواريخ والأوقات، وسداد وكشف قابل للنسخ والمشاركة.</li><li>تقارير من بيانات المعاينة ومختبر التوفير الافتراضي.</li><li>إدخال نصي مبسط مع مسودة قابلة للمراجعة.</li></ul><h3>عرض بصري فقط هنا</h3><p>بطاقات الميزانيات والادخار والفواتير. إدارتها الكاملة وتسجيل مساهماتها ومدفوعاتها ليست مفعلة في الويب.</p><h3>يحتاج تطبيق Android</h3><p>التعرف الصوتي عبر خدمة الهاتف، Room، الإشعارات، النسخ الاحتياطي المشفر وتصدير ملفات التطبيق. لا تُشغّل هذه المعاينة كود Kotlin، ولا تثبت نجاح بناء APK.</p><h3>كيف نراجع التصميم؟</h3><p>تنقّل، جرّب عرض الهاتف، ثم أرسل في المحادثة اسم الشاشة وما تريد تغييره. تتشارك المعاينة هوية أطلس مع واجهات Android، لكنها لا تنفّذ كود Kotlin ولا تصل إلى بيانات هاتفك.</p><p class="fine-print">التخزين محلي في هذا المتصفح فقط وغير مشفر؛ لا تستخدم بياناتك الحقيقية. يمكنك إعادة التجربة أو إفراغها.</p><button class="button secondary" data-action="empty">إفراغ بيانات المعاينة</button></div>`,
   );
 }
 modal.addEventListener("click", (event) => {
@@ -447,6 +434,9 @@ document.addEventListener("click", (event) => {
     kindFilter = button.dataset.kind;
     render();
     return;
+  }
+  if (button.dataset.journalPeriod) {
+    journalPeriod = button.dataset.journalPeriod; render(); return;
   }
   if (button.dataset.range) {
     range = Number(button.dataset.range);
@@ -487,6 +477,8 @@ document.addEventListener("click", (event) => {
     modal.close(); render(); return;
   }
   switch (button.dataset.action) {
+    case "journal-order": journalNewest = !journalNewest; render(); break;
+    case "journal-clear": search = ""; kindFilter = "ALL"; journalPeriod = "all"; journalNewest = true; render(); break;
     case "appearance":
       openDialog("مساحتك، بذوقك", `<div class="atlas-themes"><p class="subtle">اختر الأجواء التي تشبهك. يتغير المظهر فقط، لا بيانات المعاينة ولا إعدادات الصوت.</p>${Object.entries(atmospheres).map(([key, [label, note]]) => `<button class="atlas-theme" data-atmosphere="${key}" aria-pressed="${atmosphere === key}"><i class="theme-swatch ${key}"></i><span><strong>${label}</strong><small>${note}</small></span>${atmosphere === key ? icon("check") : ""}</button>`).join("")}<p class="fine-print">اختيار مستقل لهذه المعاينة. تطبيق Android يحفظ اختياره بشكل منفصل على الهاتف.</p></div>`);
       break;
