@@ -9,10 +9,10 @@ import java.util.Calendar
 
 class FinanceRecurringExpensePolicyTest {
     private fun date(year: Int, month: Int, day: Int, hour: Int = 9): Long =
-        Calendar.getInstance().apply { clear(); set(year, month - 1, day, hour, 30, 0) }.timeInMillis
+        Calendar.getInstance(FinanceTime.timeZone()).apply { clear(); set(year, month - 1, day, hour, 30, 0) }.timeInMillis
 
     private fun parts(timestamp: Long): List<Int> =
-        Calendar.getInstance().apply { timeInMillis = timestamp }.let {
+        Calendar.getInstance(FinanceTime.timeZone()).apply { timeInMillis = timestamp }.let {
             listOf(it.get(Calendar.YEAR), it.get(Calendar.MONTH) + 1, it.get(Calendar.DAY_OF_MONTH), it.get(Calendar.HOUR_OF_DAY))
         }
 
