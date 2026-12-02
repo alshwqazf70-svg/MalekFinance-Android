@@ -141,7 +141,10 @@ class FinanceReportExporterTest {
     }
 
     @Test
-    fun exportedDatesAndTransactionKindsUseSanaaPresentation() {
+    fun exportedDatesAndTransactionKindsUseDeviceLocalPresentation() {
+        val original = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        try {
         val output = ByteArrayOutputStream()
         val row = rows.first().copy(
             createdAt = 1_700_001_000_000L,
@@ -154,6 +157,10 @@ class FinanceReportExporterTest {
         assertTrue(csv.contains("2023-11-15 01:30"))
         assertTrue(csv.contains("مصروف"))
         assertTrue(!csv.contains("EXPENSE"))
+        assertTrue(csv.contains("2023-11-14 22:30"))
+        } finally {
+            java.util.TimeZone.setDefault(original)
+        }
     }
 
 }
