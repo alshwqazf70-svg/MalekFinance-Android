@@ -547,7 +547,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             debtIsCreditPurchase = parsed.isCreditPurchase
             debtCreditConfirmed = !parsed.requiresDebtClarification
             debtRecordCashMovement = !parsed.isCreditPurchase
-            debtCreatedAt = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Aden")).apply { add(java.util.Calendar.DAY_OF_YEAR, parsed.relativeDayOffset ?: 0) }.timeInMillis
+            debtCreatedAt = com.malekfinance.FinanceTime.calendar().apply { add(java.util.Calendar.DAY_OF_YEAR, parsed.relativeDayOffset ?: 0) }.timeInMillis
             status = if (parsed.isCreditPurchase) "راجع الاسم الكامل والمبلغ واليوم والوقت. هذه مسودة شراء بالدين دون حركة نقدية؛ الوقت الافتراضي وقت إدخال العبارة." else "راجع اسم الشخص واتجاه الدين والمبلغ والمحفظة. لن يُسجّل الدين إلا بعد التأكيد."
         } else if (parsed.command == VoiceCommandType.TRANSFER_DRAFT) {
             hasDraft = false
@@ -1170,7 +1170,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             )
                             Text("تحديث رصيد المحفظة بأصل الدين", style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("اليوم والتاريخ والوقت: " + com.malekfinance.FinancePersonStatements.dateTime(debtCreatedAt) + " (عدن)", color = FinanceColors.Accent, style = MaterialTheme.typography.bodySmall)
+                        Text("اليوم والتاريخ والوقت: " + com.malekfinance.FinancePersonStatements.dateTime(debtCreatedAt) + " (" + com.malekfinance.FinanceTime.DISPLAY_NAME + ")", color = FinanceColors.Accent, style = MaterialTheme.typography.bodySmall)
                         TextButton(enabled = !isDebtSaving, onClick = {
                             val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Aden")).apply { timeInMillis = debtCreatedAt }
                             android.app.DatePickerDialog(context, { _, year, month, day ->
@@ -1183,7 +1183,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                                     debtCreatedAt = cal.timeInMillis
                                 }, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE), true).show()
                             }, cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH), cal.get(java.util.Calendar.DAY_OF_MONTH)).show()
-                        }) { Text("تعديل يوم ووقت العملية (توقيت عدن)") }
+                        }) { Text("تعديل يوم ووقت العملية (توقيت صنعاء)") }
                         if (debtIsCreditPurchase) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Checkbox(checked = debtCreditConfirmed, onCheckedChange = { debtCreditConfirmed = it }, enabled = !isDebtSaving)
@@ -1784,12 +1784,12 @@ private fun ReportsLandingScreen(
                         customStartMillis = null
                         customEndExclusive = null
                     } else {
-                        val startDay = java.util.Calendar.getInstance().apply {
+                        val startDay = com.malekfinance.FinanceTime.calendar().apply {
                             timeInMillis = start
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
                         }
-                        val endDay = java.util.Calendar.getInstance().apply {
+                        val endDay = com.malekfinance.FinanceTime.calendar().apply {
                             timeInMillis = end
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
