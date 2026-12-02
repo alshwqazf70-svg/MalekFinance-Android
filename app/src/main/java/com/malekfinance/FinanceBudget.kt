@@ -49,7 +49,7 @@ object FinanceBudgetPolicy {
 
     fun monthWindow(
         atMillis: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = FinanceTime.timeZone()
     ): MonthWindow {
         val start = Calendar.getInstance(timeZone).apply {
             timeInMillis = atMillis
