@@ -99,4 +99,19 @@ class FinanceReportExporterTest {
         }
         assertTrue(sheet.contains("<c r=\"C2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">92233720368547758.07</t>"))
     }
+    @Test
+    fun csvHonorsNewestFirstAndOldestFirstExportSelection() {
+        val older = rows.first().copy(createdAt = 1_600_000_000_000, note = "أقدم")
+        val newer = rows.first().copy(createdAt = 1_700_000_000_000, note = "أحدث")
+        val descending = ByteArrayOutputStream()
+        FinanceReportExporter.writeCsv(descending, wallet, listOf(older, newer), newestFirst = true)
+        val newestCsv = descending.toString(Charsets.UTF_8.name())
+        assertTrue(newestCsv.indexOf("أحدث") < newestCsv.indexOf("أقدم"))
+
+        val ascending = ByteArrayOutputStream()
+        FinanceReportExporter.writeCsv(ascending, wallet, listOf(older, newer), newestFirst = false)
+        val oldestCsv = ascending.toString(Charsets.UTF_8.name())
+        assertTrue(oldestCsv.indexOf("أقدم") < oldestCsv.indexOf("أحدث"))
+    }
+
 }
