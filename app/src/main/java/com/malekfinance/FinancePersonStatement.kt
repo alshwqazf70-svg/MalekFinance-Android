@@ -100,7 +100,7 @@ object FinancePersonStatements {
         debts: List<FinanceDebt>,
         payments: List<FinanceDebtPayment>,
         generatedAt: Long = System.currentTimeMillis(),
-        zone: String = "Asia/Aden",
+        zone: String = FinanceTime.ZONE_ID,
         startInclusive: Long? = null,
         endExclusive: Long? = null
     ): FinancePersonStatement {
