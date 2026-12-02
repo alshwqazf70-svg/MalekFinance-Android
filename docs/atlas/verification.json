@@ -1,0 +1,43 @@
+{
+  "android": {
+    "sourceCommit": "e9c2237702a7a63b9dad1536a84dddea0a7ef58e",
+    "runId": 46946659568,
+    "attempt": 2,
+    "url": "https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/46946659568",
+    "conclusion": "success",
+    "jvmTests": { "passed": 222, "failed": 0, "errors": 0, "skipped": 0, "xmlReports": 23 },
+    "apkBytes": 18640226,
+    "apkArtifactId": 15643309192,
+    "apkArtifactUrl": "https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/46946659568/artifacts/15643309192",
+    "apkArtifactZipBytes": 18129400,
+    "reportsArtifactId": 15642988103,
+    "signedRelease": false,
+    "emulatorUsed": false,
+    "physicalDeviceExecution": false,
+    "evidence": "GitHub Actions run/job conclusions success; exact test count and APK byte size from check-run 143706226225 annotations. Per-step API statuses lagged behind completed run/job conclusions when captured."
+  },
+  "browser": {
+    "sourceCommit": "e9c2237702a7a63b9dad1536a84dddea0a7ef58e",
+    "runId": 46948909170,
+    "url": "https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/46948909170",
+    "conclusion": "success",
+    "localNodeTestsPassed": 31,
+    "localPlaywrightTestsPassed": 18,
+    "productionBuild": "passed",
+    "standaloneOfflineSmoke": "passed: file URL, six tool cards, no runtime errors",
+    "narrowViewport": "320px with 125 percent text, all workspaces and tools without horizontal overflow",
+    "screenshots": "docs/atlas/*.png are browser evidence only, not Android screenshots"
+  },
+  "isolatedKotlin": {
+    "passedPerTimezone": 203,
+    "failedPerTimezone": 0,
+    "timezones": ["UTC", "Asia/Aden", "America/New_York"],
+    "limitation": "Assertion shim, not Gradle/JUnit/Android validation"
+  },
+  "voicePreservation": {
+    "baseCommit": "1577af513aef8e770d1699a4b057c38ef1234271",
+    "manifest": "docs/atlas/voice-integrated-baseline-sha256.json",
+    "guard": "scripts/check-atlas-voice.py",
+    "result": "passed locally and in Android CI; engine, configuration, panel and full draft/confirmation workspace unchanged"
+  }
+}
