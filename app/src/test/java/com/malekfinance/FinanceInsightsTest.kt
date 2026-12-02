@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FinanceInsightsTest {
-    private fun date(month: Int = Calendar.NOVEMBER, day: Int = 25, hour: Int = 12): Long = Calendar.getInstance().apply {
+    private fun date(month: Int = Calendar.NOVEMBER, day: Int = 25, hour: Int = 12): Long = Calendar.getInstance(FinanceTime.timeZone()).apply {
         clear(); set(2026, month, day, hour, 0, 0)
     }.timeInMillis
     private fun row(amount: Long, kind: String = "EXPENSE", currency: String = "YER", at: Long = date(), category: String = "عام") =
