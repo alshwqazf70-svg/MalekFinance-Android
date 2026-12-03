@@ -27,7 +27,7 @@ internal fun AtelierAppearanceDialog(current: FinanceAtmosphere, onSelect: (Fina
                                 Text(atmosphere.label)
                                 Text(atmosphere.note, style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
                             }
-                            Box(Modifier.size(22.dp).background(when (atmosphere) { FinanceAtmosphere.PURPLE -> androidx.compose.ui.graphics.Color(0xFF0D0D12); FinanceAtmosphere.DAYLIGHT -> androidx.compose.ui.graphics.Color(0xFFF6F5EF); else -> androidx.compose.ui.graphics.Color(0xFF081D22) }, CircleShape))
+                            Box(Modifier.size(22.dp).background(androidx.compose.ui.graphics.Color(0xFF17110A), CircleShape))
                             Box(Modifier.size(12.dp).background(atmosphere.accent, CircleShape))
                         }
                     }

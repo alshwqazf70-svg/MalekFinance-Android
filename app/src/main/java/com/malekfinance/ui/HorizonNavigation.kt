@@ -68,7 +68,7 @@ internal fun HorizonSystemBars(light: Boolean) {
         var owner: android.content.Context = context
         while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
         (owner as? android.app.Activity)?.window?.let { window ->
-            val color = if (light) android.graphics.Color.rgb(246, 245, 239) else android.graphics.Color.rgb(13, 13, 18)
+            val color = android.graphics.Color.rgb(8, 7, 5)
             window.statusBarColor = color
             window.navigationBarColor = color
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {

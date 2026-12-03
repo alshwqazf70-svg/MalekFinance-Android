@@ -56,7 +56,8 @@ import com.malekfinance.voice.VoiceQueryEngine
 import androidx.room.withTransaction
 
 private enum class FinanceSection(val title: String) {
-    HOME("الرئيسية"), TRANSACTIONS("العمليات"), VOICE("المساعد"), REPORTS("التقارير"), MONEY("مالي")
+    HOME("الرئيسية"), ACCOUNTS("الحسابات"), REPORTS("التقارير"), MONEY("المزيد"),
+    TRANSACTIONS("العمليات"), VOICE("إضافة عملية"), TOOLS("الأدوات"), DIRECTORY("إعدادات وأدوات"), REPORT_DETAILS("تفاصيل التقرير"), PLANNING("المتابعة والتخطيط")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,99 +83,54 @@ fun FinanceApp(db: FinanceDb) {
     val billPayments by db.billPaymentDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val appearanceContext = LocalContext.current
     val appearancePreferences = remember(appearanceContext) { appearanceContext.getSharedPreferences("atlas_appearance", android.content.Context.MODE_PRIVATE) }
-    var atmosphereName by rememberSaveable {
-        mutableStateOf(appearancePreferences.getString("horizon_atmosphere", FinanceAtmosphere.PURPLE.name)
-            ?.takeUnless { it == FinanceAtmosphere.DAYLIGHT.name } ?: FinanceAtmosphere.PURPLE.name)
-    }
-    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.PURPLE
+    var atmosphereName by rememberSaveable { mutableStateOf(appearancePreferences.getString("gold_atmosphere", FinanceAtmosphere.GOLD.name).orEmpty()) }
+    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.GOLD
     var showBuildInfo by rememberSaveable { mutableStateOf(false) }
-    var showDestinationFinder by rememberSaveable { mutableStateOf(false) }
-    var requestedVault by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
+    var requestedVault by rememberSaveable { mutableStateOf(false) }
     var requestedMoneyTool by rememberSaveable { mutableStateOf("المحافظ") }
-    FinanceTheme(atmosphere = atmosphere) {
-        HorizonSystemBars(atmosphere.light)
-
+    var detailCurrency by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var detailEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    var returnRoot by rememberSaveable { mutableStateOf(FinanceSection.HOME) }
+    val roots = listOf(FinanceSection.HOME,FinanceSection.ACCOUNTS,FinanceSection.REPORTS,FinanceSection.MONEY)
+    fun open(target: FinanceSection) { if(section in roots) returnRoot=section; section=target }
+    fun tool(title: String) { requestedMoneyTool=title; open(FinanceSection.TOOLS) }
+    fun back() { section=returnRoot }
+    androidx.activity.compose.BackHandler(section !in roots) { back() }
+    FinanceTheme(atmosphere) {
+        HorizonSystemBars(false)
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-        if (showAppearance) AtelierAppearanceDialog(atmosphere, onSelect = {
-            atmosphereName = it.name
-            appearancePreferences.edit().putString("horizon_atmosphere", it.name).apply()
-        }, onDismiss = { showAppearance = false })
-        if (showBuildInfo) HorizonBuildDialog { showBuildInfo = false }
-        if (showDestinationFinder) HorizonDestinationFinder(onSelect = { destination ->
-            when (destination) {
-                "الرئيسية" -> section = FinanceSection.HOME
-                "العمليات" -> section = FinanceSection.TRANSACTIONS
-                "المساعد" -> section = FinanceSection.VOICE
-                "التقارير", "الخزنة" -> { requestedVault = destination == "الخزنة"; section = FinanceSection.REPORTS }
-                else -> { requestedMoneyTool = destination; section = FinanceSection.MONEY }
-            }
-        }, onDismiss = { showDestinationFinder = false })
-        Scaffold(
-            containerColor = FinanceColors.Background,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(shape = RoundedCornerShape(12.dp), color = FinanceColors.Primary) {
-                                    Text("MK", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = FinanceColors.Background, fontWeight = FontWeight.Black)
-                                }
-                                Text("MK Finance", fontWeight = FontWeight.Bold)
-                            }
-                            HorizonBuildBadge { showBuildInfo = true }
+            if(showBuildInfo) HorizonBuildDialog { showBuildInfo=false }
+            if(showAppearance) AtelierAppearanceDialog(atmosphere,onSelect={atmosphereName=it.name;appearancePreferences.edit().putString("gold_atmosphere",it.name).apply()},onDismiss={showAppearance=false})
+            GoldFinanceBackground(Modifier.fillMaxSize()) {
+                Scaffold(containerColor=androidx.compose.ui.graphics.Color.Transparent,
+                    topBar={ Column(Modifier.statusBarsPadding()) {
+                        when(section) {
+                            FinanceSection.HOME,FinanceSection.MONEY -> GoldScreenHeader(onNotifications={tool("الفواتير")})
+                            FinanceSection.ACCOUNTS -> Unit
+                            else -> GoldScreenHeader(if(section==FinanceSection.TOOLS) requestedMoneyTool else section.title,onBack={back()})
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { showDestinationFinder = true }) { Icon(Icons.Default.Search, "البحث عن قسم", tint = FinanceColors.Primary) }
-                        IconButton(onClick = { showAppearance = true }) {
-                            Icon(Icons.Default.Palette, contentDescription = "تخصيص ألوان التطبيق", tint = FinanceColors.Primary)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = FinanceColors.Background)
-                )
-            },
-            bottomBar = {
-                NavigationBar(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(26.dp)),
-                    containerColor = FinanceColors.Surface, tonalElevation = 0.dp
-                ) {
-                    FinanceSection.values().forEach { item ->
-                        val icon = when (item) {
-                            FinanceSection.HOME -> Icons.Default.Home
-                            FinanceSection.TRANSACTIONS -> Icons.Default.ReceiptLong
-                            FinanceSection.VOICE -> Icons.Default.EditNote
-                            FinanceSection.REPORTS -> Icons.Default.BarChart
-                            FinanceSection.MONEY -> Icons.Default.AccountBalanceWallet
-                        }
-                        NavigationBarItem(
-                            selected = section == item,
-                            onClick = { if (item == FinanceSection.MONEY) requestedMoneyTool = "المحافظ"; if (item == FinanceSection.REPORTS) requestedVault = false; section = item },
-                            icon = { Icon(icon, contentDescription = item.title) },
-                            label = { Text(item.title, maxLines = 1) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = FinanceColors.PrimaryLight,
-                                selectedTextColor = FinanceColors.PrimaryLight,
-                                indicatorColor = FinanceColors.PrimaryTint,
-                                unselectedIconColor = FinanceColors.TextSecondary,
-                                unselectedTextColor = FinanceColors.TextSecondary
-                            )
-                        )
+                    } },
+                    bottomBar={if(section!=FinanceSection.VOICE) GoldFinanceBottomBar((if(section in roots) section else returnRoot).title) { label ->
+                        section=roots.first {it.title==label}; returnRoot=section
+                    }}
+                ) { padding ->
+                    val page=Modifier.padding(padding)
+                    when(section) {
+                        FinanceSection.HOME -> GoldHome(transactions,wallets,transfers,accounts,debts,debtPayments,homeAmountsHidden,{homeAmountsHidden=!homeAmountsHidden},{open(FinanceSection.VOICE)},{section=FinanceSection.ACCOUNTS},{open(FinanceSection.TRANSACTIONS)},page)
+                        FinanceSection.ACCOUNTS -> GoldAccountsScreen(db,accounts,transactions,debts,debtPayments,onManage={tool("الحسابات")},modifier=page)
+                        FinanceSection.REPORTS -> GoldReports(transactions,wallets,transfers,debts,debtPayments,onDetails={currency,start,end -> detailCurrency=currency;detailStart=start;detailEnd=end;requestedVault=false;open(FinanceSection.REPORT_DETAILS)},modifier=page)
+                        FinanceSection.MONEY -> GoldServices(onWallets={tool("المحافظ")},onAdd={open(FinanceSection.VOICE)},onReports={section=FinanceSection.REPORTS},onMore={open(FinanceSection.DIRECTORY)},modifier=page)
+                        FinanceSection.VOICE -> VoiceLandingScreen(db,wallets,categories.filter {it.isActive},page)
+                        FinanceSection.TRANSACTIONS -> TransactionListScreen(db,transactions,categories.filter {it.isActive},accounts,page)
+                        FinanceSection.REPORT_DETAILS -> ReportsLandingScreen(db,transactions,wallets,accounts,page,initialVault=requestedVault,initialCurrency=detailCurrency,initialStart=detailStart,initialEnd=detailEnd)
+                        FinanceSection.TOOLS -> MoneyLandingScreen(db,wallets,transactions,transfers,categories,budgets,debts,debtPayments,savingsGoals,savingsEntries,recurringIncomeRules,recurringIncomeEntries,recurringExpenseRules,recurringExpenseEntries,bills,billPayments,accounts,page,initialTool=requestedMoneyTool)
+                        FinanceSection.DIRECTORY -> GoldToolsMenu(onTool=::tool,onJournal={open(FinanceSection.TRANSACTIONS)},onPlanning={open(FinanceSection.PLANNING)},onBackup={requestedVault=true;open(FinanceSection.REPORT_DETAILS)},onAppearance={showAppearance=true},onBuild={showBuildInfo=true},modifier=page)
+                        FinanceSection.PLANNING -> PremiumDashboard(transactions,wallets,transfers,page,hidden=homeAmountsHidden,onHiddenChange={homeAmountsHidden=it},onVoice={open(FinanceSection.VOICE)},onTransactions={open(FinanceSection.TRANSACTIONS)},onReports={section=FinanceSection.REPORTS},onMoney={tool("المحافظ")},bills=bills,incomes=recurringIncomeRules,expenses=recurringExpenseRules,budgets=budgets,goals=savingsGoals,savings=savingsEntries,debts=debts,payments=debtPayments,onTool=::tool)
                     }
                 }
             }
-        ) { padding ->
-            when (section) {
-                    FinanceSection.HOME -> PremiumDashboard(transactions, wallets, transfers, Modifier.padding(padding), hidden = homeAmountsHidden, onHiddenChange = { homeAmountsHidden = it }, onVoice = { section = FinanceSection.VOICE }, onTransactions = { section = FinanceSection.TRANSACTIONS }, onReports = { section = FinanceSection.REPORTS }, onMoney = { requestedMoneyTool = "المحافظ"; section = FinanceSection.MONEY },
-                        bills = bills, incomes = recurringIncomeRules, expenses = recurringExpenseRules, budgets = budgets,
-                        goals = savingsGoals, savings = savingsEntries, debts = debts, payments = debtPayments,
-                        onTool = { requestedMoneyTool = it; section = FinanceSection.MONEY })
-                    FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, accounts, Modifier.padding(padding))
-                    FinanceSection.VOICE -> VoiceLandingScreen(db, wallets, categories.filter { it.isActive }, Modifier.padding(padding))
-                    FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, accounts, Modifier.padding(padding), initialVault = requestedVault)
-                    FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, accounts, Modifier.padding(padding), initialTool = requestedMoneyTool)
-            }
-        }
         }
     }
 }
@@ -308,7 +264,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             }
         } else {
             items(filteredRows, key = { it.id }) { row ->
-                Card(
+                GoldFormCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)
@@ -1136,6 +1092,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     }
 
     // HORIZON_PRESENTATION: original parsing, validation and save callbacks above are unchanged.
+    var manualRequested by rememberSaveable { mutableStateOf(false) }
     val assistantListState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(transcript, status) {
         if (transcript.isNotBlank()) assistantListState.animateScrollToItem(0)
@@ -1153,6 +1110,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         item(key = "horizon-composer") {
             TextCommandPanel(
                 enabled = !isSavingDraft && !isTransferSaving && !isDebtSaving && !isDebtPaymentSaving && !isSavingsSaving && !isBillSaving,
+                onManual = { manualRequested = true },
                 onCommand = ::processRecognizedText
             )
         }
@@ -1190,7 +1148,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         debt.principalMinor, voiceDebtPayments.filter { it.debtId == debt.id }
                     ).signum() > 0
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(when (debtPaymentDirection) {
                             "OWED_BY_ME" -> "مراجعة سداد الدين صوتياً"
@@ -1221,7 +1179,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         }
         if (hasDebtDraft) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(if (debtIsCreditPurchase) "مراجعة شراء بالدين" else "مراجعة الدين الصوتي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
@@ -1320,7 +1278,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         }
         if (hasTransferDraft) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("مراجعة التحويل الصوتي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("من المحفظة", color = FinanceColors.TextSecondary)
@@ -1378,8 +1336,8 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                 }
             }
         }
-        if (!hasTransferDraft && !hasDebtDraft && !hasDebtPaymentDraft && !hasSavingsDraft && !hasBillDraft) item {
-            Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
+        if ((manualRequested || hasDraft) && !hasTransferDraft && !hasDebtDraft && !hasDebtPaymentDraft && !hasSavingsDraft && !hasBillDraft) item {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(if (hasDraft) "راجع وعدّل قبل الحفظ" else "إدخال يدوي بديل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("نوع العملية", color = FinanceColors.TextSecondary)
@@ -1490,7 +1448,7 @@ private fun DebtManagementSection(
         if (walletId == null || wallets.none { it.id == walletId }) walletId = wallets.firstOrNull()?.id
     }
 
-    Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+    GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AtelierChapter("10 / PEOPLE & TRUST", "الوضوح يحفظ الودّ", "حسابات بأسماء أصحابها، ومبالغ بعملاتها، وقصة واضحة لكل تسوية.", Icons.Default.ReceiptLong)
             AtelierFacts("الأشخاص" to "${debts.map { com.malekfinance.FinancePersonStatements.normalizePerson(it.personName) }.distinct().size}", "سجلات الدين" to "${debts.size}", "دفعات مسجلة" to "${debtPayments.size}")
@@ -1648,7 +1606,8 @@ private fun ReportsLandingScreen(
     wallets: List<FinanceWallet>,
     accounts: List<com.malekfinance.FinanceAccount>,
     modifier: Modifier = Modifier,
-    initialVault: Boolean = false
+    initialVault: Boolean = false,
+    initialCurrency: String? = null, initialStart: Long? = null, initialEnd: Long? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1661,8 +1620,8 @@ private fun ReportsLandingScreen(
     var showRestoreConfirmation by remember { mutableStateOf(false) }
     var customStartText by rememberSaveable { mutableStateOf("") }
     var customEndText by rememberSaveable { mutableStateOf("") }
-    var customStartMillis by rememberSaveable { mutableStateOf<Long?>(null) }
-    var customEndExclusive by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customStartMillis by rememberSaveable { mutableStateOf(initialStart) }
+    var customEndExclusive by rememberSaveable { mutableStateOf(initialEnd) }
     var customRangeStatus by remember { mutableStateOf("") }
     var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRange by remember { mutableStateOf(FinanceReportRange.MONTHLY) }
@@ -1676,7 +1635,7 @@ private fun ReportsLandingScreen(
         customStartMillis!! to customEndExclusive!!
     } else FinanceReportAnalytics.periodWindow(selectedRange, reportNow)
     LaunchedEffect(wallets) {
-        if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = wallets.first().id
+        if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = (wallets.firstOrNull {it.currencyCode == initialCurrency} ?: wallets.first()).id
     }
     val wallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
     val matchingRows = remember(wallet, transactions, reportWindow, reportCategoryQuery, reportSort, reportAccount, reportKind) {
@@ -1882,7 +1841,7 @@ private fun ReportsLandingScreen(
             }
         }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ملخص النتائج المطابقة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("الدخل: " + reportMoney(current?.incomeMinor ?: java.math.BigInteger.ZERO, wallet.currencyCode), color = FinanceColors.Income)
@@ -2086,7 +2045,7 @@ private fun MoneyLandingScreen(
     modifier: Modifier = Modifier,
     initialTool: String = "المحافظ"
 ) {
-    var directoryOpen by rememberSaveable { mutableStateOf(true) }
+    var directoryOpen by rememberSaveable(initialTool) { mutableStateOf(false) }
     var tool by androidx.compose.runtime.saveable.rememberSaveable(initialTool) { mutableStateOf(initialTool) }
     val scope = rememberCoroutineScope()
     var walletName by rememberSaveable { mutableStateOf("") }
@@ -2148,7 +2107,7 @@ private fun MoneyLandingScreen(
             }
         }
         if (tool == "التصنيفات") item {
-            Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AtelierHeading("DESIGNED BY YOU", "إدارة التصنيفات", Icons.Default.Tune)
                     AtelierFacts("تصنيفات نشطة" to "${categories.count { it.isActive }}", "مؤرشفة" to "${categories.count { !it.isActive }}")
@@ -2222,7 +2181,7 @@ private fun MoneyLandingScreen(
             }
         }
         if (tool == "المحافظ") item {
-            Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("إنشاء محفظة جديدة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = walletName, onValueChange = { walletName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم المحفظة") }, singleLine = true)
@@ -2279,7 +2238,7 @@ private fun MoneyLandingScreen(
             }
         }
         if (tool == "التحويلات") item {
-            Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("تحويل بين محافظك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("التحويل الداخلي لا يُسجّل دخلاً أو مصروفاً. التحويل الحالي متاح بين محافظ العملة نفسها فقط.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -2344,7 +2303,7 @@ private fun MoneyLandingScreen(
         if (tool == "الحسابات") item { FinanceAccountsSection(db, accounts, transactions, debts, debtPayments) }
         if (tool == "الديون") item { DebtManagementSection(db, wallets, debts, debtPayments) }
         if (tool == "الميزانيات") item {
-            Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AtelierHeading("SPEND WITH INTENT", "الميزانيات الشهرية", Icons.Default.Tune)
                     AtelierFacts("ميزانيات الشهر" to "${budgets.count { it.periodKey == budgetMonth.periodKey }}", "تصنيفات متاحة" to "${budgetCategories.size}")
@@ -2525,7 +2484,7 @@ private fun walletTypeLabel(type: String): String = when (type) {
 
 @Composable
 private fun SectionCard(title: String, subtitle: String, trailing: String? = null) {
-    Card(
+    GoldFormCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)

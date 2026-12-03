@@ -1,0 +1,58 @@
+package com.malekfinance
+
+import java.math.BigInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FinanceAccountStatementTest {
+    private val account=FinanceAccount(1,"البقالة","البقالة","YER","BUSINESS")
+    private fun debt(id: Long=1,accountId: Long=1,direction: String="OWED_BY_ME",amount: Long=500000,currency: String="YER")=FinanceDebt(id,"البقالة","شراء آجل: مواد غذائية",direction,amount,currency,1,accountId,false,100)
+    private fun payment(id: Long=1,debtId: Long=1,txId: Long=10,amount: Long=200000,at: Long=200)=FinanceDebtPayment(id,debtId,txId,amount,at)
+    @Test fun groceryPartialRepaymentUsesExistingDebtPolicy() {
+        val pos=FinanceAccountStatement.position(listOf(debt()),listOf(payment()),"YER",1)
+        assertEquals(BigInteger.valueOf(300000),pos.owedByMe)
+        assertEquals(BigInteger.valueOf(-300000),pos.net)
+    }
+    @Test fun fullyPaidDebtRemainsInTimelineButHasNoOutstandingBalance() {
+        val payments=listOf(payment(amount=500000))
+        assertEquals(BigInteger.ZERO,FinanceAccountStatement.position(listOf(debt()),payments,"YER",1).net)
+        assertEquals(2,FinanceAccountStatement.events(account,emptyList(),listOf(debt()),payments).size)
+    }
+    @Test fun sameNamesNeverMixAccountIdsOrCurrenciesOrDirections() {
+        val debts=listOf(debt(),debt(2,accountId=2),debt(3,currency="USD"),debt(4,direction="OWED_TO_ME",amount=100000))
+        val pos=FinanceAccountStatement.position(debts,emptyList(),"YER",1)
+        assertEquals(BigInteger.valueOf(500000),pos.owedByMe)
+        assertEquals(BigInteger.valueOf(100000),pos.owedToMe)
+        assertEquals(2,FinanceAccountStatement.events(account,emptyList(),debts,emptyList()).size)
+    }
+    @Test fun paymentTransactionAndCashPrincipalAreNotDoubleCounted() {
+        val transactions=listOf(FinanceTransaction(id=10,amountMinor=200000,kind="EXPENSE",note="سداد",accountId=1,debtId=1,createdAt=200),FinanceTransaction(id=11,amountMinor=500000,kind="DEBT_RECEIVED",note="قرض",accountId=1,debtId=1,createdAt=100))
+        val events=FinanceAccountStatement.events(account,transactions,listOf(debt()),listOf(payment()))
+        assertEquals(2,events.size)
+        assertTrue(events.first().payment)
+        assertTrue(events.first().credit)
+        assertTrue(events.last().purchase)
+    }
+    @Test fun ordinaryCashPurchaseDoesNotInventUnpaidDebt() {
+        val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء نقدي",accountId=1,createdAt=300)
+        assertEquals(1,FinanceAccountStatement.events(account,listOf(tx),emptyList(),emptyList()).size)
+        assertEquals(BigInteger.ZERO,FinanceAccountStatement.position(emptyList(),emptyList(),"YER",1).net)
+    }
+    @Test fun asOfReportExcludesLaterPaymentsAndLaterDebt() {
+        val debts=listOf(debt(),debt(2).copy(createdAt=300))
+        val pos=FinanceAccountStatement.position(debts,listOf(payment(at=200)),"YER",1,150)
+        assertEquals(BigInteger.valueOf(500000),pos.owedByMe)
+    }
+    @Test fun accountTimelineRejectsOtherAccountsEvenWithIdenticalDisplayName() {
+        val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء",accountId=2,createdAt=300)
+        assertTrue(FinanceAccountStatement.events(account,listOf(tx),listOf(debt(2,accountId=2)),listOf(payment(debtId=2))).isEmpty())
+    }
+    @Test fun balancesDoNotOverflowLongAndCollectionsHaveCorrectDirection() {
+        val debts=listOf(debt(direction="OWED_TO_ME",amount=Long.MAX_VALUE),debt(2,direction="OWED_TO_ME",amount=Long.MAX_VALUE))
+        val pos=FinanceAccountStatement.position(debts,listOf(payment(amount=100)),"YER",1)
+        assertEquals(BigInteger.valueOf(Long.MAX_VALUE)*BigInteger.valueOf(2)-BigInteger.valueOf(100),pos.net)
+        val event=FinanceAccountStatement.events(account,emptyList(),debts,listOf(payment(amount=100))).first()
+        assertTrue(event.payment); assertTrue(!event.credit)
+    }
+}

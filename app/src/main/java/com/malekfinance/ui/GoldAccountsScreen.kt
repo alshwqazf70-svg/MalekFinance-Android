@@ -1,0 +1,125 @@
+package com.malekfinance.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.malekfinance.*
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onManage: () -> Unit,modifier: Modifier=Modifier) {
+    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filter by rememberSaveable { mutableStateOf("الكل") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }; var currency by rememberSaveable { mutableStateOf("YER") }; var type by rememberSaveable { mutableStateOf("PERSON") }
+    var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
+    val scope=rememberCoroutineScope()
+    val selected=accounts.firstOrNull { it.id==selectedId }
+    BackHandler(selectedId!=null) { selectedId=null }
+    if(creating) AlertDialog(onDismissRequest={if(!busy) creating=false},title={Text("إنشاء حساب مستقل")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(name,{name=it.take(120)},label={Text("اسم الحساب")},enabled=!busy,modifier=Modifier.fillMaxWidth())
+            Text("نوع الحساب")
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { items(listOf("PERSON" to "شخص","BUSINESS" to "محل","ENTITY" to "مورد / جهة")) { (code,label) -> GoldFilterChip(label,type==code) { if(!busy) type=code } } }
+            GoldCurrencies(currency) { if(!busy) currency=it }
+            if(error.isNotBlank()) Text(error,color=FinanceColors.Expense)
+        }
+    },confirmButton={TextButton(enabled=!busy && name.isNotBlank(),onClick={busy=true;scope.launch {
+        try { selectedId=FinanceAccountOperations.getOrCreate(db,name,currency,type); name=""; creating=false; error="" }
+        catch(cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch(_: Exception) { error="تعذر إنشاء الحساب؛ راجع الاسم والعملة." }
+        finally {busy=false}
+    }}) {Text(if(busy) "جارٍ الحفظ…" else "إنشاء الحساب")}},dismissButton={TextButton(enabled=!busy,onClick={creating=false}) {Text("إلغاء")}})
+    if(selected!=null) {
+        GoldAccountDetail(selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,modifier=modifier)
+        return
+    }
+    val matching=remember(accounts,filter,query) { accounts.filter { account ->
+        account.name.contains(query.trim(),true) && when(filter) { "أشخاص" -> account.accountType=="PERSON"; "محلات" -> account.accountType=="BUSINESS"; "موردون" -> account.accountType=="ENTITY"; else -> true }
+    } }
+    LazyColumn(modifier.fillMaxSize().testTag("gold-accounts"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        item {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick={searchOpen=!searchOpen}) {Icon(Icons.Default.Search,"البحث في الحسابات",tint=GoldTokens.Gold)}
+                Text("الحسابات",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                IconButton(onClick={creating=true}) {Icon(Icons.Default.Add,"إضافة حساب",tint=GoldTokens.Bright)}
+            }
+        }
+        if(searchOpen) item { OutlinedTextField(query,{query=it},label={Text("ابحث باسم الشخص أو المحل أو المورد")},modifier=Modifier.fillMaxWidth(),singleLine=true) }
+        item { LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) { items(listOf("الكل","أشخاص","محلات","موردون")) { label -> GoldFilterChip(label,filter==label) { filter=label } } } }
+        if(filter=="موردون") item { Text("يشمل الموردين والجهات المسجلة بنوع «أخرى / جهة»؛ لا نغيّر تصنيف بياناتك القديمة.",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
+        if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حسابات مطابقة"); Text("أضف حساباً أو غيّر البحث والفئة.",color=FinanceColors.TextSecondary) } }
+        items(matching,key={it.id}) { account ->
+            val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
+            val count=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments).size }
+            GoldAccountItem(account,position,count) { selectedId=account.id }
+        }
+    }
+}
+
+@Composable
+internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPosition,count: Int,onClick: () -> Unit) {
+    GoldGradientCard(onClick=onClick,modifier=Modifier.testTag("gold-account-${account.id}")) {
+        Row(horizontalArrangement=Arrangement.spacedBy(13.dp),verticalAlignment=Alignment.CenterVertically) {
+            GoldIcon(when(account.accountType) {"PERSON" -> Icons.Default.Person; "BUSINESS" -> Icons.Default.Storefront; else -> Icons.Default.Business})
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(account.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                Text(FinanceExportData.accountType(account)+" · $count عملية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodyMedium)
+                Text(FinanceMoney.format(position.net,account.currencyCode),color=if(position.net.signum()<0) FinanceColors.Expense else FinanceColors.Income,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+                Text(if(position.net.signum()<0) "مستحق للحساب" else if(position.net.signum()>0) "مستحق لي" else "لا مستحقات صافية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
+            }
+            Icon(Icons.Default.ChevronLeft,null,tint=GoldTokens.Gold)
+        }
+    }
+}
+
+@Composable
+private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,modifier: Modifier) {
+    var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
+    val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
+    val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
+    val matching=events.filter { when(filter) {"مشتريات" -> it.purchase; "مدفوعات" -> it.payment; else -> true} }
+    LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
+        item { GoldGradientCard(prominent=true) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                GoldIcon(if(account.accountType=="PERSON") Icons.Default.Person else Icons.Default.Storefront)
+                Column {Text(account.name,fontWeight=FontWeight.Bold);Text("الرصيد الحالي · صافي المستحقات",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.net,account.currencyCode),style=MaterialTheme.typography.headlineMedium,color=GoldTokens.Bright)}
+            }
+        } }
+        item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
+        if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب") } }
+        items(matching,key={it.key}) { event ->
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldTokens.Cream)) {
+                GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),FinanceMoney.format(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
+            }
+        }
+        item { GoldGradientCard {
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
+            }
+            HorizontalDivider(color=GoldTokens.Edge)
+            Text("الصافي: ${FinanceMoney.format(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)
+            Text("المجاميع هي المستحقات المتبقية بعد الدفعات. العمليات النقدية المسددة لا تنشئ ديناً جديداً.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
+        } }
+        item { GoldGlowButton("إدارة الحساب وتصحيح الروابط",Icons.Default.ManageAccounts,onClick=onManage) }
+    }
+}

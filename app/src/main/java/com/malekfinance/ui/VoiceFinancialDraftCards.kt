@@ -23,7 +23,7 @@ internal fun VoiceBillDraftCard(
 ) {
     val eligible = bills.filter { it.isActive && FinanceBillPolicy.isDue(it.nextDueAt, now) }
     val selected = eligible.firstOrNull { it.id == selectedId }
-    Card(Modifier.fillMaxWidth().testTag("voice-bill-draft"), shape = RoundedCornerShape(22.dp),
+    GoldFormCard(Modifier.fillMaxWidth().testTag("voice-bill-draft"), shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("مراجعة دفع الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -60,7 +60,7 @@ internal fun VoiceSavingsDraftCard(
     onConfirm: () -> Unit, onCancel: () -> Unit
 ) {
     val selected = goals.firstOrNull { it.id == selectedId }
-    Card(Modifier.fillMaxWidth().testTag("voice-savings-draft"), shape = RoundedCornerShape(22.dp),
+    GoldFormCard(Modifier.fillMaxWidth().testTag("voice-savings-draft"), shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (withdrawal) "مراجعة السحب من الادخار" else "مراجعة مساهمة الادخار",

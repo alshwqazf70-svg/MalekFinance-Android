@@ -1,12 +1,12 @@
 package com.malekfinance.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,125 +14,87 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.malekfinance.FinanceAssistantStudio
 
-/** UI-only layer: receives the original microphone action and parser callback. */
+/** Presentation only. The microphone receives the protected controller's original action. */
 @Composable
-internal fun AssistantStudio(
-    command: String, onChange: (String) -> Unit, enabled: Boolean, awaiting: Boolean,
-    available: Boolean, message: String, lastRoute: String, onSpeak: () -> Unit, onReview: () -> Unit
-) {
-    var mode by rememberSaveable { mutableStateOf("اكتب") }
+internal fun AssistantStudio(command: String,onChange: (String) -> Unit,enabled: Boolean,awaiting: Boolean,available: Boolean,message: String,lastRoute: String,onSpeak: () -> Unit,onReview: () -> Unit,onManual: () -> Unit = {}) {
+    var mode by rememberSaveable { mutableStateOf("بالصوت") }
+    var extra by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf("سجّل") }
     var session by remember { mutableStateOf(emptyList<String>()) }
-    var showService by rememberSaveable { mutableStateOf(false) }
-    val preview = remember(command) { FinanceAssistantStudio.preview(command) }
-    val glow = FinanceColors.Primary
-    Column(Modifier.fillMaxWidth().testTag("horizon-assistant"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("MK FINANCE / المساعد الصوتي", color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
-            Text("مساحةٌ تفهمك.", style = MaterialTheme.typography.displaySmall, color = FinanceColors.TextPrimary)
-            Text("قلها بطريقتك. نفهمها معك. وأنت صاحب القرار.", color = FinanceColors.TextSecondary)
+    val preview=remember(command) { FinanceAssistantStudio.preview(command) }
+    Column(Modifier.fillMaxWidth().testTag("horizon-assistant"),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            GoldFilterChip("يدوياً",mode=="يدوياً",Modifier.weight(1f)) {mode="يدوياً";onManual()}
+            GoldFilterChip("بالصوت",mode=="بالصوت",Modifier.weight(1f)) {mode="بالصوت"}
         }
-        Surface(shape = RoundedCornerShape(32.dp), color = FinanceColors.HeroStart) {
-            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(FinanceColors.HeroStart, FinanceColors.HeroEnd))).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("مساعدك المالي الصوتي", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                Surface(shape = CircleShape, color = glow.copy(alpha = .12f), border = BorderStroke(1.dp, glow.copy(alpha = .3f))) {
-                    Box(Modifier.padding(12.dp)) {
-                        FilledIconButton(onClick = onSpeak, enabled = enabled,
-                            modifier = Modifier.size(88.dp).testTag("horizon-microphone"),
-                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = glow, contentColor = FinanceColors.Background)) {
-                            Icon(if (awaiting) Icons.Default.HourglassTop else Icons.Default.Mic, "ابدأ التحدث", Modifier.size(38.dp))
-                        }
-                    }
-                }
-                TextButton(onClick = onSpeak, enabled = enabled) { Text(if (awaiting) "بانتظار خدمة الهاتف" else "ابدأ التحدث", color = glow, fontWeight = FontWeight.Bold) }
-                Text("01  عبّر     ·     02  راجع     ·     03  أكّد", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("لا حفظ مالي تلقائي، في أي خطوة.", color = Color.White, style = MaterialTheme.typography.labelMedium)
+        if(mode=="بالصوت") {
+            GoldVoiceMicrophone(enabled,awaiting,onSpeak)
+            Text(if(awaiting) "بانتظار خدمة الهاتف…" else "اضغط للتحدث",Modifier.align(Alignment.CenterHorizontally),color=GoldTokens.Bright,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            GoldGradientCard {
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { Icon(Icons.Default.Lightbulb,null,tint=GoldTokens.Gold);Text("مثال: اشتريت من البقالة مواد غذائية بمبلغ 5000 على الحساب",color=FinanceColors.TextPrimary) }
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) { HorizontalDivider(Modifier.weight(1f),color=GoldTokens.Edge);Text("أو",color=FinanceColors.TextSecondary);HorizontalDivider(Modifier.weight(1f),color=GoldTokens.Edge) }
+            GoldGlowButton("إدخال يدوي",Icons.Default.Keyboard,enabled=enabled) {mode="يدوياً";onManual()}
+        } else {
+            GoldGradientCard { Text("الإدخال اليدوي",style=MaterialTheme.typography.titleLarge);Text("أكمل حقول العملية أدناه وحدد الحساب والمحفظة والتصنيف، ثم راجع قبل الحفظ.",color=FinanceColors.TextSecondary) }
+        }
+        // Optional written commands, library and session remain available, outside the primary layout.
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("كتابة عبارة","مكتبة الأوامر","الجلسة","تفاصيل الصوت")) {value -> GoldFilterChip(value,extra==value) {extra=if(extra==value) "" else value}}}
+        if(extra=="مكتبة الأوامر") GoldGradientCard {
+            Text("مكتبة الأوامر",fontWeight=FontWeight.Bold)
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("سجّل","اسأل","خطّط","راجع")) {value -> GoldFilterChip(value,group==value) {group=value}}}
+            FinanceAssistantStudio.examples.filter {it.group==group}.forEach {example ->
+                TextButton(enabled=enabled,onClick={onChange(example.phrase);extra="كتابة عبارة"}) {Text(example.title+" — "+example.phrase)}
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("اكتب", "مكتبة الأوامر", "الجلسة").forEach { value ->
-                FilterChip(selected = mode == value, onClick = { mode = value }, modifier = Modifier.weight(1f), label = { Text(value) }, enabled = enabled)
-            }
+        if(extra=="الجلسة") GoldGradientCard {
+            Text("عبارات راجعتها في هذه الجلسة فقط، وليست سجلات محفوظة.",color=FinanceColors.TextSecondary)
+            if(session.isEmpty()) Text("لا توجد عبارات مراجعة بعد")
+            session.forEach {phrase -> TextButton(onClick={onChange(phrase);extra="كتابة عبارة"}) {Text(phrase)}}
+            TextButton(onClick={session=emptyList()}) {Text("مسح سجل الجلسة")}
         }
-        if (mode == "مكتبة الأوامر") {
-            AtelierCard {
-                AtelierHeading("WORDS THAT WORK", "ابدأ بفكرة", Icons.Default.AutoAwesome)
-                Text("اختيار المثال يملأ المحرر فقط. لا يُرسل ولا يُحفظ شيء.", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("سجّل", "اسأل", "خطّط", "راجع")) { value ->
-                        FilterChip(selected = group == value, onClick = { group = value }, label = { Text(value) })
-                    }
-                }
-                FinanceAssistantStudio.examples.filter { it.group == group }.forEach { example ->
-                    Surface(onClick = { onChange(example.phrase); mode = "اكتب" }, enabled = enabled,
-                        shape = RoundedCornerShape(18.dp), color = FinanceColors.SurfaceElevated, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(example.title, color = FinanceColors.Primary, fontWeight = FontWeight.Bold)
-                            Text(example.phrase, color = FinanceColors.TextPrimary)
-                        }
-                    }
-                }
-            }
+        if(extra=="كتابة عبارة") GoldGradientCard {
+            OutlinedTextField(command,onChange,enabled=enabled,label={Text("اكتب العملية أو السؤال")},modifier=Modifier.fillMaxWidth().testTag("speech-command"),minLines=2)
+            if(preview!=null) {Text("فهم أولي · لم يُنفّذ",color=GoldTokens.Gold);Text(preview.title);Text(preview.detail,color=FinanceColors.TextSecondary)}
+            GoldGlowButton("مراجعة العبارة",Icons.Default.FactCheck,enabled=enabled && command.isNotBlank()) {session=FinanceAssistantStudio.rememberPhrase(session,command);onReview()}
+            TextButton(onClick={onChange("")},enabled=enabled) {Text("مسح المحرر")}
         }
-        if (mode == "الجلسة") {
-            AtelierCard {
-                AtelierHeading("THIS SESSION ONLY", "ارجع لعبارتك", Icons.Default.History)
-                Text("عبارات راجعتها بالكتابة في هذه الجلسة فقط؛ ليست سجلات محفوظة ولا إثبات تنفيذ. تُمحى عند مغادرة المساعد، ولا تُكتب على القرص.",
-                    color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                if (session.isEmpty()) AtelierEmpty("بداية هادئة", "ستظهر هنا العبارات التي تضغط مراجعتها. التعرف عبر الهاتف لا يُضاف لهذا السجل.")
-                session.forEach { phrase ->
-                    OutlinedButton(onClick = { onChange(phrase); mode = "اكتب" }, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(phrase) }
-                }
-                if (session.isNotEmpty()) TextButton(onClick = { session = emptyList() }) { Text("مسح سجل الجلسة") }
-            }
+        if(extra=="تفاصيل الصوت" || !available || awaiting) GoldGradientCard {
+            Text(message,color=FinanceColors.TextSecondary)
+            Text("التعرف بخدمة الهاتف المثبتة. توفر العمل دون شبكة يعتمد على الخدمة وإعداداتها؛ لا نضمّن نموذجاً ولا نعد بنجاحه دون اتصال.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
+            if(lastRoute.isNotBlank()) Text(lastRoute,color=GoldTokens.Gold)
         }
-        if (mode == "اكتب") {
-            AtelierCard {
-                Text("أو اصنعها بالكلمات", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(value = command, onValueChange = onChange, enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().testTag("speech-command"), label = { Text("اكتب العملية أو السؤال") },
-                    placeholder = { Text("صرفت ١٥٠٠ ريال بنزين…") }, minLines = 3, shape = RoundedCornerShape(20.dp))
-                if (command.isNotBlank()) {
-                    TextButton(onClick = { onChange("") }, enabled = enabled) { Icon(Icons.Default.Close, null); Text("مسح المحرر") }
-                }
-                if (preview != null) {
-                    Surface(shape = RoundedCornerShape(18.dp), color = FinanceColors.PrimaryTint) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("فهم أولي · لم يُنفّذ", color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
-                            Text(preview.title, color = FinanceColors.TextPrimary, fontWeight = FontWeight.Bold)
-                            Text(preview.detail, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                Button(onClick = { session = FinanceAssistantStudio.rememberPhrase(session, command); onReview() },
-                    enabled = enabled && command.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(18.dp)) {
-                    Icon(Icons.Default.ArrowBack, null); Spacer(Modifier.width(10.dp)); Text("مراجعة العبارة")
-                }
-                Text("تظهر الإجابة أو مسودة العملية أسفل هذه المساحة. راجع العملة والمحفظة قبل التأكيد.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Surface(shape = RoundedCornerShape(20.dp), color = FinanceColors.SurfaceElevated) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.VerifiedUser, null, tint = FinanceColors.Primary, modifier = Modifier.size(20.dp))
-                    Text(if (available) "متصل بواجهة التعرف على الهاتف" else "الصوت غير متاح · الكتابة تعمل", color = FinanceColors.TextPrimary, style = MaterialTheme.typography.labelLarge)
-                }
-                Text(message, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { showService = !showService }) { Text(if (showService) "إخفاء تفاصيل الخدمة" else "عن الصوت والخصوصية") }
-                if (showService) {
-                    Text("التعرف بواسطة خدمة الهاتف المثبتة. حاجتها للشبكة وإتاحة العمل دون اتصال تعتمد على الخدمة وإعداداتها. لا نضمّن نموذجاً ولا نعد بنجاح دون اتصال.",
-                        color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    if (lastRoute.isNotEmpty()) Text("المسار: $lastRoute", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("راجع وعدّل قبل التأكيد. لا تُحفظ أي حركة تلقائياً.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun GoldVoiceMicrophone(enabled: Boolean,awaiting: Boolean,onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(205.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+        GoldVoiceWave(Modifier.weight(1f),false)
+        Box(Modifier.size(172.dp).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(GoldTokens.Gold.copy(alpha=.32f),Color.Transparent))),contentAlignment=Alignment.Center) {
+            Box(Modifier.size(142.dp).border(1.dp,GoldTokens.Edge,CircleShape).padding(9.dp).border(1.dp,GoldTokens.Gold,CircleShape).padding(6.dp)) {
+                FilledIconButton(onClick,enabled=enabled,modifier=Modifier.fillMaxSize().clip(CircleShape).background(GoldTokens.Metal).testTag("horizon-microphone"),colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Transparent,contentColor=GoldTokens.Cream,disabledContainerColor=FinanceColors.SurfaceElevated)) {
+                    Icon(if(awaiting) Icons.Default.HourglassTop else Icons.Default.Mic,"ابدأ التحدث",Modifier.size(54.dp))
                 }
             }
         }
+        GoldVoiceWave(Modifier.weight(1f),true)
+    }
+}
+
+@Composable
+private fun GoldVoiceWave(modifier: Modifier,reverse: Boolean) {
+    Canvas(modifier.height(80.dp)) {
+        val heights=listOf(.16f,.35f,.65f,.95f,.6f,.32f)
+        heights.forEachIndexed {i,value -> val x=size.width*(i+1)/(heights.size+1);val h=size.height*(if(reverse) heights[heights.lastIndex-i] else value);drawLine(GoldTokens.Gold.copy(alpha=.75f),Offset(x,(size.height-h)/2),Offset(x,(size.height+h)/2),2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)}
     }
 }

@@ -110,7 +110,7 @@ internal fun SavingsManagementSection(
                 val remaining = BigInteger.valueOf(goal.targetMinor).subtract(balance).max(BigInteger.ZERO)
                 val percent = FinanceSavingsPolicy.progressPercent(balance, goal.targetMinor)
                 val goalWallet = wallets.firstOrNull { it.id == goal.walletId }
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)) {
+                GoldFormCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(goal.name, fontWeight = FontWeight.Bold)

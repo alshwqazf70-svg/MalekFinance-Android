@@ -198,7 +198,7 @@ internal fun RecurringExpenseSection(
                 val due = FinanceRecurringExpensePolicy.isDue(rule.nextDueAt, now)
                 val wallet = wallets.firstOrNull { it.id == rule.walletId }
                 val ruleEntries = entries.filter { it.ruleId == rule.id }
-                Card(
+                GoldFormCard(
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)
                 ) {

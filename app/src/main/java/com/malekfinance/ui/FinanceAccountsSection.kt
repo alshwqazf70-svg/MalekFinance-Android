@@ -43,7 +43,7 @@ internal fun FinanceAccountsSection(
         AtelierChapter("11 / ACCOUNT BOOK", "كل جهة لها حسابها", "البقالة، الصيدلية، الأشخاص، وأي محل أو جهة؛ لكل واحد كشف مستقل لا يختلط بغيره.", Icons.Default.AccountBox)
         FinanceSortControls(accountSort) { accountSort = it }
         AtelierFacts("الحسابات" to "${accounts.size}", "عمليات مرتبطة" to "${transactions.count { it.accountId != null }}", "حسابات مرتبطة بديون" to "${debts.map { it.accountId }.filter { it > 0 }.distinct().size}")
-        Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
+        GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("إنشاء حساب مستقل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(name, { name = it.take(120) }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم الشخص أو المحل أو الجهة") }, singleLine = true)
@@ -100,7 +100,7 @@ internal fun FinanceAccountsSection(
                 FinanceAccountEmptyCard("لا توجد عمليات مرتبطة بعد", "اربط العملية بالحساب عند تسجيلها، أو سجّل ديناً باسم هذا الشخص.")
             }
             rows.forEach { tx ->
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(14.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(FinancePersonStatements.dateTime(tx.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Text(tx.note, fontWeight = FontWeight.SemiBold)
@@ -112,7 +112,7 @@ internal fun FinanceAccountsSection(
             accountDebts.forEach { debt ->
                 val paid = FinanceDebtPolicy.paidAmount(payments.filter { it.debtId == debt.id })
                 val outstanding = FinanceDebtPolicy.outstanding(debt.principalMinor, payments.filter { it.debtId == debt.id })
-                Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(14.dp)) {
+                GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(FinancePersonStatements.dateTime(debt.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Text(debt.description.ifBlank { "دين / رصيد افتتاحي" }, fontWeight = FontWeight.SemiBold)
@@ -172,7 +172,7 @@ internal fun FinanceAccountsSection(
 
 @Composable
 private fun FinanceAccountEmptyCard(title: String, description: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(18.dp)) {
+    GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             Text(description, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)

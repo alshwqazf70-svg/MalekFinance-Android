@@ -60,17 +60,17 @@ jobs:
       - name: Record APK checksum and test build identity
         run: |
           cd app/build/outputs/apk/debug
-          apk="MK-Finance-2.1.0-${GITHUB_SHA:0:8}.apk"
+          apk="MK-Finance-3.0.0-${GITHUB_SHA:0:8}.apk"
           cp app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
-          printf 'MK Finance 2.1.0 / versionCode 4 / Debug\nSource commit: %s\nOpen app: visible MK Finance version and revision badge. Default: dark purple wallet and gold coin identity.\nNot a production release. Debug signing may differ between CI runs. Export an in-app backup before uninstalling or replacing any installed build.\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          printf 'MK Finance 3.0.0 / versionCode 5 / Debug\nSource commit: %s\nOpen app: visible MK Finance version and revision badge. Default: dark purple wallet and gold coin identity.\nNot a production release. Debug signing may differ between CI runs. Export an in-app backup before uninstalling or replacing any installed build.\n' "$GITHUB_SHA" > BUILD-INFO.txt
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MK-Finance-2.1.0-${{ github.run_number }}
+          name: MK-Finance-3.0.0-${{ github.run_number }}
           path: |
-            app/build/outputs/apk/debug/MK-Finance-2.1.0-*.apk
-            app/build/outputs/apk/debug/MK-Finance-2.1.0-*.apk.sha256
+            app/build/outputs/apk/debug/MK-Finance-3.0.0-*.apk
+            app/build/outputs/apk/debug/MK-Finance-3.0.0-*.apk.sha256
             app/build/outputs/apk/debug/BUILD-INFO.txt
             app/build/outputs/apk/debug/APK-SIZE.txt
             app/build/outputs/apk/debug/APK-IDENTITY.txt
@@ -123,6 +123,7 @@ jobs:
             app/build/test-results/
             app/build/outputs/androidTest-results/
             app/schemas/
+            app/build/outputs/gold-screenshots/
           if-no-files-found: ignore
           retention-days: 14
       - name: Expose failure diagnostics in check annotations

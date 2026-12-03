@@ -1,0 +1,184 @@
+package com.malekfinance.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.malekfinance.*
+import java.math.BigInteger
+
+@Composable
+internal fun GoldCurrencies(selected: String, onSelect: (String) -> Unit) {
+    LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        items(listOf("YER","USD","SAR","AED")) { code -> GoldFilterChip(code,selected==code) { onSelect(code) } }
+    }
+}
+
+@Composable
+internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<FinanceWallet>,transfers: List<FinanceTransfer>,accounts: List<FinanceAccount>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,hidden: Boolean,onPrivacy: () -> Unit,onAdd: () -> Unit,onAccounts: () -> Unit,onJournal: () -> Unit,modifier: Modifier=Modifier) {
+    var currency by rememberSaveable { mutableStateOf("YER") }
+    val now=rememberFinanceClock()
+    val balance=remember(wallets,transactions,transfers,currency) { wallets.filter { it.currencyCode==currency }.fold(BigInteger.ZERO) { total,wallet -> total+FinanceLedger.calculateBalance(wallet,transactions,transfers) } }
+    val position=remember(debts,payments,currency,now) { FinanceAccountStatement.position(debts,payments,currency,asOf=now) }
+    val recent=remember(transactions,currency) { FinanceTransactionOrdering.sort(transactions.filter { it.currencyCode==currency },FinanceTransactionSort.NEWEST).take(5) }
+    LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
+        item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
+        item { GoldCurrencies(currency) { currency=it } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ عليك",atelierMoney(position.owedByMe,currency,hidden),false,Modifier.weight(1f)); GoldDebtTile("مبالغ لك",atelierMoney(position.owedToMe,currency,hidden),true,Modifier.weight(1f)) } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            GoldGradientCard(Modifier.weight(1f),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
+            GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
+        } }
+        item { HorizontalDivider(color=GoldTokens.Edge); Row(verticalAlignment=Alignment.CenterVertically) { Text("آخر العمليات",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge); TextButton(onClick=onJournal) { Text("عرض الكل") } } }
+        if(recent.isEmpty()) item { GoldGradientCard { Text("لا توجد عمليات بهذه العملة بعد"); Text("أضف عملية حقيقية لبدء سجلك المالي.",color=FinanceColors.TextSecondary) } }
+        items(recent,key={it.id}) { row ->
+            GoldTransactionItem(FinanceExportData.accountLabel(row,accounts),row.note,FinancePersonStatements.dateTime(row.createdAt),atelierMoney(BigInteger.valueOf(row.amountMinor),row.currencyCode,hidden),row.kind in setOf("INCOME","DEBT_RECEIVED","SAVINGS_WITHDRAWAL"))
+        }
+    }
+}
+
+@Composable
+internal fun GoldTransactionItem(title: String,description: String,date: String,amount: String,credit: Boolean,warm: Boolean=false) {
+    val text=if(warm) GoldTokens.Ink else FinanceColors.TextPrimary
+    val secondary=if(warm) Color(0xFF766248) else FinanceColors.TextSecondary
+    val color=if(credit) (if(warm) Color(0xFF157B37) else FinanceColors.Income) else (if(warm) Color(0xFFBE2929) else FinanceColors.Expense)
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=if(warm) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(11.dp),verticalAlignment=Alignment.CenterVertically) {
+        GoldIcon(if(credit) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,tint=if(warm) color else GoldTokens.Gold)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            if(title.isNotBlank()) Text(title,color=text,fontWeight=FontWeight.Bold)
+            Text(description,color=text,style=MaterialTheme.typography.bodyMedium)
+            Text(date,color=secondary,style=MaterialTheme.typography.labelMedium)
+            Text(amount,color=color,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+internal fun GoldServices(onWallets: () -> Unit,onAdd: () -> Unit,onReports: () -> Unit,onMore: () -> Unit,modifier: Modifier=Modifier) {
+    LazyColumn(modifier.fillMaxSize().testTag("gold-services"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+        item { GoldWalletIllustration(Modifier.fillMaxWidth().height(235.dp)) }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            GoldGradientCard(Modifier.weight(1f),onClick=onWallets) { GoldIcon(Icons.Default.AccountBalanceWallet); Text("المحافظ",style=MaterialTheme.typography.titleLarge); Text("أرصدة وحسابات",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f),onClick=onAdd) { GoldIcon(Icons.Default.AddCircle,tint=FinanceColors.Income); Text("إضافة عملية",style=MaterialTheme.typography.titleLarge); Text("بصوتك أو يدوياً",color=FinanceColors.TextSecondary) }
+        } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            GoldGradientCard(Modifier.weight(1f),onClick=onReports) { GoldIcon(Icons.Default.BarChart); Text("التقارير",style=MaterialTheme.typography.titleLarge); Text("وتحليلات مفصلة",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f),onClick=onMore) { GoldIcon(Icons.Default.Settings); Text("المزيد",style=MaterialTheme.typography.titleLarge); Text("إعدادات وأدوات",color=FinanceColors.TextSecondary) }
+        } }
+    }
+}
+
+/** Original vector-like illustration, all paths; not an emoji, bitmap screen or financial data. */
+@Composable
+internal fun GoldWalletIllustration(modifier: Modifier=Modifier) {
+    Canvas(modifier.semantics { contentDescription="رسم توضيحي لمحفظة وعملات ذهبية ورسم صاعد" }) {
+        val w=size.width; val h=size.height
+        drawCircle(Brush.radialGradient(listOf(GoldTokens.Gold.copy(alpha=.2f),Color.Transparent),center=Offset(w*.5f,h*.58f),radius=w*.5f),w*.5f,Offset(w*.5f,h*.58f))
+        val chart=Path().apply { moveTo(w*.17f,h*.45f); lineTo(w*.35f,h*.34f); lineTo(w*.48f,h*.41f); lineTo(w*.72f,h*.13f); lineTo(w*.83f,h*.13f) }
+        drawPath(chart,GoldTokens.Gold,style=Stroke(5.dp.toPx(),cap=StrokeCap.Round))
+        drawPath(Path().apply { moveTo(w*.76f,h*.06f); lineTo(w*.84f,h*.13f); lineTo(w*.77f,h*.22f) },GoldTokens.Bright,style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
+        drawRoundRect(Brush.linearGradient(listOf(Color(0xFF805323),Color(0xFF24170C),Color(0xFF4C300F))),Offset(w*.22f,h*.36f),Size(w*.55f,h*.48f),CornerRadius(22.dp.toPx()))
+        drawRoundRect(GoldTokens.Gold.copy(alpha=.7f),Offset(w*.24f,h*.39f),Size(w*.51f,h*.42f),CornerRadius(17.dp.toPx()),style=Stroke(1.dp.toPx()))
+        drawRoundRect(Brush.linearGradient(listOf(Color(0xFF805018),Color(0xFF24170C))),Offset(w*.61f,h*.51f),Size(w*.2f,h*.18f),CornerRadius(9.dp.toPx()))
+        drawCircle(GoldTokens.Bright,4.dp.toPx(),Offset(w*.67f,h*.60f))
+        listOf(Triple(.18f,.80f,.08f),Triple(.35f,.85f,.075f),Triple(.81f,.82f,.07f),Triple(.75f,.35f,.06f)).forEach { (x,y,r) ->
+            drawCircle(GoldTokens.Metal,w*r,Offset(w*x,h*y))
+            drawCircle(GoldTokens.Edge,w*r*.8f,Offset(w*x,h*y),style=Stroke(1.5.dp.toPx()))
+            drawLine(GoldTokens.Edge,Offset(w*x-w*r*.3f,h*y),Offset(w*x+w*r*.3f,h*y),2.dp.toPx())
+        }
+    }
+}
+
+@Composable
+internal fun GoldDonutChart(mine: BigInteger,theirs: BigInteger,net: BigInteger,currency: String,modifier: Modifier=Modifier) {
+    val total=mine+theirs
+    val fraction=atelierRatio(mine,total)
+    Box(modifier.fillMaxWidth().heightIn(min=220.dp),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(218.dp).semantics { contentDescription="مبالغ لك ${FinanceMoney.format(mine,currency)}، مبالغ عليك ${FinanceMoney.format(theirs,currency)}" }) {
+            val stroke=25.dp.toPx(); val inset=stroke/2
+            drawArc(Color(0xFF382B18),-90f,360f,false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
+            if(total.signum()>0) {
+                if(mine.signum()>0) drawArc(FinanceColors.Income,-90f,360f*fraction,false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
+                if(theirs.signum()>0) drawArc(FinanceColors.Expense,-90f+360f*fraction,360f*(1-fraction),false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
+            }
+        }
+        Column(Modifier.widthIn(max=155.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text("صافي الرصيد",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge); Text(FinanceMoney.format(net,currency),color=GoldTokens.Cream,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
+    }
+}
+
+@Composable
+internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<FinanceWallet>,transfers: List<FinanceTransfer>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onDetails: (String,Long,Long) -> Unit,modifier: Modifier=Modifier) {
+    var currency by rememberSaveable { mutableStateOf("YER") }
+    var period by rememberSaveable { mutableStateOf("هذا الشهر") }
+    var from by rememberSaveable { mutableStateOf("") }; var to by rememberSaveable { mutableStateOf("") }
+    var appliedFrom by rememberSaveable { mutableStateOf<Long?>(null) }; var appliedTo by rememberSaveable { mutableStateOf<Long?>(null) }
+    var error by remember { mutableStateOf("") }
+    val now=rememberFinanceClock()
+    val range=if(period=="مخصص" && appliedFrom!=null && appliedTo!=null) appliedFrom!! to appliedTo!! else FinanceReportAnalytics.periodWindow(if(period=="هذا العام") FinanceReportRange.YEARLY else FinanceReportRange.MONTHLY,now)
+    val rows=remember(transactions,currency,range) { FinanceJournal.filter(transactions,FinanceJournalQuery(currency=currency,startInclusive=range.first,endExclusive=range.second)) }
+    val totals=FinanceJournal.totals(rows).firstOrNull()
+    val balance=remember(wallets,transactions,transfers,currency,range.second) {
+        val historicalRows=transactions.filter {it.createdAt<range.second}
+        val historicalTransfers=transfers.filter {it.createdAt<range.second}
+        wallets.filter {it.currencyCode==currency}.fold(BigInteger.ZERO) {sum,wallet -> sum+FinanceLedger.calculateBalance(wallet,historicalRows,historicalTransfers)}
+    }
+    val pos=FinanceAccountStatement.position(debts,payments,currency,asOf=minOf(now,range.second-1))
+    LazyColumn(modifier.fillMaxSize().testTag("gold-reports"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
+        item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(listOf("هذا الشهر","هذا العام","مخصص")) { label -> GoldFilterChip(label,period==label) { period=label } } } }
+        item { GoldCurrencies(currency) { currency=it } }
+        if(period=="مخصص") item { GoldGradientCard {
+            OutlinedTextField(from,{from=it},label={Text("من YYYY-MM-DD")},modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(to,{to=it},label={Text("إلى YYYY-MM-DD")},modifier=Modifier.fillMaxWidth())
+            GoldGlowButton("تطبيق الفترة",Icons.Default.DateRange) {
+                val start=FinanceBillPolicy.parseLocalDate(from); val end=FinanceBillPolicy.parseLocalDate(to)
+                if(start==null || end==null || end<start) error="أدخل فترة صحيحة" else { appliedFrom=start; appliedTo=FinanceTime.calendar(end).apply { add(java.util.Calendar.DAY_OF_YEAR,1) }.timeInMillis; error="" }
+            }
+            if(error.isNotBlank()) Text(error,color=FinanceColors.Expense)
+            if(appliedFrom==null) Text("تُعرض بيانات هذا الشهر حتى تطبيق فترة صحيحة.",color=FinanceColors.TextSecondary)
+        } }
+        item { GoldGradientCard(prominent=true) {
+            GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency)
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",FinanceMoney.format(pos.owedToMe,currency),true,Modifier.weight(1f)); GoldDebtTile("مبالغ عليك",FinanceMoney.format(pos.owedByMe,currency),false,Modifier.weight(1f)) }
+            Text("الحلقة: المستحقات المتبقية حتى نهاية الفترة أو الآن. المركز: رصيد محافظ العملة، وهو مستقل عن المستحقات.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
+        } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(FinanceMoney.format(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
+            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.TrendingUp); Text("الدخل"); Text(FinanceMoney.format(totals?.income ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
+        } }
+        item { GoldGlowButton("عرض التفاصيل",Icons.Default.Description,onClick={onDetails(currency,range.first,range.second)}) }
+    }
+}
+
+@Composable
+internal fun GoldToolsMenu(onTool: (String) -> Unit,onJournal: () -> Unit,onPlanning: () -> Unit,onBackup: () -> Unit,onAppearance: () -> Unit,onBuild: () -> Unit,modifier: Modifier=Modifier) {
+    LazyColumn(modifier.fillMaxSize().testTag("gold-tools"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        items(atelierTools,key={it.title}) { tool -> GoldGradientCard(onClick={onTool(tool.title)}) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {GoldIcon(tool.icon);Column {Text(tool.title,fontWeight=FontWeight.Bold);Text(tool.subtitle,color=FinanceColors.TextSecondary)}} } }
+        item { GoldGlowButton("سجل العمليات والبحث",Icons.Default.ReceiptLong,onClick=onJournal) }
+        item { GoldGlowButton("المتابعة والتخطيط",Icons.Default.EventNote,onClick=onPlanning) }
+        item { GoldGlowButton("النسخ الاحتياطي والاستعادة",Icons.Default.Lock,onClick=onBackup) }
+        item { GoldGlowButton("إعدادات المظهر",Icons.Default.Palette,onClick=onAppearance) }
+        item { GoldGlowButton("معلومات الإصدار",Icons.Default.Info,onClick=onBuild) }
+    }
+}

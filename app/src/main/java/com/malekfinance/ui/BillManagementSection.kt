@@ -307,7 +307,7 @@ internal fun BillManagementSection(
                 val oneTimeAlreadyPaid = bill.frequency == "ONCE" && billPayments.any {
                     it.occurrenceKey == FinanceBillPolicy.occurrenceKey(bill.nextDueAt)
                 }
-                Card(
+                GoldFormCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, FinanceColors.Divider), colors = CardDefaults.cardColors(containerColor = FinanceColors.SurfaceElevated)

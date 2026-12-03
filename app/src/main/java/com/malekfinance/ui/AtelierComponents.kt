@@ -39,10 +39,7 @@ internal fun atelierRatio(value: BigInteger, maximum: BigInteger): Float =
 
 @Composable
 internal fun AtelierCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = FinanceColors.Surface,
-        border = BorderStroke(1.dp, FinanceColors.Divider.copy(alpha = .7f))) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-    }
+    GoldGradientCard(modifier, content = content)
 }
 
 @Composable

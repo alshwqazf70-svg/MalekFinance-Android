@@ -18,8 +18,8 @@ android {
         applicationId = "com.malekfinance"
         minSdk = 23
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.1.0"
+        versionCode = 5
+        versionName = "3.0.0"
         buildConfigField("String", "SOURCE_REVISION", "\"${System.getenv("GITHUB_SHA")?.take(8) ?: "local"}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -47,6 +47,7 @@ android {
     // Canonical Maven Central endpoint for Robolectric's JVM-only Android jars.
     // This affects test dependency resolution, not app speech or runtime networking.
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         }
@@ -75,6 +76,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test:core:1.6.1")
     testImplementation("junit:junit:4.13.2")
     // JVM-only Android API simulations; never packaged in the APK or run on an emulator.
     testImplementation("org.robolectric:robolectric:4.14.1")

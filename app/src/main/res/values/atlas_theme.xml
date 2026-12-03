@@ -3,9 +3,9 @@
     <style name="Theme.MalekFinance.Atlas" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">@drawable/atlas_launch_background</item>
-        <item name="android:colorAccent">#A855F7</item>
-        <item name="android:statusBarColor">#0D0D12</item>
-        <item name="android:navigationBarColor">#0D0D12</item>
+        <item name="android:colorAccent">#D6A43A</item>
+        <item name="android:statusBarColor">#080705</item>
+        <item name="android:navigationBarColor">#080705</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

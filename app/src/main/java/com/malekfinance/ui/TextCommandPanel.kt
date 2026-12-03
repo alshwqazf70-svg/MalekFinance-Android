@@ -33,6 +33,7 @@ import com.malekfinance.voice.VoiceRecognitionIntentFactory
 internal fun TextCommandPanel(
     enabled: Boolean,
     onCommand: (String) -> Unit,
+    onManual: () -> Unit = {},
     capabilityProbe: (Context) -> SpeechCapabilities = VoiceRecognitionIntentFactory::capabilities
 ) {
     val context = LocalContext.current
@@ -156,6 +157,7 @@ internal fun TextCommandPanel(
                         }
                     }
                 },
-        onReview = { currentCommand(command.trim()) }
+        onReview = { currentCommand(command.trim()) },
+        onManual = onManual
     )
 }
