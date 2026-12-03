@@ -17,7 +17,7 @@ internal fun AtelierAppearanceDialog(current: FinanceAtmosphere, onSelect: (Fina
         title = { Text("مساحتك، بذوقك") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("نهار عاجي أو ليل حبري، مع ثلاث لوحات إضافية. يتغير المظهر فقط؛ لا تتغير بياناتك أو إعدادات الصوت.", style = MaterialTheme.typography.bodySmall)
+                Text("الهوية البنفسجية الداكنة هي المظهر الافتراضي، ويمكنك اختيار لوحة أخرى متى رغبت. يتغير المظهر فقط؛ لا تتغير بياناتك أو إعدادات الصوت.", style = MaterialTheme.typography.bodySmall)
                 FinanceAtmosphere.values().forEach { atmosphere ->
                     Surface(onClick = { onSelect(atmosphere) }, color = if (current == atmosphere) FinanceColors.PrimaryTint else FinanceColors.SurfaceElevated,
                         shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
@@ -27,7 +27,7 @@ internal fun AtelierAppearanceDialog(current: FinanceAtmosphere, onSelect: (Fina
                                 Text(atmosphere.label)
                                 Text(atmosphere.note, style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
                             }
-                            Box(Modifier.size(22.dp).background(if (atmosphere.light) androidx.compose.ui.graphics.Color(0xFFF6F5EF) else androidx.compose.ui.graphics.Color(0xFF081D22), CircleShape))
+                            Box(Modifier.size(22.dp).background(when (atmosphere) { FinanceAtmosphere.PURPLE -> androidx.compose.ui.graphics.Color(0xFF0D0D12); FinanceAtmosphere.DAYLIGHT -> androidx.compose.ui.graphics.Color(0xFFF6F5EF); else -> androidx.compose.ui.graphics.Color(0xFF081D22) }, CircleShape))
                             Box(Modifier.size(12.dp).background(atmosphere.accent, CircleShape))
                         }
                     }
