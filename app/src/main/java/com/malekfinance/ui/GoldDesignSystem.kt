@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -58,7 +59,7 @@ internal fun GoldGradientCard(modifier: Modifier = Modifier, prominent: Boolean 
     val glow = if (prominent) Modifier.drawBehind {
         for (i in 1..5) drawRoundRect(GoldTokens.Gold.copy(alpha = .045f), topLeft = Offset(-i.dp.toPx(), -i.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width + 2*i.dp.toPx(), size.height + 2*i.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()), style = Stroke(2.dp.toPx()))
     } else Modifier
-    Column(modifier.fillMaxWidth().then(glow).clip(shape).background(GoldTokens.Card)
+    Column(modifier.fillMaxWidth().shadow(if(prominent) 10.dp else 5.dp,shape,clip=false).then(glow).clip(shape).background(GoldTokens.Card)
         .border(if (prominent) 1.3.dp else .7.dp, if (prominent) GoldTokens.Metal else Brush.linearGradient(listOf(GoldTokens.Edge, GoldTokens.Gold.copy(alpha=.35f), GoldTokens.Edge)), shape)
         .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content)

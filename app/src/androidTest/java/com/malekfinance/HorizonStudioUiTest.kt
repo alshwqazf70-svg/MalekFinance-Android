@@ -34,7 +34,7 @@ class HorizonStudioUiTest {
             }
         }
         rule.onNodeWithText("مكتبة الأوامر").performScrollTo().performClick()
-        rule.onNodeWithText("مصروف يومي").performScrollTo().performClick()
+        rule.onNodeWithText("مصروف يومي", substring = true).performScrollTo().performClick()
         rule.onNodeWithTag("speech-command").assertTextContains("صرفت ألف وخمسمية ريال بنزين")
         rule.runOnIdle { assertEquals(0, reviews); assertEquals(0, microphones) }
         rule.onNodeWithText("مراجعة العبارة").performScrollTo().performClick()
@@ -44,24 +44,15 @@ class HorizonStudioUiTest {
         rule.runOnIdle { assertEquals(1, reviews); assertEquals(0, microphones) }
     }
 
-    @Test fun daylightAndInkChangeCanvasSurfaceAndTextNotOnlyTint() {
-        var light by mutableStateOf(true)
+    @Test fun allSavedAppearancesRemainBlackAndGold() {
+        var atmosphere by mutableStateOf(FinanceAtmosphere.GOLD)
         var canvas = Color.Transparent
-        var surface = Color.Transparent
-        var text = Color.Transparent
-        rule.setContent {
-            FinanceTheme(if (light) FinanceAtmosphere.DAYLIGHT else FinanceAtmosphere.INK) {
-                canvas = FinanceColors.Background
-                surface = FinanceColors.Surface
-                text = FinanceColors.TextPrimary
-            }
+        var primary = Color.Transparent
+        rule.setContent { FinanceTheme(atmosphere) { canvas = FinanceColors.Background; primary = FinanceColors.Primary } }
+        for (value in FinanceAtmosphere.values()) {
+            rule.runOnIdle { atmosphere = value }; rule.waitForIdle()
+            assertEquals(Color(0xFF080705), canvas)
+            org.junit.Assert.assertTrue(primary.red > primary.blue)
         }
-        rule.waitForIdle()
-        val daylight = Triple(canvas,surface,text)
-        rule.runOnIdle { light = false }
-        rule.waitForIdle()
-        assertNotEquals(daylight.first, canvas)
-        assertNotEquals(daylight.second, surface)
-        assertNotEquals(daylight.third, text)
     }
 }

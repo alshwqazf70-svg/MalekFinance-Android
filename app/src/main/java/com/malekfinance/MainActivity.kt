@@ -360,7 +360,7 @@ abstract class FinanceDb : RoomDatabase() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val systemScrim = android.graphics.Color.rgb(8, 15, 19)
+        val systemScrim = android.graphics.Color.rgb(8, 7, 5)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(systemScrim), navigationBarStyle = SystemBarStyle.dark(systemScrim))
         val db = FinanceDatabaseProvider.get(applicationContext)
         setContent { FinanceApp(db) }

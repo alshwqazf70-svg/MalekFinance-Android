@@ -104,7 +104,7 @@ fun FinanceApp(db: FinanceDb) {
             if(showBuildInfo) HorizonBuildDialog { showBuildInfo=false }
             if(showAppearance) AtelierAppearanceDialog(atmosphere,onSelect={atmosphereName=it.name;appearancePreferences.edit().putString("gold_atmosphere",it.name).apply()},onDismiss={showAppearance=false})
             GoldFinanceBackground(Modifier.fillMaxSize()) {
-                Scaffold(containerColor=androidx.compose.ui.graphics.Color.Transparent,
+                Scaffold(containerColor=androidx.compose.ui.graphics.Color.Transparent, contentColor=FinanceColors.TextPrimary,
                     topBar={ Column(Modifier.statusBarsPadding()) {
                         when(section) {
                             FinanceSection.HOME,FinanceSection.MONEY -> GoldScreenHeader(onNotifications={tool("الفواتير")})

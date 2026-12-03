@@ -55,7 +55,7 @@ object FinanceColors {
 }
 
 @Composable
-fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.PURPLE, content: @Composable () -> Unit) {
+fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.GOLD, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
     MaterialTheme(
         colorScheme = (if (atmosphere.light) lightColorScheme() else darkColorScheme()).copy(

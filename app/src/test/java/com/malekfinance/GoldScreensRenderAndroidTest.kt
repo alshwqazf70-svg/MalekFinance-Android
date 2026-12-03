@@ -30,7 +30,7 @@ import org.robolectric.annotation.LooperMode
 class GoldScreensRenderAndroidTest {
     @get:Rule val compose=createComposeRule()
     private lateinit var db: FinanceDb
-    @Before fun setup() = runBlocking {
+    @Before fun setup(): Unit = runBlocking {
         db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),FinanceDb::class.java).allowMainThreadQueries().build()
         // Isolated test-only fixtures; never opened against the user's persistent database.
         val wallet=db.walletDao().insert(FinanceWallet(name="النقد",currencyCode="YER",openingBalanceMinor=12_500_000))
@@ -42,6 +42,7 @@ class GoldScreensRenderAndroidTest {
         db.debtPaymentDao().insert(FinanceDebtPayment(debtId=debt,transactionId=tx,amountMinor=200_000,createdAt=now-1000))
         db.debtDao().insert(FinanceDebt(personName="أحمد",description="سلفة مستحقة لي",debtType="OWED_TO_ME",principalMinor=850_000,currencyCode="YER",walletId=wallet,accountId=person,cashMovementRecorded=false,createdAt=now-86400000))
         db.categoryDao().insert(FinanceCategory(name="عام",kind="BOTH"))
+        Unit
     }
     @After fun close() {if(::db.isInitialized) db.close()}
     private fun capture(name: String) {
@@ -49,8 +50,11 @@ class GoldScreensRenderAndroidTest {
         val image=compose.onRoot().captureToImage().asAndroidBitmap()
         val folder=File("build/outputs/gold-screenshots/robolectric-411dp").apply {mkdirs()}
         File(folder,"$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        val preview=Bitmap.createScaledBitmap(image,411,(image.height*411f/image.width).toInt(),true)
+        val review=File("build/outputs/gold-screenshots/review-411px").apply {mkdirs()}
+        File(review,"$name.png").outputStream().use {preview.compress(Bitmap.CompressFormat.PNG,100,it)}
     }
-    @Test fun sixScreensRenderAndNavigationManualReviewRemainFunctional() {
+    @Test(timeout=180000) fun sixScreensRenderAndNavigationManualReviewRemainFunctional() {
         compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
         compose.onNodeWithTag("gold-home").assertIsDisplayed();capture("01-home")
         compose.onNodeWithTag("gold-nav-الحسابات").performClick()

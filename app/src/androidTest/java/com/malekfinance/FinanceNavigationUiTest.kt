@@ -52,8 +52,9 @@ class FinanceNavigationUiTest {
 
     @Test
     fun voiceScreenOpensAndShowsManualFallback() {
-        composeRule.onNodeWithText("المساعد").performClick()
-        composeRule.onNodeWithText("مساعدك المالي الصوتي").assertIsDisplayed()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithText("إضافة عملية").assertIsDisplayed()
+        composeRule.onNodeWithText("إدخال يدوي").performScrollTo().performClick()
         composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
         composeRule.onNodeWithText("إدخال يدوي بديل").assertExists()
     }
@@ -61,8 +62,8 @@ class FinanceNavigationUiTest {
     @Test
     fun homePrivacySurvivesTabNavigation() {
         composeRule.onNodeWithContentDescription("إخفاء مبالغ الرئيسية").performClick()
-        composeRule.onNodeWithText("المساعد").performClick()
-        composeRule.onNodeWithText("الرئيسية").performClick()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithContentDescription("رجوع").performClick()
         composeRule.onNodeWithContentDescription("إظهار مبالغ الرئيسية").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("إظهار مبالغ الرئيسية").performClick()
         composeRule.onNodeWithContentDescription("إخفاء مبالغ الرئيسية").assertIsDisplayed()
@@ -70,15 +71,18 @@ class FinanceNavigationUiTest {
 
     @Test
     fun systemVoiceOffersSpeechAndTypingWithoutModelImport() {
-        composeRule.onNodeWithText("المساعد").performClick()
-        composeRule.onNodeWithText("ابدأ التحدث").assertExists()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithContentDescription("ابدأ التحدث").assertExists()
+        composeRule.onNodeWithText("كتابة عبارة").performScrollTo().performClick()
         composeRule.onNodeWithText("تثبيت نموذج عربي من ملف ZIP").assertDoesNotExist()
         composeRule.onNodeWithText("اكتب العملية أو السؤال").assertExists()
     }
 
     @Test
     fun moneyToolsDoNotStackUnrelatedForms() {
-        composeRule.onNodeWithText("مالي").performClick()
+        composeRule.onNodeWithTag("gold-nav-المزيد").performClick()
+        composeRule.onNodeWithText("المحافظ").performClick()
+        composeRule.onNodeWithText("تبديل الأداة · المحافظ").performClick()
         composeRule.onNodeWithText("التحويلات").performClick()
         composeRule.onNodeWithText("تحويل بين محافظك").assertExists()
         composeRule.onNodeWithText("اسم التصنيف الجديد").assertDoesNotExist()
@@ -86,21 +90,24 @@ class FinanceNavigationUiTest {
 
     @Test
     fun reportsScreenExplainsThatWalletIsRequired() {
-        composeRule.onNodeWithText("التقارير").performClick()
+        composeRule.onNodeWithTag("gold-nav-التقارير").performClick()
+        composeRule.onNodeWithText("عرض التفاصيل").performScrollTo().performClick()
         composeRule.onNodeWithText("التقارير حسب المحفظة").assertIsDisplayed()
         composeRule.onNodeWithText("لا توجد محافظ").assertExists()
     }
 
     @Test
     fun moneyScreenRemainsReachableFromBottomNavigation() {
-        composeRule.onNodeWithText("مالي").performClick()
+        composeRule.onNodeWithTag("gold-nav-المزيد").performClick()
+        composeRule.onNodeWithText("المحافظ").performClick()
         composeRule.onNodeWithText("محافظك وأرصدتك").assertExists()
     }
 
     @Test
     fun manualVoiceReviewSavePersistsTransactionToRoom() = runBlocking {
         val walletId = db.walletDao().insert(FinanceWallet(name = "اختبار", currencyCode = "YER"))
-        composeRule.onNodeWithText("المساعد").performClick()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithText("إدخال يدوي").performScrollTo().performClick()
         composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("اختبار (YER)").fetchSemanticsNodes().isNotEmpty()
@@ -122,7 +129,8 @@ class FinanceNavigationUiTest {
     @Test
     fun voiceReviewSaveUsesCategoryWhenDescriptionIsEmpty() = runBlocking {
         val walletId = db.walletDao().insert(FinanceWallet(name = "اختبار", currencyCode = "YER"))
-        composeRule.onNodeWithText("المساعد").performClick()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithText("إدخال يدوي").performScrollTo().performClick()
         composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("اختبار (YER)").fetchSemanticsNodes().isNotEmpty()
@@ -143,10 +151,11 @@ class FinanceNavigationUiTest {
 
     @Test fun recognizedCommandReviewDoesNotWriteUntilExplicitConfirmation() = runBlocking {
         val walletId = db.walletDao().insert(FinanceWallet(name = "اختبار صوت", currencyCode = "YER", openingBalanceMinor = 1_000_000))
-        composeRule.onNodeWithText("المساعد").performClick()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithText("كتابة عبارة").performScrollTo().performClick()
         composeRule.onNodeWithTag("speech-command").performScrollTo().performTextInput("صرفت ألف وخمسمية ريال بنزين")
         composeRule.onNodeWithText("مراجعة العبارة").performScrollTo().performClick()
-        composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
+        composeRule.onNodeWithTag("voice-workspace").performScrollToNode(androidx.compose.ui.test.hasTestTag("manual-amount"))
         composeRule.onNodeWithTag("manual-amount").performScrollTo().assertTextContains("1500")
         assertEquals(0, db.dao().forWallet(walletId).size)
         composeRule.onNodeWithText("تأكيد وحفظ العملية").performScrollTo().performClick()
@@ -158,11 +167,12 @@ class FinanceNavigationUiTest {
     }
 
     @Test fun manuallyEnteredVoiceDraftSurvivesSavedStateRestoration() {
-        composeRule.onNodeWithText("المساعد").performClick()
+        composeRule.onNodeWithText("إضافة عملية سريعة").performClick()
+        composeRule.onNodeWithText("إدخال يدوي").performScrollTo().performClick()
         composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
         composeRule.onNodeWithTag("manual-amount").performScrollTo().performTextInput("1500")
         restoration.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithTag("voice-workspace").performScrollToNode(hasText("إدخال يدوي بديل"))
+        composeRule.onNodeWithTag("voice-workspace").performScrollToNode(androidx.compose.ui.test.hasTestTag("manual-amount"))
         composeRule.onNodeWithTag("manual-amount").performScrollTo().assertTextContains("1500")
     }
 }

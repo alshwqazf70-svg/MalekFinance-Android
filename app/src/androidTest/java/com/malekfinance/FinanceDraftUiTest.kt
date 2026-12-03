@@ -47,7 +47,8 @@ class FinanceDraftUiTest {
         }
         restoration = StateRestorationTester(compose)
         restoration.setContent { FinanceTheme { FinanceApp(db) } }
-        compose.onNodeWithText("المساعد").performClick()
+        compose.onNodeWithText("إضافة عملية سريعة").performClick()
+        compose.onNodeWithText("كتابة عبارة").performScrollTo().performClick()
     }
 
     @After fun tearDown() { if (::db.isInitialized) db.close() }

@@ -46,6 +46,9 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
+      - name: Expose actual JVM-rendered screen previews for review
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py
       - name: Summarize JVM test results
         run: python3 scripts/summarize-jvm-tests.py
       - name: Build debug APK

@@ -36,13 +36,19 @@ internal fun GoldCurrencies(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
+private data class GoldActivity(val name: String, val event: FinanceAccountEvent)
+
 @Composable
 internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<FinanceWallet>,transfers: List<FinanceTransfer>,accounts: List<FinanceAccount>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,hidden: Boolean,onPrivacy: () -> Unit,onAdd: () -> Unit,onAccounts: () -> Unit,onJournal: () -> Unit,modifier: Modifier=Modifier) {
     var currency by rememberSaveable { mutableStateOf("YER") }
     val now=rememberFinanceClock()
     val balance=remember(wallets,transactions,transfers,currency) { wallets.filter { it.currencyCode==currency }.fold(BigInteger.ZERO) { total,wallet -> total+FinanceLedger.calculateBalance(wallet,transactions,transfers) } }
     val position=remember(debts,payments,currency,now) { FinanceAccountStatement.position(debts,payments,currency,asOf=now) }
-    val recent=remember(transactions,currency) { FinanceTransactionOrdering.sort(transactions.filter { it.currencyCode==currency },FinanceTransactionSort.NEWEST).take(5) }
+    val recent=remember(transactions,accounts,debts,payments,currency) {
+        val linked=accounts.filter {it.currencyCode==currency}.flatMap {account -> FinanceAccountStatement.events(account,transactions,debts,payments).map {GoldActivity(account.name,it)}}
+        val unlinked=transactions.filter {it.accountId==null && it.currencyCode==currency}.map {tx -> GoldActivity("دون حساب",FinanceAccountEvent("unlinked:${tx.id}",tx.createdAt,tx.note,tx.amountMinor,tx.kind in setOf("INCOME","DEBT_RECEIVED","SAVINGS_WITHDRAWAL"),false,false))}
+        (linked+unlinked).sortedWith(compareByDescending<GoldActivity> {it.event.timestamp}.thenBy {it.event.key}).take(5)
+    }
     LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
         item { GoldCurrencies(currency) { currency=it } }
@@ -53,8 +59,9 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
         } }
         item { HorizontalDivider(color=GoldTokens.Edge); Row(verticalAlignment=Alignment.CenterVertically) { Text("آخر العمليات",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge); TextButton(onClick=onJournal) { Text("عرض الكل") } } }
         if(recent.isEmpty()) item { GoldGradientCard { Text("لا توجد عمليات بهذه العملة بعد"); Text("أضف عملية حقيقية لبدء سجلك المالي.",color=FinanceColors.TextSecondary) } }
-        items(recent,key={it.id}) { row ->
-            GoldTransactionItem(FinanceExportData.accountLabel(row,accounts),row.note,FinancePersonStatements.dateTime(row.createdAt),atelierMoney(BigInteger.valueOf(row.amountMinor),row.currencyCode,hidden),row.kind in setOf("INCOME","DEBT_RECEIVED","SAVINGS_WITHDRAWAL"))
+        items(recent,key={it.event.key}) { activity ->
+            val event=activity.event
+            GoldTransactionItem(activity.name,event.description,FinancePersonStatements.dateTime(event.timestamp),atelierMoney(BigInteger.valueOf(event.amountMinor),currency,hidden),event.credit)
         }
     }
 }
@@ -174,7 +181,7 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
 @Composable
 internal fun GoldToolsMenu(onTool: (String) -> Unit,onJournal: () -> Unit,onPlanning: () -> Unit,onBackup: () -> Unit,onAppearance: () -> Unit,onBuild: () -> Unit,modifier: Modifier=Modifier) {
     LazyColumn(modifier.fillMaxSize().testTag("gold-tools"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        items(atelierTools,key={it.title}) { tool -> GoldGradientCard(onClick={onTool(tool.title)}) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {GoldIcon(tool.icon);Column {Text(tool.title,fontWeight=FontWeight.Bold);Text(tool.subtitle,color=FinanceColors.TextSecondary)}} } }
+        items(atelierTools,key={it.title}) { tool -> GoldGradientCard(modifier=Modifier.testTag("gold-tool-${tool.title}"),onClick={onTool(tool.title)}) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {GoldIcon(tool.icon);Column {Text(tool.title,fontWeight=FontWeight.Bold);Text(tool.subtitle,color=FinanceColors.TextSecondary)}} } }
         item { GoldGlowButton("سجل العمليات والبحث",Icons.Default.ReceiptLong,onClick=onJournal) }
         item { GoldGlowButton("المتابعة والتخطيط",Icons.Default.EventNote,onClick=onPlanning) }
         item { GoldGlowButton("النسخ الاحتياطي والاستعادة",Icons.Default.Lock,onClick=onBackup) }

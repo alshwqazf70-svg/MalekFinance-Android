@@ -23,14 +23,16 @@ class AtelierWorkspaceUiTest {
     @After fun close() { db.close() }
 
     @Test fun allNineMoneyToolsHaveExplicitDestinations() {
-        rule.onNodeWithText("مالي", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("gold-nav-المزيد").performClick()
+        rule.onNodeWithText("المزيد",useUnmergedTree=true).performClick()
         for (name in listOf("المحافظ", "التحويلات", "الميزانيات", "الديون", "الادخار", "الفواتير", "الدخل المتكرر", "المصروف المتكرر", "التصنيفات")) {
-            rule.onNodeWithTag("atlas-money").performScrollToNode(hasTestTag("atlas-tool-$name"))
-            rule.onNodeWithTag("atlas-tool-$name").assertExists()
+            rule.onNodeWithTag("gold-tools").performScrollToNode(hasTestTag("gold-tool-$name"))
+            rule.onNodeWithTag("gold-tool-$name").assertExists()
         }
     }
     @Test fun vaultIsSeparateFromDefaultReportWorkspace() {
-        rule.onNodeWithText("التقارير", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("gold-nav-التقارير").performClick()
+        rule.onNodeWithText("عرض التفاصيل").performScrollTo().performClick()
         rule.onNodeWithTag("atlas-reports").performScrollToNode(hasText("التقارير حسب المحفظة"))
         rule.onNodeWithText("التقارير حسب المحفظة").assertExists()
         rule.onNodeWithText("كلمة مرور النسخة (8 أحرف على الأقل)").assertDoesNotExist()
@@ -40,7 +42,8 @@ class AtelierWorkspaceUiTest {
         rule.onNodeWithText("النسخ الاحتياطي المشفر").assertExists()
     }
     @Test fun journalHasExplicitCurrencyPeriodAndOrderingControls() {
-        rule.onNodeWithText("العمليات", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("gold-home").performScrollToNode(hasText("عرض الكل"))
+        rule.onNodeWithText("عرض الكل").performClick()
         rule.onNodeWithTag("atlas-journal").performScrollToNode(hasText("هذا الشهر"))
         rule.onNodeWithText("هذا الشهر").performClick()
         rule.onNodeWithText("كل العملات").assertExists()

@@ -27,13 +27,13 @@ object FinanceAccountStatement {
         val paymentTransactionIds = ownPayments.map { it.transactionId }.toSet()
         val events = mutableListOf<FinanceAccountEvent>()
         ownDebts.values.forEach { debt ->
-            events += FinanceAccountEvent("debt:${debt.id}",debt.createdAt,debt.description.ifBlank { if(debt.debtType=="OWED_BY_ME") "دين مستحق للحساب" else "دين مستحق لي" },debt.principalMinor,debt.debtType=="OWED_TO_ME",true,false,debt.id)
+            events += FinanceAccountEvent("debt:${debt.id}",debt.createdAt,debt.description.ifBlank { if(debt.debtType=="OWED_BY_ME") "دين مستحق للحساب" else "دين مستحق لي" },debt.principalMinor,debt.debtType=="OWED_TO_ME",!debt.cashMovementRecorded && debt.debtType=="OWED_BY_ME" && debt.description.startsWith("شراء آجل:"),false,debt.id)
         }
         ownPayments.forEach { payment ->
             val debt = ownDebts.getValue(payment.debtId)
             events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",payment.amountMinor,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
-        transactions.filter { it.accountId==account.id && it.currencyCode==account.currencyCode && it.id !in paymentTransactionIds && it.debtId !in ownDebts.keys }
+        transactions.filter { it.accountId==account.id && it.currencyCode==account.currencyCode && it.id !in paymentTransactionIds && it.debtId == null }
             .forEach { tx -> events += FinanceAccountEvent("transaction:${tx.id}",tx.createdAt,tx.note.ifBlank { tx.category },tx.amountMinor,tx.kind in setOf("INCOME","SAVINGS_WITHDRAWAL","DEBT_RECEIVED"),tx.kind=="EXPENSE",false) }
         return events.sortedWith(compareByDescending<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
     }
