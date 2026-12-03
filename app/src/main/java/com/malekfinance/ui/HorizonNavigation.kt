@@ -57,6 +57,7 @@ internal fun HorizonDestinationFinder(onSelect: (String) -> Unit, onDismiss: () 
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
 }
 
+@Suppress("DEPRECATION")
 @Composable
 internal fun HorizonSystemBars(light: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -64,6 +65,9 @@ internal fun HorizonSystemBars(light: Boolean) {
         var owner: android.content.Context = context
         while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
         (owner as? android.app.Activity)?.window?.let { window ->
+            val color = if (light) android.graphics.Color.rgb(246, 245, 239) else android.graphics.Color.rgb(8, 29, 34)
+            window.statusBarColor = color
+            window.navigationBarColor = color
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = light
                 isAppearanceLightNavigationBars = light

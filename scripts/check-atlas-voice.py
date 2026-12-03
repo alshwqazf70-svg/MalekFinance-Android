@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the working speech engine AND its full draft/confirmation workspace during UI work."""
+"""Guard the working speech engine, original lifecycle/launch path and financial confirmation callbacks."""
 import hashlib
 import json
 from pathlib import Path
