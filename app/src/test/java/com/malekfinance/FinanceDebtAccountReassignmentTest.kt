@@ -38,15 +38,21 @@ class FinanceDebtAccountReassignmentTest {
         val businessAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "BUSINESS")
         val debtId = FinanceDebtOperations.create(
             db, "البقالة القديمة", "شراء قديم", "OWED_BY_ME", 1_000, walletId,
-            recordCashMovement = false, accountType = "PERSON"
+            recordCashMovement = true, accountType = "PERSON"
         )
         val paymentTransactionId = FinanceDebtPaymentOperations.applyPayment(db, debtId, 250)
 
+        val linkedBefore = db.dao().forWallet(walletId).filter { it.debtId == debtId }
+        assertEquals(2, linkedBefore.size)
+        assertTrue(linkedBefore.all { it.accountId == personAccount })
         assertEquals(personAccount, db.debtDao().findById(debtId)?.accountId)
         assertEquals(personAccount, db.dao().findById(paymentTransactionId)?.accountId)
 
         FinanceDebtOperations.reassignAccount(db, debtId, businessAccount)
 
+        val linkedAfter = db.dao().forWallet(walletId).filter { it.debtId == debtId }
+        assertEquals(2, linkedAfter.size)
+        assertTrue(linkedAfter.all { it.accountId == businessAccount })
         assertEquals(businessAccount, db.debtDao().findById(debtId)?.accountId)
         assertEquals("البقالة", db.debtDao().findById(debtId)?.personName)
         assertEquals(businessAccount, db.dao().findById(paymentTransactionId)?.accountId)
