@@ -25,10 +25,13 @@ internal fun HorizonBuildBadge(onClick: () -> Unit) {
 
 @Composable
 internal fun HorizonBuildDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val signer = remember(context) { horizonInstalledSigner(context) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("هذه نسختك الفعلية") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("MK Finance / HORIZON 2", style = MaterialTheme.typography.titleLarge)
             Text("الإصدار: ${BuildConfig.VERSION_NAME}\nرقم التحديث: ${BuildConfig.VERSION_CODE}\nمصدر البناء: ${BuildConfig.SOURCE_REVISION}\nالنوع: ${if (BuildConfig.DEBUG) "اختباري Debug" else "Release"}")
+            Text("بصمة التوقيع العامة SHA-256:\n$signer", style = MaterialTheme.typography.labelSmall)
             Text("ابحث عن هذه الهوية بعد التثبيت. اختلافها يعني أن التطبيق المفتوح ليس البناء المقصود؛ لا تحذف التطبيق ولا تمسح بياناته لمعالجة اختلاف التوقيع.", color = FinanceColors.TextSecondary)
             Text("تغيير المظهر لا يغيّر سجلاتك. خدمة الصوت المثبتة مستقلة؛ هذا الرقم لا يثبت عملها دون اتصال.", style = MaterialTheme.typography.bodySmall)
         }
@@ -75,3 +78,15 @@ internal fun HorizonSystemBars(light: Boolean) {
         }
     }
 }
+
+/** Public certificate identity only; no private keys or financial records are accessed. */
+@Suppress("DEPRECATION")
+private fun horizonInstalledSigner(context: android.content.Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName,
+        if (android.os.Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        else android.content.pm.PackageManager.GET_SIGNATURES)
+    val certificate = if (android.os.Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners?.firstOrNull()
+        else info.signatures?.firstOrNull()
+    requireNotNull(certificate)
+    java.security.MessageDigest.getInstance("SHA-256").digest(certificate.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+}.getOrDefault("غير متاحة من النظام")

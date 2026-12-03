@@ -52,6 +52,11 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
       - name: Record actual APK size and verify under 30 MB
         run: python3 scripts/inspect-apk.py app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify actual APK version, source revision and Horizon UI markers
+        run: python3 scripts/verify-horizon-apk.py app/build/outputs/apk/debug/app-debug.apk --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt"
+      - name: Record public APK signing certificate
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee app/build/outputs/apk/debug/APK-SIGNING.txt
       - name: Record APK checksum and test build identity
         run: |
           cd app/build/outputs/apk/debug
@@ -68,6 +73,8 @@ jobs:
             app/build/outputs/apk/debug/MK-Finance-Horizon-*.apk.sha256
             app/build/outputs/apk/debug/BUILD-INFO.txt
             app/build/outputs/apk/debug/APK-SIZE.txt
+            app/build/outputs/apk/debug/APK-IDENTITY.txt
+            app/build/outputs/apk/debug/APK-SIGNING.txt
           if-no-files-found: error
           retention-days: 14
       - name: Prepare protected release signing key

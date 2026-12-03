@@ -40,3 +40,13 @@ Actual Android/Compose compilation and physical-device acceptance remain separat
 - Monthly budget **بوصلة بقية الشهر**: distribute the nonnegative remaining limit over remaining local-calendar dates including today. Explicitly not wallet cash or spending authorization; over-budget state never displays a negative allowance.
 - Five additional planning tests; isolated total now **217 passed / zero failures in each of three timezones**.
 - Added physical-device UI test sources verifying library selection doesn't invoke microphone/review, a review invokes exactly one callback, and day/ink changes canvas, surfaces AND text. Compilation is not device execution.
+
+## Artifact/update audit follow-up
+
+The Gradle debug build uses the default debug signing configuration, and no persistent debug-keystore setup is present in the workflow. A fresh hosted runner may sign with a different debug key. This is an **update-compatibility risk, not a proven explanation of the owner's installed screen**. Protected release signing is optional. The integration did not permit listing repository secrets (HTTP 403); no credentials or private keys were requested, exposed or changed.
+
+Added public installed signing-certificate fingerprint to the build dialog and public APK certificate report to CI. An incompatible signature must not be bypassed by uninstalling or clearing data. Matching a specific installed signing key requires an authorized copy/configuration of that key; not something a UI redesign can guarantee.
+
+Added actual-APK verification: `aapt` checks package/versionCode/versionName, and the compiled DEX must contain the exact source revision plus implemented assistant/radar markers. Artifact includes `APK-IDENTITY.txt`, `APK-SIGNING.txt`, checksum and unique version/revision filename. This distinguishes source work from the packaged application, without claiming physical-device verification.
+
+No web preview was updated or presented as evidence for Horizon 2. The older ATLAS web preview was stopped to avoid confusing it with this Android-only rebuild.
