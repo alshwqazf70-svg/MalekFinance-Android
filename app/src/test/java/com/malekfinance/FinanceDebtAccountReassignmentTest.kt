@@ -1,0 +1,70 @@
+package com.malekfinance
+
+import androidx.room.Room
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FinanceDebtAccountReassignmentTest {
+    private lateinit var db: FinanceDb
+    private var walletId = 0L
+
+    @Before
+    fun setUp() = runBlocking {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), FinanceDb::class.java)
+            .allowMainThreadQueries().build()
+        walletId = db.walletDao().insert(
+            FinanceWallet(name = "النقد", currencyCode = "YER", openingBalanceMinor = 5_000)
+        )
+    }
+
+    @After
+    fun tearDown() {
+        if (::db.isInitialized) db.close()
+    }
+
+    @Test
+    fun reassignmentMovesDebtAndEveryLinkedPaymentTogether() = runBlocking {
+        val personAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "PERSON")
+        val businessAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "BUSINESS")
+        val debtId = FinanceDebtOperations.create(
+            db, "البقالة", "شراء قديم", "OWED_BY_ME", 1_000, walletId,
+            recordCashMovement = false, accountType = "PERSON"
+        )
+        val paymentTransactionId = FinanceDebtPaymentOperations.applyPayment(db, debtId, 250)
+
+        assertEquals(personAccount, db.debtDao().findById(debtId)?.accountId)
+        assertEquals(personAccount, db.dao().findById(paymentTransactionId)?.accountId)
+
+        FinanceDebtOperations.reassignAccount(db, debtId, businessAccount)
+
+        assertEquals(businessAccount, db.debtDao().findById(debtId)?.accountId)
+        assertEquals(businessAccount, db.dao().findById(paymentTransactionId)?.accountId)
+        assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
+    }
+
+    @Test
+    fun currencyMismatchDoesNotMoveAnyPartOfTheDebt() = runBlocking {
+        val personAccount = FinanceAccountOperations.getOrCreate(db, "عبده", "YER", "PERSON")
+        val foreignAccount = FinanceAccountOperations.getOrCreate(db, "عبده", "USD", "BUSINESS")
+        val debtId = FinanceDebtOperations.create(
+            db, "عبده", "سلفة", "OWED_BY_ME", 1_000, walletId,
+            recordCashMovement = false, accountType = "PERSON"
+        )
+
+        val result = runCatching { FinanceDebtOperations.reassignAccount(db, debtId, foreignAccount) }
+
+        assertTrue(result.isFailure)
+        assertEquals(personAccount, db.debtDao().findById(debtId)?.accountId)
+        assertTrue(db.dao().forWallet(walletId).isEmpty())
+    }
+}
