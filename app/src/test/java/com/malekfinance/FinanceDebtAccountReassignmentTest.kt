@@ -53,6 +53,7 @@ class FinanceDebtAccountReassignmentTest {
         val linkedAfter = db.dao().forWallet(walletId).filter { it.debtId == debtId }
         assertEquals(2, linkedAfter.size)
         assertTrue(linkedAfter.all { it.accountId == businessAccount })
+        assertTrue(linkedAfter.any { it.note == "استلام قرض من: البقالة" })
         assertEquals(businessAccount, db.debtDao().findById(debtId)?.accountId)
         assertEquals("البقالة", db.debtDao().findById(debtId)?.personName)
         assertEquals(businessAccount, db.dao().findById(paymentTransactionId)?.accountId)
