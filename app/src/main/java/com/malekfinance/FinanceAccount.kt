@@ -55,7 +55,7 @@ object FinanceAccountOperations {
             FinanceAccount(name = cleanName, normalizedName = key, currencyCode = currencyCode, accountType = accountType)
         )
         if (inserted > 0L) return inserted
-        return db.accountDao().findByNameAndCurrency(key, currencyCode)?.id
+        return db.accountDao().findByNameAndCurrency(key, currencyCode, accountType)?.id
             ?: error("Could not create or find account")
     }
 }
