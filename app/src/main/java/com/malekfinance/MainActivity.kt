@@ -284,13 +284,15 @@ abstract class FinanceDb : RoomDatabase() {
                 db.execSQL(
                     "INSERT OR IGNORE INTO accounts(name, normalizedName, currencyCode, accountType, createdAt) " +
                         "SELECT MIN(TRIM(personName)), lower(trim(replace(replace(personName, '  ', ' '), '  ', ' '))), " +
-                        "currencyCode, 'PERSON', MIN(createdAt) FROM debts " +
-                        "GROUP BY lower(trim(replace(replace(personName, '  ', ' '), '  ', ' '))), currencyCode"
+                        "currencyCode, CASE WHEN description LIKE 'شراء آجل:%' THEN 'BUSINESS' ELSE 'PERSON' END, MIN(createdAt) FROM debts " +
+                        "GROUP BY lower(trim(replace(replace(personName, '  ', ' '), '  ', ' '))), currencyCode, " +
+                        "CASE WHEN description LIKE 'شراء آجل:%' THEN 'BUSINESS' ELSE 'PERSON' END"
                 )
                 db.execSQL(
                     "UPDATE debts SET accountId = (SELECT a.id FROM accounts a WHERE " +
                         "a.normalizedName = lower(trim(replace(replace(debts.personName, '  ', ' '), '  ', ' '))) " +
-                        "AND a.currencyCode = debts.currencyCode AND a.accountType = 'PERSON')"
+                        "AND a.currencyCode = debts.currencyCode AND a.accountType = " +
+                        "CASE WHEN debts.description LIKE 'شراء آجل:%' THEN 'BUSINESS' ELSE 'PERSON' END)"
                 )
                 db.execSQL(
                     "UPDATE transactions SET accountId = (SELECT d.accountId FROM debts d WHERE d.id = transactions.debtId) " +
