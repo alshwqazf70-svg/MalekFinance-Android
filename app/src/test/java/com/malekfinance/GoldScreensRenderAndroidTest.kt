@@ -58,9 +58,9 @@ class GoldScreensRenderAndroidTest {
         org.junit.Assert.assertTrue("Rendered screen must contain real non-uniform UI pixels",colors.size>20)
         val folder=File("build/outputs/gold-screenshots/robolectric-411dp").apply {mkdirs()}
         File(folder,"$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
-        val preview=Bitmap.createScaledBitmap(image,411,(image.height*411f/image.width).toInt(),true)
-        val review=File("build/outputs/gold-screenshots/review-411px").apply {mkdirs()}
-        File(review,"$name.png").outputStream().use {preview.compress(Bitmap.CompressFormat.PNG,100,it)}
+        val preview=Bitmap.createScaledBitmap(image,300,(image.height*300f/image.width).toInt(),true)
+        val review=File("build/outputs/gold-screenshots/review-300px").apply {mkdirs()}
+        File(review,"$name.jpg").outputStream().use {preview.compress(Bitmap.CompressFormat.JPEG,50,it)}
     }
     @Test(timeout=180000) fun sixScreensRenderAndNavigationManualReviewRemainFunctional() {
         compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
@@ -84,5 +84,21 @@ class GoldScreensRenderAndroidTest {
         // No automatic mutation while editing. Existing fixture is the single persisted transaction.
         org.junit.Assert.assertEquals(1,runBlocking {db.dao().forWallet(1).size})
         capture("07-manual-review")
+    }
+
+    @Test(timeout=120000)
+    @Config(qualifiers="ar-rYE-w320dp-h640dp-hdpi")
+    fun narrowScreenKeepsAccountNamesAndFourDestinationsReachable() {
+        runBlocking {db.accountDao().insert(FinanceAccount(name="شركة المواد الغذائية والتوريدات التجارية",normalizedName="شركة المواد الغذائية والتوريدات التجارية",currencyCode="YER",accountType="ENTITY"))}
+        compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
+        compose.onNodeWithTag("gold-nav-الحسابات").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithTag("gold-account-1").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("gold-accounts").performScrollToNode(hasText("شركة المواد الغذائية والتوريدات التجارية"))
+        compose.onNodeWithText("شركة المواد الغذائية والتوريدات التجارية").assertIsDisplayed()
+        capture("08-narrow-accounts-320dp")
+        compose.onNodeWithTag("gold-nav-المزيد").performClick()
+        compose.onNodeWithTag("gold-services").performScrollToNode(hasText("المحافظ"))
+        compose.onNodeWithText("المحافظ").assertIsDisplayed()
+        capture("09-narrow-services-320dp")
     }
 }

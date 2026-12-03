@@ -24,7 +24,7 @@ class AtelierWorkspaceUiTest {
 
     @Test fun allNineMoneyToolsHaveExplicitDestinations() {
         rule.onNodeWithTag("gold-nav-المزيد").performClick()
-        rule.onNodeWithText("المزيد",useUnmergedTree=true).performClick()
+        rule.onNodeWithTag("gold-service-more").performClick()
         for (name in listOf("المحافظ", "التحويلات", "الميزانيات", "الديون", "الادخار", "الفواتير", "الدخل المتكرر", "المصروف المتكرر", "التصنيفات")) {
             rule.onNodeWithTag("gold-tools").performScrollToNode(hasTestTag("gold-tool-$name"))
             rule.onNodeWithTag("gold-tool-$name").assertExists()

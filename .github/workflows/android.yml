@@ -46,9 +46,24 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
-      - name: Expose actual JVM-rendered screen previews for review
+      - name: Review native JVM render 01-home
         if: ${{ always() }}
-        run: python3 scripts/expose-gold-renders.py
+        run: python3 scripts/expose-gold-renders.py 01-home.jpg
+      - name: Review native JVM render 02-accounts
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py 02-accounts.jpg
+      - name: Review native JVM render 03-add-voice
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py 03-add-voice.jpg
+      - name: Review native JVM render 04-account-statement
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py 04-account-statement.jpg
+      - name: Review native JVM render 05-reports
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py 05-reports.jpg
+      - name: Review native JVM render 06-services
+        if: ${{ always() }}
+        run: python3 scripts/expose-gold-renders.py 06-services.jpg
       - name: Summarize JVM test results
         run: python3 scripts/summarize-jvm-tests.py
       - name: Build debug APK

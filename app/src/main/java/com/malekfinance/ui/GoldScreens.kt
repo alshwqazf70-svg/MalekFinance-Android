@@ -45,7 +45,11 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
     val balance=remember(wallets,transactions,transfers,currency) { wallets.filter { it.currencyCode==currency }.fold(BigInteger.ZERO) { total,wallet -> total+FinanceLedger.calculateBalance(wallet,transactions,transfers) } }
     val position=remember(debts,payments,currency,now) { FinanceAccountStatement.position(debts,payments,currency,asOf=now) }
     val recent=remember(transactions,accounts,debts,payments,currency) {
-        val linked=accounts.filter {it.currencyCode==currency}.flatMap {account -> FinanceAccountStatement.events(account,transactions,debts,payments).map {GoldActivity(account.name,it)}}
+        val txGroups=transactions.groupBy {it.accountId}; val debtGroups=debts.groupBy {it.accountId}; val paymentGroups=payments.groupBy {it.debtId}
+        val linked=accounts.filter {it.currencyCode==currency}.flatMap {account ->
+            val ownDebts=debtGroups[account.id].orEmpty()
+            FinanceAccountStatement.events(account,txGroups[account.id].orEmpty(),ownDebts,ownDebts.flatMap {paymentGroups[it.id].orEmpty()}).map {GoldActivity(account.name,it)}
+        }
         val unlinked=transactions.filter {it.accountId==null && it.currencyCode==currency}.map {tx -> GoldActivity("دون حساب",FinanceAccountEvent("unlinked:${tx.id}",tx.createdAt,tx.note,tx.amountMinor,tx.kind in setOf("INCOME","DEBT_RECEIVED","SAVINGS_WITHDRAWAL"),false,false))}
         (linked+unlinked).sortedWith(compareByDescending<GoldActivity> {it.event.timestamp}.thenBy {it.event.key}).take(5)
     }
@@ -54,7 +58,7 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
         item { GoldCurrencies(currency) { currency=it } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ عليك",atelierMoney(position.owedByMe,currency,hidden),false,Modifier.weight(1f)); GoldDebtTile("مبالغ لك",atelierMoney(position.owedToMe,currency,hidden),true,Modifier.weight(1f)) } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            GoldGradientCard(Modifier.weight(1f),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
             GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
         } }
         item { HorizontalDivider(color=GoldTokens.Edge); Row(verticalAlignment=Alignment.CenterVertically) { Text("آخر العمليات",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge); TextButton(onClick=onJournal) { Text("عرض الكل") } } }
@@ -87,12 +91,12 @@ internal fun GoldServices(onWallets: () -> Unit,onAdd: () -> Unit,onReports: () 
     LazyColumn(modifier.fillMaxSize().testTag("gold-services"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         item { GoldWalletIllustration(Modifier.fillMaxWidth().height(235.dp)) }
         item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            GoldGradientCard(Modifier.weight(1f),onClick=onWallets) { GoldIcon(Icons.Default.AccountBalanceWallet); Text("المحافظ",style=MaterialTheme.typography.titleLarge); Text("أرصدة وحسابات",color=FinanceColors.TextSecondary) }
-            GoldGradientCard(Modifier.weight(1f),onClick=onAdd) { GoldIcon(Icons.Default.AddCircle,tint=FinanceColors.Income); Text("إضافة عملية",style=MaterialTheme.typography.titleLarge); Text("بصوتك أو يدوياً",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-wallets"),onClick=onWallets) { GoldIcon(Icons.Default.AccountBalanceWallet); Text("المحافظ",style=MaterialTheme.typography.titleLarge); Text("أرصدة وحسابات",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.AddCircle,tint=FinanceColors.Income); Text("إضافة عملية",style=MaterialTheme.typography.titleLarge); Text("بصوتك أو يدوياً",color=FinanceColors.TextSecondary) }
         } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            GoldGradientCard(Modifier.weight(1f),onClick=onReports) { GoldIcon(Icons.Default.BarChart); Text("التقارير",style=MaterialTheme.typography.titleLarge); Text("وتحليلات مفصلة",color=FinanceColors.TextSecondary) }
-            GoldGradientCard(Modifier.weight(1f),onClick=onMore) { GoldIcon(Icons.Default.Settings); Text("المزيد",style=MaterialTheme.typography.titleLarge); Text("إعدادات وأدوات",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-reports"),onClick=onReports) { GoldIcon(Icons.Default.BarChart); Text("التقارير",style=MaterialTheme.typography.titleLarge); Text("وتحليلات مفصلة",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-more"),onClick=onMore) { GoldIcon(Icons.Default.Settings); Text("المزيد",style=MaterialTheme.typography.titleLarge); Text("إعدادات وأدوات",color=FinanceColors.TextSecondary) }
         } }
     }
 }
@@ -122,8 +126,9 @@ internal fun GoldWalletIllustration(modifier: Modifier=Modifier) {
 internal fun GoldDonutChart(mine: BigInteger,theirs: BigInteger,net: BigInteger,currency: String,modifier: Modifier=Modifier) {
     val total=mine+theirs
     val fraction=atelierRatio(mine,total)
-    Box(modifier.fillMaxWidth().heightIn(min=220.dp),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(218.dp).semantics { contentDescription="مبالغ لك ${FinanceMoney.format(mine,currency)}، مبالغ عليك ${FinanceMoney.format(theirs,currency)}" }) {
+    BoxWithConstraints(modifier.fillMaxWidth().heightIn(min=205.dp),contentAlignment=Alignment.Center) {
+        val diameter=minOf(maxWidth,218.dp)
+        Canvas(Modifier.size(diameter).semantics { contentDescription="مبالغ لك ${FinanceMoney.format(mine,currency)}، مبالغ عليك ${FinanceMoney.format(theirs,currency)}" }) {
             val stroke=25.dp.toPx(); val inset=stroke/2
             drawArc(Color(0xFF382B18),-90f,360f,false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
             if(total.signum()>0) {
@@ -131,7 +136,7 @@ internal fun GoldDonutChart(mine: BigInteger,theirs: BigInteger,net: BigInteger,
                 if(theirs.signum()>0) drawArc(FinanceColors.Expense,-90f+360f*fraction,360f*(1-fraction),false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
             }
         }
-        Column(Modifier.widthIn(max=155.dp),horizontalAlignment=Alignment.CenterHorizontally) { Text("صافي الرصيد",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge); Text(FinanceMoney.format(net,currency),color=GoldTokens.Cream,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
+        Column(Modifier.width(diameter * .66f),horizontalAlignment=Alignment.CenterHorizontally) { Text("صافي الرصيد",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge); Text(FinanceMoney.format(net,currency),color=GoldTokens.Cream,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
     }
 }
 
@@ -166,8 +171,15 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
             if(appliedFrom==null) Text("تُعرض بيانات هذا الشهر حتى تطبيق فترة صحيحة.",color=FinanceColors.TextSecondary)
         } }
         item { GoldGradientCard(prominent=true) {
-            GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency)
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",FinanceMoney.format(pos.owedToMe,currency),true,Modifier.weight(1f)); GoldDebtTile("مبالغ عليك",FinanceMoney.format(pos.owedByMe,currency),false,Modifier.weight(1f)) }
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency,Modifier.weight(1.2f))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    Text("● مبالغ لك",color=FinanceColors.Income,fontWeight=FontWeight.Bold)
+                    Text(FinanceMoney.format(pos.owedToMe,currency),style=MaterialTheme.typography.titleMedium)
+                    Text("● مبالغ عليك",color=FinanceColors.Expense,fontWeight=FontWeight.Bold)
+                    Text(FinanceMoney.format(pos.owedByMe,currency),style=MaterialTheme.typography.titleMedium)
+                }
+            }
             Text("الحلقة: المستحقات المتبقية حتى نهاية الفترة أو الآن. المركز: رصيد محافظ العملة، وهو مستقل عن المستحقات.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {

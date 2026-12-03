@@ -1618,8 +1618,8 @@ private fun ReportsLandingScreen(
     var backupPasswordConfirm by remember { mutableStateOf("") }
     var backupBusy by remember { mutableStateOf(false) }
     var showRestoreConfirmation by remember { mutableStateOf(false) }
-    var customStartText by rememberSaveable { mutableStateOf("") }
-    var customEndText by rememberSaveable { mutableStateOf("") }
+    var customStartText by rememberSaveable { mutableStateOf(initialStart?.let { com.malekfinance.FinanceBillPolicy.formatLocalDate(it) }.orEmpty()) }
+    var customEndText by rememberSaveable { mutableStateOf(initialEnd?.let { com.malekfinance.FinanceBillPolicy.formatLocalDate(it - 1) }.orEmpty()) }
     var customStartMillis by rememberSaveable { mutableStateOf(initialStart) }
     var customEndExclusive by rememberSaveable { mutableStateOf(initialEnd) }
     var customRangeStatus by remember { mutableStateOf("") }
