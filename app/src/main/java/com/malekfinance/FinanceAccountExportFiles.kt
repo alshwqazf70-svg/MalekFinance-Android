@@ -1,7 +1,6 @@
 package com.malekfinance
 
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -14,7 +13,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.math.BigDecimal
 import java.math.BigInteger
-import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -31,8 +29,7 @@ object FinanceAccountExportFiles {
         val type: String,
         val description: String,
         val amountMinor: Long,
-        val balanceMinor: BigInteger,
-        val cashMovement: Boolean
+        val balanceMinor: BigInteger
     )
 
     private data class ExportTotals(
@@ -43,7 +40,7 @@ object FinanceAccountExportFiles {
         val balance: BigInteger
     )
 
-    private fun rows(account: FinanceAccount, events: List<FinanceAccountEvent>): Pair<List<ExportRow>, ExportTotals> {
+    private fun rows(events: List<FinanceAccountEvent>): Pair<List<ExportRow>, ExportTotals> {
         val ordered = events.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
         var balance = BigInteger.ZERO
         var owedToMe = BigInteger.ZERO
@@ -73,7 +70,7 @@ object FinanceAccountExportFiles {
             ExportRow(
                 index + 1, stamp.substringBefore("|").trim(),
                 dateTime.substringBefore(" "), dateTime.substringAfter(" ", ""),
-                direction, event.description, event.amountMinor, balance, event.cashMovement
+                direction, event.description, event.amountMinor, balance
             )
         }
         return result to ExportTotals(owedToMe, owedByMe, cashIncome, cashExpense, balance)
@@ -132,8 +129,13 @@ object FinanceAccountExportFiles {
 
     fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
         val file = exportFile(context, account, "xlsx")
-        val (rows, totals) = rows(account, events)
-        ZipOutputStream(FileOutputStream(file)).use { zip ->
+        FileOutputStream(file).use { output -> writeExcel(output, account, events) }
+        return file
+    }
+
+    fun writeExcel(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>) {
+        val (rows, totals) = rows(events)
+        ZipOutputStream(output).use { zip ->
             zip.writeEntry("[Content_Types].xml", contentTypes)
             zip.writeEntry("_rels/.rels", packageRels)
             zip.writeEntry("xl/workbook.xml", workbookXml)
@@ -141,7 +143,6 @@ object FinanceAccountExportFiles {
             zip.writeEntry("xl/styles.xml", stylesXml)
             zip.writeEntry("xl/worksheets/sheet1.xml", sheetXml(account, rows, totals))
         }
-        return file
     }
 
     fun shareIntent(context: Context, file: File, mimeType: String, subject: String): android.content.Intent {
@@ -160,8 +161,6 @@ object FinanceAccountExportFiles {
         val safeName = account.name.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_').take(48).ifBlank { "account" }
         return File(directory, "MK_Finance_${safeName}_${System.currentTimeMillis()}.$extension")
     }
-
-    private fun amount(minor: BigInteger): String = BigDecimal(minor, 2).toPlainString()
 
     private fun xml(value: String): String = buildString {
         value.forEach { ch ->
@@ -193,6 +192,15 @@ object FinanceAccountExportFiles {
     private fun numberCell(row: Int, col: Int, value: String, style: Int = 2): String =
         "<c r=\"${column(col)}$row\" s=\"$style\"><v>$value</v></c>"
 
+    private fun moneyCell(row: Int, col: Int, value: BigDecimal): String {
+        val normalized = value.stripTrailingZeros()
+        return if (normalized.precision() <= 15) {
+            numberCell(row, col, value.toPlainString())
+        } else {
+            cell(row, col, value.toPlainString())
+        }
+    }
+
     private fun sheetXml(account: FinanceAccount, rows: List<ExportRow>, totals: ExportTotals): String {
         val output = StringBuilder()
         var row = 1
@@ -220,17 +228,17 @@ object FinanceAccountExportFiles {
                 numberCell(row, 0, item.number.toString(), 0),
                 cell(row, 1, item.day), cell(row, 2, item.date), cell(row, 3, item.time),
                 cell(row, 4, item.type), cell(row, 5, item.description),
-                numberCell(row, 6, BigDecimal.valueOf(item.amountMinor, 2).toPlainString()),
-                numberCell(row, 7, BigDecimal(item.balanceMinor, 2).toPlainString())
+                moneyCell(row, 6, BigDecimal.valueOf(item.amountMinor, 2)),
+                moneyCell(row, 7, BigDecimal(item.balanceMinor, 2))
             )
         }
         row++
         add(cell(row, 0, "الملخص النهائي", 1))
-        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً لي"), numberCell(row, 1, amount(totals.owedToMe)))
-        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً عليّ"), numberCell(row, 1, amount(totals.owedByMe)))
-        add(cell(row, 0, "إجمالي الدخل النقدي المسجل"), numberCell(row, 1, amount(totals.cashIncome)))
-        add(cell(row, 0, "إجمالي المصروف النقدي المسجل"), numberCell(row, 1, amount(totals.cashExpense)))
-        add(cell(row, 0, "صافي المستحقات الحالي بعد السداد"), numberCell(row, 1, amount(totals.balance)))
+        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً لي"), moneyCell(row, 1, BigDecimal(totals.owedToMe, 2)))
+        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً عليّ"), moneyCell(row, 1, BigDecimal(totals.owedByMe, 2)))
+        add(cell(row, 0, "إجمالي الدخل النقدي المسجل"), moneyCell(row, 1, BigDecimal(totals.cashIncome, 2)))
+        add(cell(row, 0, "إجمالي المصروف النقدي المسجل"), moneyCell(row, 1, BigDecimal(totals.cashExpense, 2)))
+        add(cell(row, 0, "صافي المستحقات الحالي بعد السداد"), moneyCell(row, 1, BigDecimal(totals.balance, 2)))
         add(cell(row, 0, "كشف من السجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً."))
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
