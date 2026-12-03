@@ -90,7 +90,7 @@ object FinanceAccountShareReport {
             appendLine("إجمالي الحركات التي أضافت مستحقاً عليّ: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي الدخل النقدي المسجل: ${java.math.BigDecimal(cashIncome, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي المصروف النقدي المسجل: ${java.math.BigDecimal(cashExpense, 2).toPlainString()} ${account.currencyCode}")
-            appendLine("الصافي: ${java.math.BigDecimal(totalOwedToMe - totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("صافي المستحقات الحالي بعد السداد: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
             appendLine("هذا كشف بالسجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.")
         }
     }
