@@ -131,15 +131,40 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
             Text("المجاميع هي المستحقات المتبقية بعد الدفعات. العمليات النقدية المسددة لا تنشئ ديناً جديداً.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
         item {
-            GoldGlowButton("تصدير / إرسال كشف الحساب",Icons.Default.Share,onClick={
-                val report = FinanceAccountShareReport.build(account, events)
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "كشف حساب ${account.name} — MK Finance")
-                    putExtra(Intent.EXTRA_TEXT, report)
-                }
-                context.startActivity(Intent.createChooser(send, "إرسال كشف حساب ${account.name}"))
-            })
+            Text("تصدير كشف الحساب", color = GoldTokens.Gold, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoldGlowButton("مشاركة", Icons.Default.Share, onClick = {
+                    runCatching {
+                        val report = FinanceAccountShareReport.build(account, events)
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "كشف حساب ${account.name} — MK Finance")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }
+                        context.startActivity(Intent.createChooser(send, "إرسال كشف حساب ${account.name}"))
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "تعذر مشاركة كشف الحساب: ${it.localizedMessage.orEmpty()}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }, modifier = Modifier.weight(1f))
+                GoldGlowButton("PDF", Icons.Default.PictureAsPdf, onClick = {
+                    runCatching {
+                        val file = FinanceAccountExportFiles.createPdf(context, account, events)
+                        val send = FinanceAccountExportFiles.shareIntent(context, file, "application/pdf", "كشف حساب ${account.name} — MK Finance")
+                        context.startActivity(Intent.createChooser(send, "إرسال كشف PDF"))
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "تعذر إنشاء ملف PDF: ${it.localizedMessage.orEmpty()}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }, modifier = Modifier.weight(1f))
+                GoldGlowButton("Excel", Icons.Default.TableChart, onClick = {
+                    runCatching {
+                        val file = FinanceAccountExportFiles.createExcel(context, account, events)
+                        val send = FinanceAccountExportFiles.shareIntent(context, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "كشف حساب ${account.name} — MK Finance")
+                        context.startActivity(Intent.createChooser(send, "إرسال ملف Excel"))
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, "تعذر إنشاء ملف Excel: ${it.localizedMessage.orEmpty()}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }, modifier = Modifier.weight(1f))
+            }
         }
         item { GoldGlowButton("إدارة الحساب وتصحيح الروابط",Icons.Default.ManageAccounts,onClick=onManage) }
     }
