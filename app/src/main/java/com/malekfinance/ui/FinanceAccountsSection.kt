@@ -33,7 +33,7 @@ internal fun FinanceAccountsSection(
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val selected = accounts.firstOrNull { it.id == selectedId } ?: accounts.firstOrNull()
-    val rows = selected?.let { account -> transactions.filter { it.accountId == account.id }.sortedByDescending { it.createdAt } }.orEmpty()
+    val rows = selected?.let { account -> transactions.filter { it.accountId == account.id && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") }.sortedByDescending { it.createdAt } }.orEmpty()
     val accountDebts = selected?.let { account -> debts.filter { it.accountId == account.id } }.orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -70,7 +70,7 @@ internal fun FinanceAccountsSection(
             SectionCard("لا توجد حسابات بعد", "أنشئ حساب البقالة أو أي شخص أو محل. ستظهر عملياته هنا عند ربطها بالحساب.")
         } else {
             accounts.forEach { account ->
-                val count = transactions.count { it.accountId == account.id } + debts.count { it.accountId == account.id }
+                val count = transactions.count { it.accountId == account.id && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") } + debts.count { it.accountId == account.id }
                 Surface(
                     onClick = { selectedId = account.id },
                     shape = RoundedCornerShape(16.dp),

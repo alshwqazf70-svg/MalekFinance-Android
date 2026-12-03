@@ -381,7 +381,8 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                                     Text(java.text.SimpleDateFormat("EEEE، d MMM yyyy · HH:mm", java.util.Locale("ar")).format(row.createdAt),
                                         color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
                                     Text(row.note, fontWeight = FontWeight.SemiBold)
-                                    Text(row.category + " • " + when (row.kind) { "INCOME" -> "دخل"; "EXPENSE" -> "مصروف"; "DEBT_RECEIVED" -> "استلام قرض"; "DEBT_ISSUED" -> "إقراض سلفة"; "SAVINGS_CONTRIBUTION" -> "مساهمة ادخار"; "SAVINGS_WITHDRAWAL" -> "سحب ادخار"; else -> "عملية" }, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                    val linkedAccountName = row.accountId?.let { id -> accounts.firstOrNull { it.id == id }?.name }
+                                    Text(row.category + " • " + when (row.kind) { "INCOME" -> "دخل"; "EXPENSE" -> "مصروف"; "DEBT_RECEIVED" -> "استلام قرض"; "DEBT_ISSUED" -> "إقراض سلفة"; "SAVINGS_CONTRIBUTION" -> "مساهمة ادخار"; "SAVINGS_WITHDRAWAL" -> "سحب ادخار"; else -> "عملية" } + (linkedAccountName?.let { " • حساب: $it" } ?: ""), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                     Text(
                                         (if (row.kind == "INCOME" || row.kind == "DEBT_RECEIVED" || row.kind == "SAVINGS_WITHDRAWAL") "+" else "−") + formatCurrencyMoney(row.amountMinor, row.currencyCode),
                                         color = if (row.kind == "INCOME" || row.kind == "DEBT_RECEIVED" || row.kind == "SAVINGS_WITHDRAWAL") FinanceColors.Income else FinanceColors.Expense,

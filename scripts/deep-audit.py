@@ -43,6 +43,11 @@ print('PASS shared draft reset covers all mutation/cancellation commands but not
 assert 'parsed.debtPaymentDirection.orEmpty()' in ui
 assert 'FinanceVoiceDraftPolicy.transferParties(spoken, wallets)' in ui
 assert 'FinanceMoney.format(balance, wallet.currencyCode)' in ui
+assert 'accountId = selectedAccountId?.takeIf' in ui
+assert 'FinanceTransactionOperations.update(db, row, amountMinor, editKind, editNote, editCategory.trim(), editAccountId)' in ui
+assert 'FinanceAccountsSection(db, accounts, transactions, debts, debtPayments)' in ui
+assert 'AtelierTool("الحسابات", "كل جهة في دفترها"' in (MAIN / 'ui/AtelierWorkspace.kt').read_text()
+print('PASS independent account selector, editable transaction links and account-book workspace wiring')
 assert 'rememberFinanceClock()' in (MAIN / 'ui/PremiumDashboard.kt').read_text()
 print('PASS no guessed repayment default; transfer/money helpers and lifecycle-aware clock are wired')
 

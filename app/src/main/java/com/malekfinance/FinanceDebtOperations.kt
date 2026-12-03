@@ -31,7 +31,8 @@ object FinanceDebtOperations {
             }
         }
 
-        val accountId = FinanceAccountOperations.getOrCreate(db, cleanName, wallet.currencyCode, "PERSON")
+        val accountType = if (description.trim().startsWith("شراء آجل:")) "BUSINESS" else "PERSON"
+        val accountId = FinanceAccountOperations.getOrCreate(db, cleanName, wallet.currencyCode, accountType)
         val debtId = db.debtDao().insert(
             FinanceDebt(
                 personName = cleanName,

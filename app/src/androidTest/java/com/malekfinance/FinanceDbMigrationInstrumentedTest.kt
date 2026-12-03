@@ -58,7 +58,7 @@ class FinanceDbMigrationInstrumentedTest {
             assertEquals("عام", preserved.category)
             assertEquals(1L, preserved.walletId)
             assertEquals("YER", preserved.currencyCode)
-            assertEquals(null, preserved.accountId)
+            assertTrue(preserved.accountId == null)
 
             val requiredTables = setOf(
                 "accounts", "wallets", "transfers", "categories", "budgets", "debts",
