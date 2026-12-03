@@ -17,7 +17,7 @@ import com.malekfinance.BuildConfig
 
 @Composable
 internal fun HorizonBuildBadge(onClick: () -> Unit) {
-    Text("HORIZON ${BuildConfig.VERSION_NAME} · ${BuildConfig.SOURCE_REVISION}",
+    Text("MK Finance ${BuildConfig.VERSION_NAME} · ${BuildConfig.SOURCE_REVISION}",
         modifier = Modifier.clickable(onClickLabel = "معلومات الإصدار", onClick = onClick).padding(vertical = 2.dp),
         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         style = MaterialTheme.typography.labelSmall, color = FinanceColors.Primary)
@@ -29,7 +29,7 @@ internal fun HorizonBuildDialog(onDismiss: () -> Unit) {
     val signer = remember(context) { horizonInstalledSigner(context) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("هذه نسختك الفعلية") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("MK Finance / HORIZON 2", style = MaterialTheme.typography.titleLarge)
+            Text("MK Finance — إدارة أموالك", style = MaterialTheme.typography.titleLarge)
             Text("الإصدار: ${BuildConfig.VERSION_NAME}\nرقم التحديث: ${BuildConfig.VERSION_CODE}\nمصدر البناء: ${BuildConfig.SOURCE_REVISION}\nالنوع: ${if (BuildConfig.DEBUG) "اختباري Debug" else "Release"}")
             Text("بصمة التوقيع العامة SHA-256:\n$signer", style = MaterialTheme.typography.labelSmall)
             Text("ابحث عن هذه الهوية بعد التثبيت. اختلافها يعني أن التطبيق المفتوح ليس البناء المقصود؛ لا تحذف التطبيق ولا تمسح بياناته لمعالجة اختلاف التوقيع.", color = FinanceColors.TextSecondary)

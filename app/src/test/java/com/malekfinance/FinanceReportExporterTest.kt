@@ -97,7 +97,7 @@ class FinanceReportExporterTest {
                 if (entry.name == "xl/worksheets/sheet1.xml") sheet = zip.readBytes().toString(Charsets.UTF_8)
             }
         }
-        assertTrue(sheet.contains("<c r=\"C2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">92233720368547758.07</t>"))
+        assertTrue(sheet.contains("<c r=\"C2\" s=\"2\" t=\"inlineStr\"><is><t xml:space=\"preserve\">92233720368547758.07</t>"))
     }
     @Test
     fun csvHonorsNewestFirstAndOldestFirstExportSelection() {

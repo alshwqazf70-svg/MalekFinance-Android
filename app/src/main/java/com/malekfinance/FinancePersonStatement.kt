@@ -78,12 +78,16 @@ object FinancePersonStatements {
         person: String, currency: String, debts: List<FinanceDebt>, payments: List<FinanceDebtPayment>,
         amountMinor: Long, now: Long = System.currentTimeMillis()
     ): List<Pair<Long, Long>> {
+        val matchingDebts = debts.filter { normalizePerson(it.personName) == normalizePerson(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" }
+        // A name is not an account identity. Require individual-debt payment when names collide.
+        require(matchingDebts.map { it.accountId }.distinct().size <= 1) {
+            "توجد حسابات مستقلة بالاسم نفسه؛ سدّد الدين المحدد من قسم الديون بدلاً من السداد بالاسم."
+        }
         val statement = build(person, currency, debts, payments, now)
         require(amountMinor > 0 && BigInteger.valueOf(amountMinor) <= statement.outstanding) { "Payment exceeds outstanding" }
         var left = amountMinor
         return buildList {
-            debts.filter { normalizePerson(it.personName) == normalizePerson(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" }
-                .sortedWith(compareBy<FinanceDebt> { it.createdAt }.thenBy { it.id }).forEach { debt ->
+            matchingDebts.sortedWith(compareBy<FinanceDebt> { it.createdAt }.thenBy { it.id }).forEach { debt ->
                     if (left > 0) {
                         val remaining = FinanceDebtPolicy.outstanding(debt.principalMinor, payments.filter { it.debtId == debt.id }).toLong()
                         val allocated = minOf(left, remaining)

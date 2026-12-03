@@ -132,6 +132,7 @@ object FinancePersonSettlementOperations {
             throw InsufficientWalletFundsException()
         }
         plan.forEach { (debtId, amount) ->
+            val debt = debts.first { it.id == debtId }
             val transactionId = db.dao().insert(FinanceTransaction(
                 amountMinor = amount, kind = "EXPENSE", note = "سداد حساب: " + FinancePersonStatements.normalizePerson(personName),
                 category = "سداد دين", walletId = wallet.id, currencyCode = currencyCode, accountId = debt.accountId, debtId = debtId, createdAt = now

@@ -100,7 +100,7 @@ internal fun PersonCreditSection(
             scope.launch {
                 runCatching { FinancePersonSettlementOperations.pay(db, selected.first, selected.second, request.second, request.first) }
                     .onSuccess { repayment = ""; settlementRequest = null; status = "سُجّل السداد. افتح كشف الحساب لرؤية الدفعة والمتبقي." }
-                    .onFailure { status = if (it is InsufficientWalletFundsException) "رصيد محفظة السداد غير كافٍ." else "تعذر تسجيل السداد؛ راجع المبلغ والمتبقي والمحفظة."; settlementRequest = null }
+                    .onFailure { status = if (it is InsufficientWalletFundsException) "رصيد محفظة السداد غير كافٍ." else if (it is IllegalArgumentException && it.message?.contains("حسابات مستقلة") == true) it.message!! else "تعذر تسجيل السداد؛ راجع المبلغ والمتبقي والمحفظة."; settlementRequest = null }
                 busy = false
             }
         }) { Text(if (busy) "جارٍ الحفظ…" else "تأكيد تسجيل السداد") } },

@@ -39,7 +39,7 @@ annotation class Insert(val onConflict: Int = 0)
 annotation class Update
 annotation class Delete
 annotation class Query(val value: String)
-object OnConflictStrategy { const val ABORT = 0 }
+object OnConflictStrategy { const val ABORT = 0; const val IGNORE = 1 }
 open class RoomDatabase
 suspend fun <T> RoomDatabase.withTransaction(block: suspend () -> T): T = block()
 '''), write('Assertions.kt', '''package org.junit
@@ -60,7 +60,7 @@ object Assert {
     models = activity[activity.index('@Entity'):activity.index('@Database')]
     db = activity[activity.index('abstract class FinanceDb'):activity.index('    companion object {')]
     files.append(write('ModelsAndDb.kt', 'package com.malekfinance\nimport androidx.room.*\nimport kotlinx.coroutines.flow.Flow\n' + models + db + '}\n'))
-    excluded = {'MainActivity.kt', 'FinanceBackupManager.kt', 'FinanceReportExporter.kt', 'FinanceDatabaseProvider.kt'}
+    excluded = {'MainActivity.kt', 'FinanceBackupManager.kt', 'FinanceReportExporter.kt', 'FinanceDatabaseProvider.kt', 'FinancePdfReport.kt'}
     files += [str(p) for p in sorted(MAIN.glob('*.kt')) if p.name not in excluded]
     files += [str(MAIN / 'voice' / name) for name in ['VoiceTransactionParser.kt', 'VoiceQueryEngine.kt', 'SpeechCompatibility.kt']]
     exporter = (MAIN / 'FinanceReportExporter.kt').read_text()

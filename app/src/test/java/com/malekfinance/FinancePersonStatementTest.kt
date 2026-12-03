@@ -78,6 +78,13 @@ class FinancePersonStatementTest {
         val plan = FinancePersonStatements.settlementPlan("عبده مهدي", "YER", rows, listOf(payment(amount = 80000, at = now)), 50000, now)
         assertEquals(listOf(1L to 20000L, 2L to 30000L), plan)
     }
+    @Test(expected = IllegalArgumentException::class) fun rejectsNameOnlySettlementAcrossIndependentAccountIdentities() {
+        FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt().copy(accountId = 4), debt(2).copy(accountId = 5)), emptyList(), 50000, now)
+    }
+    @Test fun settlementForOneAccountKeepsOldestDebtFirst() {
+        val plan = FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt().copy(accountId = 4), debt(2, at = now - 1000).copy(accountId = 4)), emptyList(), 150000, now)
+        assertEquals(listOf(1L to 100000L, 2L to 50000L), plan)
+    }
     @Test(expected = IllegalArgumentException::class) fun rejectsOverpaymentPlan() {
         FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt()), emptyList(), 100001, now)
     }

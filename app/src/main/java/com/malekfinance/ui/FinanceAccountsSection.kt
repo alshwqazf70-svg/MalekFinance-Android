@@ -32,13 +32,15 @@ internal fun FinanceAccountsSection(
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var accountSort by rememberSaveable { mutableStateOf(FinanceTransactionSort.NEWEST) }
     val selected = accounts.firstOrNull { it.id == selectedId } ?: accounts.firstOrNull()
-    val rows = selected?.let { account -> transactions.filter { it.accountId == account.id && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") }.sortedByDescending { it.createdAt } }.orEmpty()
+    val rows = selected?.let { account -> FinanceTransactionOrdering.sort(transactions.filter { it.accountId == account.id && it.currencyCode == account.currencyCode && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") }, accountSort) }.orEmpty()
     val accountDebts = selected?.let { account -> debts.filter { it.accountId == account.id } }.orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         AtelierChapter("11 / ACCOUNT BOOK", "كل جهة لها حسابها", "البقالة، الصيدلية، الأشخاص، وأي محل أو جهة؛ لكل واحد كشف مستقل لا يختلط بغيره.", Icons.Default.AccountBox)
-        AtelierFacts("الحسابات" to "${accounts.size}", "عمليات مرتبطة" to "${transactions.count { it.accountId != null }}", "حسابات عليها ديون" to "${debts.map { it.accountId }.distinct().size}")
+        FinanceSortControls(accountSort) { accountSort = it }
+        AtelierFacts("الحسابات" to "${accounts.size}", "عمليات مرتبطة" to "${transactions.count { it.accountId != null }}", "حسابات مرتبطة بديون" to "${debts.map { it.accountId }.filter { it > 0 }.distinct().size}")
         Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("إنشاء حساب مستقل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -112,7 +114,7 @@ internal fun FinanceAccountsSection(
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(FinancePersonStatements.dateTime(debt.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Text(debt.description.ifBlank { "دين / رصيد افتتاحي" }, fontWeight = FontWeight.SemiBold)
-                        Text(if (debt.debtType == "OWED_BY_ME") "أنا مدين لهذا الحساب" else "لهذا الحساب مبلغ عندي", color = FinanceColors.TextSecondary)
+                        Text(if (debt.debtType == "OWED_BY_ME") "أنا مدين لهذا الحساب" else "لي مبلغ عند هذا الحساب", color = FinanceColors.TextSecondary)
                         Text("الأصل: ${FinanceMoney.format(java.math.BigInteger.valueOf(debt.principalMinor), debt.currencyCode)} • المسدد: ${FinanceMoney.format(paid, debt.currencyCode)}")
                         Text("المتبقي: ${FinanceMoney.format(outstanding, debt.currencyCode)}", color = FinanceColors.Primary)
                     }

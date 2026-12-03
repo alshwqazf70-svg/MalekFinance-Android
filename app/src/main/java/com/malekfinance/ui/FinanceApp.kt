@@ -34,6 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.malekfinance.FinanceExportOptions
+import com.malekfinance.FinanceTransactionSort
+import com.malekfinance.FinanceJournal
+import com.malekfinance.FinanceJournalQuery
 import com.malekfinance.FinanceDb
 import com.malekfinance.FinanceTransaction
 import com.malekfinance.FinanceWallet
@@ -113,7 +117,7 @@ fun FinanceApp(db: FinanceDb) {
                                 Surface(shape = RoundedCornerShape(12.dp), color = FinanceColors.Primary) {
                                     Text("MK", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = FinanceColors.Background, fontWeight = FontWeight.Black)
                                 }
-                                Text("MK / أفق", fontWeight = FontWeight.Bold)
+                                Text("MK Finance", fontWeight = FontWeight.Bold)
                             }
                             HorizonBuildBadge { showBuildInfo = true }
                         }
@@ -164,7 +168,7 @@ fun FinanceApp(db: FinanceDb) {
                         onTool = { requestedMoneyTool = it; section = FinanceSection.MONEY })
                     FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, accounts, Modifier.padding(padding))
                     FinanceSection.VOICE -> VoiceLandingScreen(db, wallets, categories.filter { it.isActive }, Modifier.padding(padding))
-                    FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, Modifier.padding(padding), initialVault = requestedVault)
+                    FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, accounts, Modifier.padding(padding), initialVault = requestedVault)
                     FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, accounts, Modifier.padding(padding), initialTool = requestedMoneyTool)
             }
         }
@@ -180,7 +184,8 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     var categoryFilter by rememberSaveable { mutableStateOf("الكل") }
     var journalCurrency by rememberSaveable { mutableStateOf("الكل") }
     var journalPeriod by rememberSaveable { mutableStateOf("الكل") }
-    var journalNewest by rememberSaveable { mutableStateOf(true) }
+    var journalSort by rememberSaveable { mutableStateOf(FinanceTransactionSort.NEWEST) }
+    var journalAccount by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalSummary by rememberSaveable { mutableStateOf(false) }
     val journalNow = rememberFinanceClock()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -226,11 +231,11 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
         "هذا الشهر" -> com.malekfinance.FinanceBudgetPolicy.monthWindow(journalNow).startMillis
         else -> null
     }
-    val filteredRows = remember(rows, kindFilter, categoryFilter, search, journalCurrency, journalStart, journalNewest, journalNow, journalPeriod) {
+    val filteredRows = remember(rows, kindFilter, categoryFilter, search, journalCurrency, journalStart, journalSort, journalAccount, journalNow, journalPeriod) {
         com.malekfinance.FinanceJournal.filter(rows, com.malekfinance.FinanceJournalQuery(
             text = search, kind = kindFilter.takeUnless { it == "ALL" }, category = categoryFilter.takeUnless { it == "الكل" },
             currency = journalCurrency.takeUnless { it == "الكل" }, startInclusive = journalStart,
-            endExclusive = if (journalPeriod != "الكل") journalNow + 1 else null, newestFirst = journalNewest))
+            endExclusive = if (journalPeriod != "الكل") journalNow + 1 else null, sort = journalSort, accountId = journalAccount?.takeIf { it > 0 }, unlinkedOnly = journalAccount == -1L))
     }
 
     LazyColumn(modifier.fillMaxSize().testTag("atlas-journal"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -251,14 +256,13 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                     FilterChip(selected = journalCurrency == value, onClick = { journalCurrency = value }, label = { Text(if (value == "الكل") "كل العملات" else value) })
                 }
             }
+            FinanceAccountFilter(accounts, journalAccount) { journalAccount = it }
+            FinanceSortControls(journalSort) { journalSort = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { journalNewest = !journalNewest }) {
-                    Icon(Icons.Default.SwapVert, null); Text(if (journalNewest) "الأحدث أولاً" else "الأقدم أولاً")
-                }
                 TextButton(onClick = { journalSummary = !journalSummary }) { Text(if (journalSummary) "إغلاق الحصيلة" else "حصيلة النتائج") }
             }
-            if (search.isNotBlank() || kindFilter != "ALL" || categoryFilter != "الكل" || journalCurrency != "الكل" || journalPeriod != "الكل") {
-                TextButton(onClick = { search = ""; kindFilter = "ALL"; categoryFilter = "الكل"; journalCurrency = "الكل"; journalPeriod = "الكل" }) {
+            if (search.isNotBlank() || kindFilter != "ALL" || categoryFilter != "الكل" || journalCurrency != "الكل" || journalPeriod != "الكل" || journalAccount != null) {
+                TextButton(onClick = { search = ""; kindFilter = "ALL"; categoryFilter = "الكل"; journalCurrency = "الكل"; journalPeriod = "الكل"; journalAccount = null }) {
                     Icon(Icons.Default.Close, null); Text("مسح جميع الفلاتر")
                 }
             }
@@ -276,12 +280,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             )
         }
         item {
-            Text("نوع العملية", color = FinanceColors.TextSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = kindFilter == "ALL", onClick = { kindFilter = "ALL" }, label = { Text("الكل") })
-                FilterChip(selected = kindFilter == "INCOME", onClick = { kindFilter = "INCOME" }, label = { Text("الدخل") })
-                FilterChip(selected = kindFilter == "EXPENSE", onClick = { kindFilter = "EXPENSE" }, label = { Text("المصروفات") })
-            }
+            FinanceKindFilter(rows.map { it.kind }, kindFilter.takeUnless { it == "ALL" }) { kindFilter = it ?: "ALL" }
         }
         if (categories.isNotEmpty()) {
             item {
@@ -1643,6 +1642,7 @@ private fun ReportsLandingScreen(
     db: FinanceDb,
     transactions: List<FinanceTransaction>,
     wallets: List<FinanceWallet>,
+    accounts: List<com.malekfinance.FinanceAccount>,
     modifier: Modifier = Modifier,
     initialVault: Boolean = false
 ) {
@@ -1663,7 +1663,10 @@ private fun ReportsLandingScreen(
     var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedRange by remember { mutableStateOf(FinanceReportRange.MONTHLY) }
     var reportCategoryQuery by rememberSaveable { mutableStateOf("") }
-    var reportNewestFirst by rememberSaveable { mutableStateOf(true) }
+    var reportSort by rememberSaveable { mutableStateOf(FinanceTransactionSort.NEWEST) }
+    var reportAccount by rememberSaveable { mutableStateOf<Long?>(null) }
+    var reportKind by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExport by remember { mutableStateOf<PendingFinanceExport?>(null) }
     val reportNow = rememberFinanceClock()
     val reportWindow = if (customStartMillis != null && customEndExclusive != null) {
         customStartMillis!! to customEndExclusive!!
@@ -1672,39 +1675,42 @@ private fun ReportsLandingScreen(
         if (selectedWalletId == null && wallets.isNotEmpty()) selectedWalletId = wallets.first().id
     }
     val wallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
-    val matchingRows = remember(
-        wallet?.id, wallet?.currencyCode, transactions, reportWindow.first, reportWindow.second,
-        reportCategoryQuery, reportNewestFirst
-    ) {
-        val selected = wallet
-        if (selected == null) emptyList() else transactions.asSequence()
-            .filter { row ->
-                row.walletId == selected.id && row.currencyCode == selected.currencyCode &&
-                    row.createdAt >= reportWindow.first && row.createdAt < reportWindow.second &&
-                    (reportCategoryQuery.isBlank() ||
-                        row.category.contains(reportCategoryQuery.trim(), ignoreCase = true) ||
-                        row.note.contains(reportCategoryQuery.trim(), ignoreCase = true))
-            }
-            .let { rows -> if (reportNewestFirst) rows.sortedByDescending { it.createdAt } else rows.sortedBy { it.createdAt } }
-            .toList()
+    val matchingRows = remember(wallet, transactions, reportWindow, reportCategoryQuery, reportSort, reportAccount, reportKind) {
+        if (wallet == null) emptyList() else FinanceJournal.filter(transactions, FinanceJournalQuery(
+            text = reportCategoryQuery, walletId = wallet.id, currency = wallet.currencyCode,
+            startInclusive = reportWindow.first, endExclusive = reportWindow.second,
+            sort = reportSort, accountId = reportAccount?.takeIf { it > 0 }, unlinkedOnly = reportAccount == -1L,
+            kind = reportKind))
+    }
+    fun prepareExport() {
+        val selected = wallet ?: return
+        pendingExport = PendingFinanceExport(selected, matchingRows.toList(), FinanceExportOptions(
+            sort = reportSort, accounts = accounts.toList(), startInclusive = reportWindow.first, endExclusive = reportWindow.second,
+            scopeDescription = "البحث: ${reportCategoryQuery.ifBlank { "الكل" }} · النوع: ${reportKind?.let { com.malekfinance.FinanceTransactionLabels.arabic(it) } ?: "الكل"} · الحساب: ${if (reportAccount == -1L) "دون حساب" else reportAccount?.let { id -> accounts.firstOrNull { it.id == id }?.let { "${it.name} #${it.id}" } ?: "#$id" } ?: "الكل"}"
+        ))
     }
     fun exportReport(uri: android.net.Uri?, format: String) {
-        val selected = wallet ?: return
+        val snapshot = pendingExport ?: run {
+            if (uri != null) exportStatus = "تغيرت جلسة الشاشة؛ أعد اختيار التصدير لحفظ معاينة واضحة."
+            return
+        }
+        pendingExport = null
         if (uri == null || reportBusy) return
-        val rows = matchingRows
+        val selected = snapshot.wallet
+        val rows = snapshot.rows
         reportBusy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         when (format) {
-                            "CSV" -> FinanceReportExporter.writeCsv(output, selected, rows, reportNewestFirst)
-                            "Excel" -> FinanceReportExporter.writeXlsx(output, selected, rows, reportNewestFirst)
-                            "PDF" -> FinanceReportExporter.writePdf(output, selected, rows, reportNewestFirst)
+                            "CSV" -> FinanceReportExporter.writeCsv(output, selected, rows, options = snapshot.options)
+                            "Excel" -> FinanceReportExporter.writeXlsx(output, selected, rows, options = snapshot.options)
+                            "PDF" -> FinanceReportExporter.writePdf(output, selected, rows, options = snapshot.options)
                         }
                     } ?: error("Unable to open output")
                 }
-                exportStatus = "تم تصدير ملف $format."
+                exportStatus = "تم تصدير ${rows.size} عملية إلى $format بنفس ترتيب المعاينة والفلاتر المختارة."
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -1766,10 +1772,10 @@ private fun ReportsLandingScreen(
     val maximum = timeline.flatMap { listOf(it.incomeMinor, it.expenseMinor) }
         .maxOrNull()?.coerceAtLeast(java.math.BigInteger.ONE) ?: java.math.BigInteger.ONE
     val customResult = if (wallet != null && customStartMillis != null && customEndExclusive != null) {
-        FinanceReportAnalytics.customRange(transactions, wallet.id, wallet.currencyCode, customStartMillis!!, customEndExclusive!!)
+        FinanceReportAnalytics.customRange(matchingRows, wallet.id, wallet.currencyCode, customStartMillis!!, customEndExclusive!!)
     } else null
     val customCategories = if (wallet != null && customStartMillis != null && customEndExclusive != null) {
-        FinanceReportAnalytics.customCategoryBreakdown(transactions, wallet.id, wallet.currencyCode, customStartMillis!!, customEndExclusive!!)
+        FinanceReportAnalytics.customCategoryBreakdown(matchingRows, wallet.id, wallet.currencyCode, customStartMillis!!, customEndExclusive!!)
     } else emptyList()
 
     LazyColumn(modifier.fillMaxSize().testTag("atlas-reports"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1837,7 +1843,7 @@ private fun ReportsLandingScreen(
                 Text("لا نخلط العملات المختلفة؛ اختر المحفظة لعرض أرقامها وحدها.", color = FinanceColors.TextSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(wallets, key = { it.id }) { item ->
-                        FilterChip(selected = wallet?.id == item.id, onClick = { selectedWalletId = item.id }, label = { Text(item.name + " · " + item.currencyCode) })
+                        FilterChip(selected = wallet?.id == item.id, onClick = { selectedWalletId = item.id; reportAccount = null }, label = { Text(item.name + " · " + item.currencyCode) })
                     }
                 }
         }
@@ -1978,11 +1984,11 @@ private fun ReportsLandingScreen(
                         label = { Text("التصنيف أو السلعة، مثل البقالة أو الخبز") },
                         supportingText = { Text("يبحث في اسم التصنيف ووصف العملية، ضمن المحفظة والفترة المحددتين.") }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = reportNewestFirst, onClick = { reportNewestFirst = true }, label = { Text("الأحدث أولاً") })
-                        FilterChip(selected = !reportNewestFirst, onClick = { reportNewestFirst = false }, label = { Text("الأقدم أولاً") })
-                        TextButton(onClick = { reportCategoryQuery = "" }) { Text("مسح البحث") }
-                    }
+                    FinanceAccountFilter(accounts.filter { it.currencyCode == wallet.currencyCode }, reportAccount) { reportAccount = it }
+                    FinanceKindFilter(transactions.filter { it.walletId == wallet.id }.map { it.kind }, reportKind) { reportKind = it }
+                    FinanceSortControls(reportSort) { reportSort = it }
+                    TextButton(onClick = { reportCategoryQuery = ""; reportAccount = null; reportKind = null }) { Text("مسح فلاتر البحث والحساب والنوع") }
+                    Text("المعاينة والتصدير بنفس الترتيب. Excel: جدول قابل للتصفية + ملخص مستقل. PDF: كشف بأعمدة وعناوين متكررة.", style = MaterialTheme.typography.bodySmall)
                     Text("عدد العمليات المطابقة: " + matchingRows.size, color = FinanceColors.TextSecondary)
                     if (matchingRows.isEmpty()) {
                         Text("لا توجد عمليات مطابقة. جرّب كلمة أخرى أو امسح البحث.", color = FinanceColors.TextSecondary)
@@ -1990,6 +1996,7 @@ private fun ReportsLandingScreen(
                         matchingRows.take(100).forEach { row ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                 Text(row.category + " — " + row.note, fontWeight = FontWeight.Medium)
+                                Text(com.malekfinance.FinanceExportData.accountLabel(row, accounts) + " · #${row.id}", style = MaterialTheme.typography.bodySmall)
                                 Text(
                                     com.malekfinance.FinancePersonStatements.dateTime(row.createdAt) +
                                         " · " + com.malekfinance.FinanceTransactionLabels.arabic(row.kind) + " · " +
@@ -2037,9 +2044,9 @@ private fun ReportsLandingScreen(
             AtelierCard {
                 Text("تصدير التقارير", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = { csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("CSV") }
-                    TextButton(onClick = { xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("Excel") }
-                    TextButton(onClick = { pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy) { Text("PDF") }
+                    TextButton(onClick = { prepareExport(); csvLauncher.launch("malek-finance-report.csv") }, enabled = wallet != null && !reportBusy && !backupBusy && pendingExport == null) { Text("CSV") }
+                    TextButton(onClick = { prepareExport(); xlsxLauncher.launch("malek-finance-report.xlsx") }, enabled = wallet != null && !reportBusy && !backupBusy && pendingExport == null) { Text("Excel") }
+                    TextButton(onClick = { prepareExport(); pdfLauncher.launch("malek-finance-report.pdf") }, enabled = wallet != null && !reportBusy && !backupBusy && pendingExport == null) { Text("PDF") }
                 }
         }
         }
