@@ -49,6 +49,9 @@ interface FinanceDebtDao {
     @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
     suspend fun findById(debtId: Long): FinanceDebt?
 
+    @Update
+    suspend fun update(debt: FinanceDebt)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(debt: FinanceDebt): Long
 }
