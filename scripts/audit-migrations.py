@@ -63,6 +63,9 @@ for checkpoint in (1, 6, 10, 13):
             # Actual seeding inserts default/legacy categories. Use fixtures here;
             # dynamic seeding and Room identity hashes are not tested by this script.
             db.execute("INSERT OR IGNORE INTO categories(name,kind,colorHex,isActive,createdAt) VALUES('عام','BOTH','#A855F7',1,0)")
+        if version == 6:
+            db.execute("INSERT INTO debts(id,personName,description,debtType,principalMinor,currencyCode,walletId,cashMovementRecorded,createdAt) VALUES(1,'عبده مهدي','شراء قديم','OWED_BY_ME',500,'YER',1,0,1700000000000)")
+            db.execute("INSERT INTO transactions(id,amountMinor,kind,note,category,createdAt,walletId,currencyCode,debtId) VALUES(2,500,'EXPENSE','دفعة قديمة','سداد دين',1700000000000,1,'YER',1)")
         if version + 1 == checkpoint:
             snapshot = db.serialize()
             db.close()
@@ -73,6 +76,8 @@ for checkpoint in (1, 6, 10, 13):
         assert actual == properties, f'{table}: columns/affinities differ: {actual} vs {properties}'
     row = db.execute('SELECT amountMinor,kind,note,walletId,currencyCode FROM transactions WHERE id=1').fetchone()
     assert row == (125500, 'EXPENSE', 'legacy row', 1, 'YER')
+    migrated = db.execute("SELECT a.name,a.currencyCode,d.accountId,t.accountId FROM debts d JOIN accounts a ON a.id=d.accountId JOIN transactions t ON t.debtId=d.id WHERE d.id=1").fetchone()
+    assert migrated == ('عبده مهدي','YER',1,1), migrated
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     # Check unique occurrence enforcement, not just the index name.
     for table, owner in [('bill_payments', 'billId'), ('recurring_income_entries', 'ruleId'), ('recurring_expense_entries', 'ruleId')]:

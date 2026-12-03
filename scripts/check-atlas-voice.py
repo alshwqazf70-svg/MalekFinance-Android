@@ -17,10 +17,10 @@ boundary = json.loads((root / 'docs/atlas/horizon-speech-ui-boundary.json').read
 workspace = source[source.index('private fun VoiceLandingScreen('):source.index('    // HORIZON_PRESENTATION:')]
 # Account association is an isolated persistence/UI extension. Remove only these
 # explicitly added account-selection lines before checking the protected voice logic.
-workspace = workspace.replace('    val voiceAccounts by db.accountDao().observe().collectAsStateWithLifecycle(initialValue = emptyList())\\n', '')
-workspace = workspace.replace('    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }\\n', '')
-workspace = workspace.replace('                        accountId = selectedAccountId?.takeIf { id -> voiceAccounts.any { it.id == id && it.currencyCode == wallet.currencyCode } },\\n', '')
-account_ui_start = '                    Text("الحساب المرتبط بالعملية (اختياري)", color = FinanceColors.TextSecondary)\\n'
+workspace = workspace.replace('    val voiceAccounts by db.accountDao().observe().collectAsStateWithLifecycle(initialValue = emptyList())\n', '')
+workspace = workspace.replace('    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }\n', '')
+workspace = workspace.replace('                        accountId = selectedAccountId?.takeIf { id -> voiceAccounts.any { it.id == id && it.currencyCode == wallet.currencyCode } },\n', '')
+account_ui_start = '                    Text("الحساب المرتبط بالعملية (اختياري)", color = FinanceColors.TextSecondary)\n'
 if account_ui_start in workspace:
     before, rest = workspace.split(account_ui_start, 1)
     after = rest[rest.index('                    Text("التصنيف", color = FinanceColors.TextSecondary)'):]
