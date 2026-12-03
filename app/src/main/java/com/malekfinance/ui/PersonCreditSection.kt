@@ -142,7 +142,7 @@ internal fun PersonCreditSection(
                 val description = "شراء آجل: ${item.trim()}"
                 busy = true
                 scope.launch {
-                    runCatching { FinanceDebtOperations.create(db, cleanPerson, description, "OWED_BY_ME", value, selectedWallet.id, false, whenAt) }
+                    runCatching { FinanceDebtOperations.create(db, cleanPerson, description, "OWED_BY_ME", value, selectedWallet.id, false, whenAt, accountType = "BUSINESS") }
                         .onSuccess { debtId ->
                             selectedAccountId = db.debtDao().findById(debtId)?.accountId
                             amount = ""; customAt = null; status = "سُجّل الشراء بالدين مع تاريخه ووقته دون تغيير النقد."
