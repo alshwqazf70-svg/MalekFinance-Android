@@ -56,7 +56,6 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
     }
     LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
-        item { GoldCurrencies(currency) { currency=it } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",goldAmount(position.owedToMe,currency,hidden),true,Modifier.weight(1f)); GoldDebtTile("مبالغ عليك",goldAmount(position.owedByMe,currency,hidden),false,Modifier.weight(1f)) } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
@@ -68,6 +67,7 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
             val event=activity.event
             GoldTransactionItem(activity.name,event.description,FinancePersonStatements.dateTime(event.timestamp),goldAmount(BigInteger.valueOf(event.amountMinor),currency,hidden),event.credit)
         }
+        item { GoldCurrencies(currency) { currency=it } }
     }
 }
 
@@ -160,7 +160,6 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
     val pos=FinanceAccountStatement.position(debts,payments,currency,asOf=minOf(now,range.second-1))
     LazyColumn(modifier.fillMaxSize().testTag("gold-reports"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(listOf("هذا الشهر","هذا العام","مخصص")) { label -> GoldFilterChip(label,period==label) { period=label } } } }
-        item { GoldCurrencies(currency) { currency=it } }
         if(period=="مخصص") item { GoldGradientCard {
             OutlinedTextField(from,{from=it},label={Text("من YYYY-MM-DD")},modifier=Modifier.fillMaxWidth())
             OutlinedTextField(to,{to=it},label={Text("إلى YYYY-MM-DD")},modifier=Modifier.fillMaxWidth())
@@ -188,6 +187,7 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
             GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(goldMoney(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
         } }
         item { GoldGlowButton("عرض التفاصيل",Icons.Default.Description,onClick={onDetails(currency,range.first,range.second)}) }
+        item { GoldCurrencies(currency) { currency=it } }
     }
 }
 
