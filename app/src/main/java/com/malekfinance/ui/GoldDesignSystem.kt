@@ -133,7 +133,7 @@ internal fun GoldFinanceBottomBar(selected: String, onSelect: (String) -> Unit) 
     Column(Modifier.background(Color(0xFF030303)).navigationBarsPadding()) {
         HorizontalDivider(color=GoldTokens.Edge,thickness=.7.dp)
         Row(Modifier.fillMaxWidth().heightIn(min=64.dp)) {
-            listOf("الرئيسية" to Icons.Default.Home,"الحسابات" to Icons.Default.Groups,"التقارير" to Icons.Default.BarChart,"المزيد" to Icons.Default.Settings).forEach { (label,icon) ->
+            listOf("المزيد" to Icons.Default.Settings,"التقارير" to Icons.Default.BarChart,"الحسابات" to Icons.Default.Groups,"الرئيسية" to Icons.Default.Home).forEach { (label,icon) ->
                 val active=label==selected
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if(active) Brush.radialGradient(listOf(Color(0xFF38270C),Color.Transparent)) else Brush.linearGradient(listOf(Color.Transparent,Color.Transparent)))
                     .clickable { onSelect(label) }.padding(vertical=8.dp).testTag("gold-nav-$label"),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
