@@ -2417,6 +2417,7 @@ private fun MoneyLandingScreen(
                                     Text(budget.categoryName, fontWeight = FontWeight.SemiBold)
                                     Text("$percent%", color = if (alert == "OVER_LIMIT") FinanceColors.Expense else if (alert == "NEAR_LIMIT") FinanceColors.PrimaryLight else FinanceColors.TextSecondary)
                                 }
+                                HorizonBudgetPace(budget.limitMinor, spent, budget.currencyCode, budgetNow)
                                 LinearProgressIndicator(
                                     progress = { atelierRatio(spent, java.math.BigInteger.valueOf(budget.limitMinor)) },
                                     modifier = Modifier.fillMaxWidth(),

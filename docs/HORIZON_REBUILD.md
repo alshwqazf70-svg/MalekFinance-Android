@@ -33,3 +33,10 @@ No emulators. Verify pure features with JVM tests across local-calendar timezone
 - Added nine domain tests: real parser compatibility of every example, preview/session contracts and calendar-exact radar aggregates. Isolated audit: 212 passed in each of UTC, Asia/Aden, America/New_York. Not an Android build.
 
 Actual Android/Compose compilation and physical-device acceptance remain separate. No emulator used. No installed-device root cause or offline success claimed.
+
+## Planning tools added after the first build
+
+- Savings goal **كيف أصل إلى هذا الهدف؟**: choose 1/3/6/12/24 months, calculate a rounded-up monthly contribution from the actual remaining goal balance. No yield assumption, scheduled debit or fake contribution.
+- Monthly budget **بوصلة بقية الشهر**: distribute the nonnegative remaining limit over remaining local-calendar dates including today. Explicitly not wallet cash or spending authorization; over-budget state never displays a negative allowance.
+- Five additional planning tests; isolated total now **217 passed / zero failures in each of three timezones**.
+- Added physical-device UI test sources verifying library selection doesn't invoke microphone/review, a review invokes exactly one callback, and day/ink changes canvas, surfaces AND text. Compilation is not device execution.

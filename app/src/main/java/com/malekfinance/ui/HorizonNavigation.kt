@@ -1,6 +1,7 @@
 package com.malekfinance.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,9 +17,10 @@ import com.malekfinance.BuildConfig
 
 @Composable
 internal fun HorizonBuildBadge(onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-        Text("HORIZON ${BuildConfig.VERSION_NAME} · ${BuildConfig.SOURCE_REVISION}", style = MaterialTheme.typography.labelSmall, color = FinanceColors.Primary)
-    }
+    Text("HORIZON ${BuildConfig.VERSION_NAME} · ${BuildConfig.SOURCE_REVISION}",
+        modifier = Modifier.clickable(onClickLabel = "معلومات الإصدار", onClick = onClick).padding(vertical = 2.dp),
+        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.labelSmall, color = FinanceColors.Primary)
 }
 
 @Composable

@@ -122,6 +122,7 @@ internal fun SavingsManagementSection(
                             modifier = Modifier.fillMaxWidth(), color = FinanceColors.Primary
                         )
                         Text("المتبقي للوصول: " + formatSavingsMoney(remaining, goal.currencyCode) + (goalWallet?.let { " • " + it.name } ?: ""), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        HorizonGoalPlanner(goal, balance)
                         if (remaining.signum() > 0) {
                             OutlinedTextField(
                                 value = amountInputs[goal.id].orEmpty(), onValueChange = { amountInputs[goal.id] = it },
