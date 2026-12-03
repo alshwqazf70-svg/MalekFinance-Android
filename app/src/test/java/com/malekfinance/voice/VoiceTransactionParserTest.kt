@@ -167,7 +167,7 @@ class VoiceTransactionParserTest {
         assertEquals("عبده مهدي", parsed.debtPersonName)
         assertEquals("1000", parsed.amount)
         assertEquals(true, parsed.isCreditPurchase)
-        assertEquals("قات", parsed.description)
+        assertEquals("شراء آجل: قات", parsed.description)
     }
 
     @Test fun distinguishesFirstDayBeforeYesterdayFromYesterdayAndPreviousPeriods() {
