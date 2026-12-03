@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.ComponentActivity
+import androidx.core.view.drawToBitmap
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -28,7 +30,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class GoldScreensRenderAndroidTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     private lateinit var db: FinanceDb
     @Before fun setup(): Unit = runBlocking {
         db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),FinanceDb::class.java).allowMainThreadQueries().build()
@@ -47,7 +49,13 @@ class GoldScreensRenderAndroidTest {
     @After fun close() {if(::db.isInitialized) db.close()}
     private fun capture(name: String) {
         compose.waitForIdle()
-        val image=compose.onRoot().captureToImage().asAndroidBitmap()
+        // PixelCopy requires a real Window redraw signal; off-screen native View drawing is
+        // the appropriate Robolectric capture path. This is not a phone/window screenshot.
+        lateinit var image: Bitmap
+        compose.runOnIdle { image=compose.activity.window.decorView.drawToBitmap() }
+        val colors=mutableSetOf<Int>()
+        for(y in 0 until image.height step 9) for(x in 0 until image.width step 9) colors += image.getPixel(x,y)
+        org.junit.Assert.assertTrue("Rendered screen must contain real non-uniform UI pixels",colors.size>20)
         val folder=File("build/outputs/gold-screenshots/robolectric-411dp").apply {mkdirs()}
         File(folder,"$name.png").outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}
         val preview=Bitmap.createScaledBitmap(image,411,(image.height*411f/image.width).toInt(),true)
@@ -56,7 +64,9 @@ class GoldScreensRenderAndroidTest {
     }
     @Test(timeout=180000) fun sixScreensRenderAndNavigationManualReviewRemainFunctional() {
         compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
-        compose.onNodeWithTag("gold-home").assertIsDisplayed();capture("01-home")
+        compose.onNodeWithTag("gold-home").assertIsDisplayed()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("البقالة",substring=true).fetchSemanticsNodes().isNotEmpty()}
+        capture("01-home")
         compose.onNodeWithTag("gold-nav-الحسابات").performClick()
         compose.waitUntil(10000) {compose.onAllNodesWithTag("gold-account-1").fetchSemanticsNodes().isNotEmpty()}
         capture("02-accounts")
