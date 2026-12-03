@@ -6,9 +6,10 @@ class FinanceBackupIntegrityTest {
     private fun row(vararg values: Pair<String, Any?>): Map<String, Any?> = mapOf("id" to 1L, "createdAt" to 100L) + values
     private fun wallet(id: Long = 1L, currency: String = "YER") = row("id" to id, "name" to "نقد", "currencyCode" to currency, "walletType" to "CASH", "openingBalanceMinor" to 100000L)
     private fun tx(id: Long = 1L, kind: String = "EXPENSE", amount: Long = 100L, walletId: Long = 1L, vararg extra: Pair<String, Any?>) = row("id" to id, "kind" to kind, "amountMinor" to amount, "walletId" to walletId, "currencyCode" to "YER", *extra)
-    private fun debt(cash: Long = 0L) = row("personName" to "عبده مهدي", "debtType" to "OWED_BY_ME", "principalMinor" to 1000L, "currencyCode" to "YER", "walletId" to 1L, "cashMovementRecorded" to cash)
+    private fun account(id: Long = 1L, currency: String = "YER") = row("id" to id, "name" to "عبده مهدي", "normalizedName" to "عبده مهدي", "currencyCode" to currency, "accountType" to "PERSON")
+    private fun debt(cash: Long = 0L) = row("accountId" to 1L, "personName" to "عبده مهدي", "debtType" to "OWED_BY_ME", "principalMinor" to 1000L, "currencyCode" to "YER", "walletId" to 1L, "cashMovementRecorded" to cash)
     private fun snapshot(vararg tables: Pair<String, List<Map<String, Any?>>>): Map<String, List<Map<String, Any?>>> =
-        FinanceBackupIntegrity.tableNames.associateWith { emptyList<Map<String, Any?>>() } + mapOf("wallets" to listOf(wallet())) + tables
+        FinanceBackupIntegrity.tableNames.associateWith { emptyList<Map<String, Any?>>() } + mapOf("accounts" to listOf(account()), "wallets" to listOf(wallet())) + tables
 
     @Test fun acceptsOrdinaryAndEmptySnapshots() {
         FinanceBackupIntegrity.validate(snapshot("transactions" to listOf(tx())))

@@ -101,7 +101,7 @@ internal fun FinanceAccountsSection(
                         Text(FinancePersonStatements.dateTime(tx.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Text(tx.note, fontWeight = FontWeight.SemiBold)
                         Text("${tx.category} • ${if (tx.kind == "INCOME" || tx.kind == "DEBT_RECEIVED") "دخل / وارد" else "مصروف / صادر"}", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Text((if (tx.kind in setOf("INCOME", "DEBT_RECEIVED", "SAVINGS_WITHDRAWAL")) "+" else "−") + formatCurrencyMoney(tx.amountMinor, tx.currencyCode), fontWeight = FontWeight.Bold)
+                        Text((if (tx.kind in setOf("INCOME", "DEBT_RECEIVED", "SAVINGS_WITHDRAWAL")) "+" else "−") + FinanceMoney.format(java.math.BigInteger.valueOf(tx.amountMinor), tx.currencyCode), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -113,8 +113,8 @@ internal fun FinanceAccountsSection(
                         Text(FinancePersonStatements.dateTime(debt.createdAt), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelSmall)
                         Text(debt.description.ifBlank { "دين / رصيد افتتاحي" }, fontWeight = FontWeight.SemiBold)
                         Text(if (debt.debtType == "OWED_BY_ME") "أنا مدين لهذا الحساب" else "لهذا الحساب مبلغ عندي", color = FinanceColors.TextSecondary)
-                        Text("الأصل: ${formatCurrencyMoney(debt.principalMinor, debt.currencyCode)} • المسدد: ${formatCurrencyMoney(paid, debt.currencyCode)}")
-                        Text("المتبقي: ${formatCurrencyMoney(outstanding, debt.currencyCode)}", color = FinanceColors.Primary)
+                        Text("الأصل: ${FinanceMoney.format(java.math.BigInteger.valueOf(debt.principalMinor), debt.currencyCode)} • المسدد: ${FinanceMoney.format(paid, debt.currencyCode)}")
+                        Text("المتبقي: ${FinanceMoney.format(outstanding, debt.currencyCode)}", color = FinanceColors.Primary)
                     }
                 }
             }

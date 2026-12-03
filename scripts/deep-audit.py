@@ -50,7 +50,7 @@ migration = runpy.run_path(str(ROOT / 'scripts/audit-migrations.py'))
 db = sqlite3.connect(':memory:')
 db.row_factory = sqlite3.Row
 db.execute('CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, amountMinor INTEGER NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)')
-for version in range(1, 12):
+for version in range(1, 13):
     for sql in migration['sql_by_version'][version]:
         db.execute(sql)
 for filename, table, method in [
@@ -61,7 +61,7 @@ for filename, table, method in [
     source = (MAIN / filename).read_text()
     sql = re.search(r'@Query\("(UPDATE ' + table + r' SET isActive = :active WHERE id = :id)"\)', source)[1]
     assert f'suspend fun {method}(db: FinanceDb, id: Long): Boolean = db.withTransaction' in schedule
-    # Seed through the actual v12 schema, then simulate a schedule advancement
+    # Seed through the actual v13 schema, then simulate a schedule advancement
     # after an old status was read. Run the actual production column-only SQL.
     columns = {row[1]: row[2] for row in db.execute('PRAGMA table_info(' + table + ')') if row[1] != 'id'}
     values = {column: ('audit' if kind == 'TEXT' else 1) for column, kind in columns.items()}

@@ -2,7 +2,7 @@ package com.malekfinance
 
 import java.math.BigInteger
 
-/** Semantic validation of a decoded v12 snapshot. No Android, SQL or destructive writes. */
+/** Semantic validation of a decoded v13 snapshot. No Android, SQL or destructive writes. */
 object FinanceBackupIntegrity {
     val tableNames = listOf(
         "accounts", "wallets", "categories", "transactions", "transfers", "budgets", "debts", "debt_payments",
@@ -49,7 +49,10 @@ object FinanceBackupIntegrity {
         val transactions = rows("transactions")
         transactions.forEach { record ->
             moneyRecord(record)
-            if (record["accountId"] != null) row("accounts", record.number("accountId"))
+            if (record["accountId"] != null) {
+                val account = row("accounts", record.number("accountId"))
+                require(account.text("currencyCode") == record.text("currencyCode")) { "Account currency mismatch" }
+            }
             require(links.count { record[it] != null } <= 1) { "Multiple transaction owners" }
             require(record.text("kind") in setOf("INCOME", "EXPENSE", "DEBT_RECEIVED", "DEBT_ISSUED", "SAVINGS_CONTRIBUTION", "SAVINGS_WITHDRAWAL"))
         }
@@ -62,7 +65,8 @@ object FinanceBackupIntegrity {
         }
         rows("debts").forEach {
             moneyRecord(it, "principalMinor")
-            row("accounts", it.number("accountId"))
+            val account = row("accounts", it.number("accountId"))
+            require(account.text("currencyCode") == it.text("currencyCode")) { "Debt account currency mismatch" }
             require(it.text("personName").isNotBlank() && it.text("debtType") in setOf("OWED_BY_ME", "OWED_TO_ME"))
         }
         rows("savings_goals").forEach { moneyRecord(it, "targetMinor"); require(it.text("name").isNotBlank()) }

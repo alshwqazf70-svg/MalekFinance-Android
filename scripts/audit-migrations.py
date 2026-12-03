@@ -41,7 +41,7 @@ def statements(block):
         yield literal(block[start:i-1])
 
 migrations = re.findall(r'val MIGRATION_(\d+)_(\d+) = object : Migration\([^\n]+\) \{(.*?)(?=\n        val MIGRATION_|\n        /\*\* Single migration)', source, re.S)
-assert len(migrations) == 11
+assert len(migrations) == 12
 sql_by_version = {int(a): list(statements(block)) for a, b, block in migrations}
 
 # Compare column names/affinities against the actual Room entity property declarations.
@@ -51,13 +51,13 @@ for path in main.glob('*.kt'):
     for match in re.finditer(r'@Entity\(.*?tableName\s*=\s*"([^\"]+)".*?\)\s*data class \w+\((.*?)\n\)', content, re.S):
         table, body = match.groups()
         entities[table] = {name: ('INTEGER' if kind in ('Long', 'Int', 'Boolean') else 'TEXT') for name, kind in re.findall(r'val (\w+): (Long|Int|Boolean|String)\??', body)}
-assert len(entities) == 15, f'Expected 15 entities, got {list(entities)}'
+assert len(entities) == 16, f'Expected 15 entities, got {list(entities)}'
 
-for checkpoint in (1, 6, 10):
+for checkpoint in (1, 6, 10, 13):
     db = sqlite3.connect(':memory:')
     db.execute('CREATE TABLE transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, amountMinor INTEGER NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)')
     db.execute("INSERT INTO transactions VALUES(1,125500,'EXPENSE','legacy row',1700000000000)")
-    for version in range(1, 12):
+    for version in range(1, 13):
         for sql in sql_by_version[version]: db.execute(sql)
         if version == 3:
             # Actual seeding inserts default/legacy categories. Use fixtures here;
@@ -87,4 +87,4 @@ for checkpoint in (1, 6, 10):
         except sqlite3.IntegrityError:
             pass
     db.close()
-    print(f'PASS migration SQL through v12 (reopen checkpoint v{checkpoint}), 15 entity column/affinity comparisons and unique occurrence checks; NOT Room')
+    print(f'PASS migration SQL through v13 (reopen checkpoint v{checkpoint}), 16 entity column/affinity comparisons and unique occurrence checks; NOT Room')
