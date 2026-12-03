@@ -38,3 +38,53 @@ object FinanceAccountStatement {
         return events.sortedWith(compareByDescending<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
     }
 }
+
+
+/** Complete, account-scoped statement suitable for sending to the customer or supplier. */
+object FinanceAccountShareReport {
+    fun build(account: FinanceAccount, events: List<FinanceAccountEvent>, generatedAt: Long = System.currentTimeMillis()): String {
+        val ordered = events.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
+        var balance = java.math.BigInteger.ZERO
+        var totalOwedToMe = java.math.BigInteger.ZERO
+        var totalOwedByMe = java.math.BigInteger.ZERO
+        val body = ordered.mapIndexed { index, event ->
+            val amount = java.math.BigInteger.valueOf(event.amountMinor)
+            if (event.credit) {
+                totalOwedToMe += amount
+                balance += amount
+            } else {
+                totalOwedByMe += amount
+                balance -= amount
+            }
+            val direction = when {
+                event.payment && event.credit -> "سداد مستلم"
+                event.payment -> "سداد مدفوع"
+                event.purchase -> "شراء / مبلغ مستحق"
+                event.credit -> "مبلغ مستحق لي"
+                else -> "مبلغ مستحق عليه"
+            }
+            buildString {
+                appendLine("${index + 1}) ${FinancePersonStatements.dateTime(event.timestamp)}")
+                appendLine("النوع: $direction")
+                appendLine("البيان: ${event.description}")
+                appendLine("المبلغ: ${java.math.BigDecimal(amount, 2).toPlainString()} ${account.currencyCode}")
+                append("الرصيد التراكمي: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
+            }
+        }
+        return buildString {
+            appendLine("كشف حساب — MK Finance")
+            appendLine("اسم الحساب: ${account.name}")
+            appendLine("التصنيف: ${FinanceExportData.accountType(account)}")
+            appendLine("العملة: ${account.currencyCode}")
+            appendLine("تاريخ إعداد الكشف: ${FinancePersonStatements.dateTime(generatedAt)}")
+            appendLine("عدد العمليات: ${ordered.size}")
+            appendLine("================================")
+            if (body.isEmpty()) appendLine("لا توجد عمليات مسجلة.")
+            else body.forEach { appendLine(it); appendLine("--------------------------------") }
+            appendLine("إجمالي المبالغ المستحقة لي قبل المقاصة: ${java.math.BigDecimal(totalOwedToMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("إجمالي المبالغ المستحقة عليّ قبل المقاصة: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("الصافي: ${java.math.BigDecimal(totalOwedToMe - totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("هذا كشف بالسجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.")
+        }
+    }
+}
