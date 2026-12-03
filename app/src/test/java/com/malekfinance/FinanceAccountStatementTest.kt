@@ -89,4 +89,50 @@ class FinanceAccountStatementTest {
         assertTrue(report.contains("الملخص النهائي"))
     }
 
+    @Test fun accountExcelExportIsValidRtlWorkbookWithIndependentOperationColumns() {
+        val events = listOf(
+            FinanceAccountEvent("debt:2", 200, "شراء آجل: مواد غذائية", 500000, false, true, false, 2),
+            FinanceAccountEvent("payment:3", 300, "سداد دين", 200000, true, false, true, 2),
+            FinanceAccountEvent("transaction:4", 400, "شراء نقدي", 12345, false, false, false, cashMovement = true)
+        )
+        val output = java.io.ByteArrayOutputStream()
+        FinanceAccountExportFiles.writeExcel(output, account, events)
+        val entries = linkedMapOf<String, String>()
+        java.util.zip.ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        assertTrue(entries.containsKey("[Content_Types].xml"))
+        assertTrue(entries.containsKey("xl/workbook.xml"))
+        val sheet = entries.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(sheet.contains("rightToLeft=\\"1\\""))
+        assertTrue(sheet.contains("رقم العملية"))
+        assertTrue(sheet.contains("اليوم"))
+        assertTrue(sheet.contains("التاريخ"))
+        assertTrue(sheet.contains("الوقت"))
+        assertTrue(sheet.contains("نوع العملية"))
+        assertTrue(sheet.contains("الوصف والتفاصيل"))
+        assertTrue(sheet.contains("شراء آجل: مواد غذائية"))
+        assertTrue(sheet.contains("سداد دين"))
+        assertTrue(sheet.contains("شراء نقدي"))
+        assertTrue(sheet.contains("الملخص النهائي"))
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(sheet.byteInputStream())
+    }
+
+    @Test fun accountExcelExportPreservesLargeMoneyAmountsWithoutExcelRounding() {
+        val events = listOf(FinanceAccountEvent("large", 100, "رصيد كبير", Long.MAX_VALUE, true, false, false))
+        val output = java.io.ByteArrayOutputStream()
+        FinanceAccountExportFiles.writeExcel(output, account, events)
+        var sheet = ""
+        java.util.zip.ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "xl/worksheets/sheet1.xml") sheet = zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        assertTrue(sheet.contains("92233720368547758.07"))
+    }
+
 }
