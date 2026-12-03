@@ -24,35 +24,57 @@ private val AtlasTypeface = FontFamily(
 )
 
 enum class FinanceAtmosphere(val label: String, val note: String, val primary: Color, val accent: Color, val light: Boolean = false) {
+    PURPLE("الهوية البنفسجية", "بنفسجي نيون · حبر عميق · لمسات ذهبية", Color(0xFFA855F7), Color(0xFFE7BD70)),
     DAYLIGHT("أفق النهار", "عاج ناعم · بترول عميق · ليموني", Color(0xFF086B58), Color(0xFF34784C), true),
     INK("أفق الليل", "حبر بحري · ضوء ليموني", Color(0xFFD6F58A), Color(0xFF67DBCB)),
     CHAMPAGNE("الشامباني", "دفء الذهب · عمق الحبر", Color(0xFFF0D39A), Color(0xFF77E2C3)),
     OCEAN("المحيط", "أزرق جليدي · صفاء بحري", Color(0xFFA1D9FA), Color(0xFF8AE4D1)),
     JADE("حديقة اليشم", "زمرد هادئ · ضوء دافئ", Color(0xFF9CE5B7), Color(0xFFF0D39A))
 }
-private val LocalAtmosphere = staticCompositionLocalOf { FinanceAtmosphere.DAYLIGHT }
+private val LocalAtmosphere = staticCompositionLocalOf { FinanceAtmosphere.PURPLE }
 
 object FinanceColors {
     val IsLight: Boolean @Composable get() = LocalAtmosphere.current.light
-    val Background: Color @Composable get() = if (IsLight) Color(0xFFF6F5EF) else Color(0xFF081D22)
-    val Surface: Color @Composable get() = if (IsLight) Color(0xFFFFFFFF) else Color(0xFF102D33)
-    val SurfaceElevated: Color @Composable get() = if (IsLight) Color(0xFFEBEFE6) else Color(0xFF1A3B42)
+    private val isPurple: Boolean @Composable get() = LocalAtmosphere.current == FinanceAtmosphere.PURPLE
+    val Background: Color @Composable get() = when {
+        IsLight -> Color(0xFFF6F5EF)
+        isPurple -> Color(0xFF0D0D12)
+        else -> Color(0xFF081D22)
+    }
+    val Surface: Color @Composable get() = when {
+        IsLight -> Color(0xFFFFFFFF)
+        isPurple -> Color(0xFF17151D)
+        else -> Color(0xFF102D33)
+    }
+    val SurfaceElevated: Color @Composable get() = when {
+        IsLight -> Color(0xFFEBEFE6)
+        isPurple -> Color(0xFF211A2B)
+        else -> Color(0xFF1A3B42)
+    }
     val Primary: Color @Composable get() = LocalAtmosphere.current.primary
-    val PrimaryLight: Color @Composable get() = LocalAtmosphere.current.primary
-    val PrimaryTint: Color @Composable get() = LocalAtmosphere.current.primary.copy(alpha = if (IsLight) .09f else .13f)
-    val TextPrimary: Color @Composable get() = if (IsLight) Color(0xFF133A35) else Color(0xFFF4F5E9)
-    val TextSecondary: Color @Composable get() = if (IsLight) Color(0xFF536B63) else Color(0xFFADC4C7)
-    val Income: Color @Composable get() = if (IsLight) Color(0xFF087052) else Color(0xFF73D9B2)
-    val Expense: Color @Composable get() = if (IsLight) Color(0xFFB34638) else Color(0xFFFFA399)
-    val Warning: Color @Composable get() = if (IsLight) Color(0xFF845A12) else Color(0xFFE9C879)
-    val Accent: Color @Composable get() = LocalAtmosphere.current.accent
-    val HeroStart = Color(0xFF073F3C)
-    val HeroEnd = Color(0xFF10292F)
-    val Divider: Color @Composable get() = if (IsLight) Color(0xFFDCE4D9) else Color(0xFF315159)
+    val PrimaryLight: Color @Composable get() = if (isPurple) Color(0xFFC084FC) else LocalAtmosphere.current.primary
+    val PrimaryTint: Color @Composable get() = if (isPurple) Color(0xFF2A1B38) else LocalAtmosphere.current.primary.copy(alpha = if (IsLight) .09f else .13f)
+    val TextPrimary: Color @Composable get() = when {
+        IsLight -> Color(0xFF133A35)
+        isPurple -> Color(0xFFF5F3F7)
+        else -> Color(0xFFF4F5E9)
+    }
+    val TextSecondary: Color @Composable get() = when {
+        IsLight -> Color(0xFF536B63)
+        isPurple -> Color(0xFFA7A1B0)
+        else -> Color(0xFFADC4C7)
+    }
+    val Income: Color @Composable get() = if (IsLight) Color(0xFF087052) else if (isPurple) Color(0xFF86C99A) else Color(0xFF73D9B2)
+    val Expense: Color @Composable get() = if (IsLight) Color(0xFFB34638) else if (isPurple) Color(0xFFE58B91) else Color(0xFFFFA399)
+    val Warning: Color @Composable get() = if (IsLight) Color(0xFF845A12) else Color(0xFFE7BD70)
+    val Accent: Color @Composable get() = if (isPurple) Color(0xFFE7BD70) else LocalAtmosphere.current.accent
+    val HeroStart: Color @Composable get() = if (isPurple) Color(0xFF260B69) else Color(0xFF073F3C)
+    val HeroEnd: Color @Composable get() = if (isPurple) Color(0xFF17151D) else Color(0xFF10292F)
+    val Divider: Color @Composable get() = if (IsLight) Color(0xFFDCE4D9) else if (isPurple) Color(0xFF39313F) else Color(0xFF315159)
 }
 
 @Composable
-fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.DAYLIGHT, content: @Composable () -> Unit) {
+fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.PURPLE, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
     MaterialTheme(
         colorScheme = (if (atmosphere.light) lightColorScheme() else darkColorScheme()).copy(
