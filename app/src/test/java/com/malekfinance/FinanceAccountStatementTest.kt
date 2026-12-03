@@ -184,4 +184,24 @@ class FinanceAccountStatementTest {
         assertTrue(sheet.contains("92233720368547758.07"))
     }
 
+
+    @Test fun accountExcelHasLandscapePrintSettingsFrozenHeaderAndRepeatedPrintTitles() {
+        val account=FinanceAccount(1,"البقالة","البقالة","YER","BUSINESS")
+        val output=java.io.ByteArrayOutputStream()
+        FinanceAccountExportFiles.writeExcel(output,account,listOf(
+            FinanceAccountEvent("debt:1",1700000000000,"شراء",500000,false,true,false)))
+        val entries=mutableMapOf<String,String>()
+        java.util.zip.ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+            while(true) { val entry=zip.nextEntry ?: break; entries[entry.name]=zip.readBytes().toString(Charsets.UTF_8) }
+        }
+        val sheet=entries.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(sheet.contains("orientation=\"landscape\""))
+        assertTrue(sheet.contains("fitToWidth=\"1\" fitToHeight=\"0\""))
+        assertTrue(sheet.contains("state=\"frozen\""))
+        assertTrue(sheet.contains("<autoFilter ref=\"A8:H9\""))
+        assertTrue(entries.getValue("xl/workbook.xml").contains("_xlnm.Print_Titles"))
+        entries.filterKeys { it.endsWith(".xml") || it.endsWith(".rels") }.values.forEach {
+            javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
+        }
+    }
 }

@@ -1,13 +1,6 @@
 package com.malekfinance
 
 import android.content.Context
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextDirectionHeuristics
-import android.text.TextPaint
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -18,9 +11,6 @@ import java.util.zip.ZipOutputStream
 
 /** Creates real PDF and XLSX files from the same account-scoped ledger events used by sharing. */
 object FinanceAccountExportFiles {
-    private const val PDF_WIDTH = 595
-    private const val PDF_HEIGHT = 842
-
     private data class ExportRow(
         val number: Int,
         val day: String,
@@ -78,53 +68,34 @@ object FinanceAccountExportFiles {
 
     fun createPdf(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
         val file = exportFile(context, account, "pdf")
-        val report = FinanceAccountShareReport.build(account, events)
-        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.rgb(30, 30, 34)
-            textSize = 11f
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-        }
-        val contentWidth = PDF_WIDTH - 72
-        val layout = StaticLayout.Builder.obtain(report, 0, report.length, textPaint, contentWidth)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setTextDirection(TextDirectionHeuristics.RTL)
-            .setIncludePad(true)
-            .setLineSpacing(4f, 1.12f)
-            .build()
-        val top = 48
-        val bottom = 48
-        val pageContentHeight = PDF_HEIGHT - top - bottom
-        val pageCount = maxOf(1, (layout.height + pageContentHeight - 1) / pageContentHeight)
-        val document = PdfDocument()
-        try {
-            for (pageNumber in 0 until pageCount) {
-                val pageInfo = PdfDocument.PageInfo.Builder(PDF_WIDTH, PDF_HEIGHT, pageNumber + 1).create()
-                val page = document.startPage(pageInfo)
-                val canvas = page.canvas
-                canvas.drawColor(android.graphics.Color.WHITE)
-                val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.rgb(185, 143, 55)
-                    strokeWidth = 2f
-                }
-                canvas.drawLine(36f, 28f, (PDF_WIDTH - 36).toFloat(), 28f, accent)
-                canvas.save()
-                canvas.clipRect(36, top, PDF_WIDTH - 36, PDF_HEIGHT - bottom)
-                canvas.translate(36f, (top - pageNumber * pageContentHeight).toFloat())
-                layout.draw(canvas)
-                canvas.restore()
-                val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.DKGRAY
-                    textSize = 9f
-                    textAlign = Paint.Align.CENTER
-                }
-                canvas.drawText("MK Finance  •  ${pageNumber + 1} / $pageCount", PDF_WIDTH / 2f, (PDF_HEIGHT - 22).toFloat(), footer)
-                document.finishPage(page)
-            }
-            FileOutputStream(file).use { document.writeTo(it) }
-        } finally {
-            document.close()
-        }
+        try { file.outputStream().use { writePdf(it, account, events) } }
+        catch (failure: Exception) { file.delete(); throw failure }
         return file
+    }
+
+    /** Same chronological running balances as Excel/text; cash does not create debt. */
+    fun writePdf(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>): Int {
+        val (records, totals) = rows(events)
+        fun money(value: BigInteger) = "\u2066${BigDecimal(value, 2).toPlainString()} ${account.currencyCode}\u2069"
+        return FinanceLandscapeTable.write(output,
+            title = "MK Finance — كشف حساب ${account.name}",
+            metadata = listOf("${FinanceExportData.accountType(account)} · العملة: ${account.currencyCode} · عدد العمليات: ${records.size} · الأقدم أولاً",
+                "المبالغ والرصيد بعملة الحساب؛ موجب = مستحق لي، سالب = مستحق عليّ. النقد المسدد لا يغيّر رصيد المستحقات."),
+            columns = listOf(
+                FinanceLandscapeTable.Column("م", 28, true),
+                FinanceLandscapeTable.Column("اليوم / التاريخ / الوقت", 96, true),
+                FinanceLandscapeTable.Column("نوع العملية", 110),
+                FinanceLandscapeTable.Column("الوصف والتفاصيل", 300),
+                FinanceLandscapeTable.Column("المبلغ", 120, true),
+                FinanceLandscapeTable.Column("رصيد المستحقات", 128, true)),
+            rows = records.map { listOf(it.number.toString(), "${it.day}\n${it.date}\n${it.time}", it.type, it.description,
+                BigDecimal.valueOf(it.amountMinor, 2).toPlainString(), BigDecimal(it.balanceMinor, 2).toPlainString()) },
+            summary = listOf(
+                "الحركات التي أضافت مستحقاً لي: ${money(totals.owedToMe)}  |  مستحقاً عليّ: ${money(totals.owedByMe)}",
+                "الدخل النقدي: ${money(totals.cashIncome)}  |  المصروف النقدي: ${money(totals.cashExpense)}",
+                "صافي المستحقات بعد السداد: ${money(totals.balance)}",
+                "كشف من السجلات المدخلة للمراجعة بين الطرفين، وليس إثباتاً مصرفياً."),
+            footer = "MK Finance · ${FinancePersonStatements.dateTime(System.currentTimeMillis())}")
     }
 
     fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
@@ -204,8 +175,8 @@ object FinanceAccountExportFiles {
     private fun sheetXml(account: FinanceAccount, rows: List<ExportRow>, totals: ExportTotals): String {
         val output = StringBuilder()
         var row = 1
-        fun add(vararg cells: String) {
-            output.append("<row r=\"$row\">").append(cells.joinToString("")).append("</row>")
+        fun add(vararg cells: String, height: Int = 30) {
+            output.append("<row r=\"$row\" ht=\"$height\" customHeight=\"1\">").append(cells.joinToString("")).append("</row>")
             row++
         }
         add(cell(row, 0, "كشف حساب تفصيلي — MK Finance", 1))
@@ -223,32 +194,41 @@ object FinanceAccountExportFiles {
             cell(row, 6, "المبلغ (${account.currencyCode})", 1),
             cell(row, 7, "رصيد المستحقات بعد الحركة (${account.currencyCode})", 1)
         )
+        val headerRow = row - 1
         rows.forEach { item ->
             add(
                 numberCell(row, 0, item.number.toString(), 0),
                 cell(row, 1, item.day), cell(row, 2, item.date), cell(row, 3, item.time),
                 cell(row, 4, item.type), cell(row, 5, item.description),
                 moneyCell(row, 6, BigDecimal.valueOf(item.amountMinor, 2)),
-                moneyCell(row, 7, BigDecimal(item.balanceMinor, 2))
+                moneyCell(row, 7, BigDecimal(item.balanceMinor, 2)),
+                height = (item.description.split('\n').sumOf { (it.length + 37) / 38 }.coerceAtLeast(2) * 16).coerceAtMost(409)
             )
         }
         row++
+        val summaryStart = row
         add(cell(row, 0, "الملخص النهائي", 1))
-        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً لي"), moneyCell(row, 1, BigDecimal(totals.owedToMe, 2)))
-        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً عليّ"), moneyCell(row, 1, BigDecimal(totals.owedByMe, 2)))
-        add(cell(row, 0, "إجمالي الدخل النقدي المسجل"), moneyCell(row, 1, BigDecimal(totals.cashIncome, 2)))
-        add(cell(row, 0, "إجمالي المصروف النقدي المسجل"), moneyCell(row, 1, BigDecimal(totals.cashExpense, 2)))
-        add(cell(row, 0, "صافي المستحقات الحالي بعد السداد"), moneyCell(row, 1, BigDecimal(totals.balance, 2)))
+        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً لي"), moneyCell(row, 6, BigDecimal(totals.owedToMe, 2)))
+        add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً عليّ"), moneyCell(row, 6, BigDecimal(totals.owedByMe, 2)))
+        add(cell(row, 0, "إجمالي الدخل النقدي المسجل"), moneyCell(row, 6, BigDecimal(totals.cashIncome, 2)))
+        add(cell(row, 0, "إجمالي المصروف النقدي المسجل"), moneyCell(row, 6, BigDecimal(totals.cashExpense, 2)))
+        add(cell(row, 0, "صافي المستحقات الحالي بعد السداد"), moneyCell(row, 6, BigDecimal(totals.balance, 2)))
         add(cell(row, 0, "كشف من السجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً."))
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews>
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="$headerRow" topLeftCell="A${headerRow+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>
 <col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>
 <col min="3" max="3" width="15" customWidth="1"/><col min="4" max="4" width="13" customWidth="1"/>
 <col min="5" max="5" width="25" customWidth="1"/><col min="6" max="6" width="42" customWidth="1"/>
 <col min="7" max="8" width="23" customWidth="1"/>
-</cols><sheetData>$output</sheetData></worksheet>"""
+</cols><sheetData>$output</sheetData>
+<autoFilter ref="A$headerRow:H${headerRow+rows.size}"/>
+<mergeCells count="18">${(1..6).joinToString("") { "<mergeCell ref=\"A$it:H$it\"/>" }}<mergeCell ref="A$summaryStart:H$summaryStart"/>${(summaryStart+1..summaryStart+5).joinToString("") { "<mergeCell ref=\"A$it:F$it\"/><mergeCell ref=\"G$it:H$it\"/>" }}<mergeCell ref="A${summaryStart+6}:H${summaryStart+6}"/></mergeCells>
+<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.15" footer="0.15"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>"""
     }
 
     private fun ZipOutputStream.writeEntry(name: String, content: String) {
@@ -273,7 +253,8 @@ object FinanceAccountExportFiles {
 
     private val workbookXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="كشف الحساب" sheetId="1" r:id="rId1"/></sheets></workbook>"""
+<sheets><sheet name="كشف الحساب" sheetId="1" r:id="rId1"/></sheets>
+<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'كشف الحساب'!${'$'}8:${'$'}8</definedName></definedNames></workbook>"""
 
     private val workbookRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -285,9 +266,9 @@ object FinanceAccountExportFiles {
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FFB98F37"/><name val="Arial"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<borders count="1"><border><left style="hair"/><right style="hair"/><top style="hair"/><bottom style="hair"/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1" readingOrder="2"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1" readingOrder="2"/></xf><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="top" readingOrder="1"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
 }

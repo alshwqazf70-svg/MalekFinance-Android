@@ -146,25 +146,32 @@ internal fun GoldFinanceBottomBar(selected: String, onSelect: (String) -> Unit) 
 }
 
 @Composable
-internal fun GoldBalanceCard(balance: BigInteger, currency: String, hidden: Boolean, title: String = "صافي رصيدك", onPrivacy: (() -> Unit)? = null) {
-    GoldGradientCard(prominent=true) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Default.TrendingUp,null,Modifier.size(48.dp),tint=GoldTokens.Gold)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(title,color=FinanceColors.TextSecondary)
-                Text(goldAmount(balance,currency,hidden),style=MaterialTheme.typography.headlineLarge,color=GoldTokens.Cream,fontWeight=FontWeight.Bold)
+internal fun GoldBalanceCard(balance: BigInteger, currency: String, hidden: Boolean, title: String = "رصيد المحافظ", onPrivacy: (() -> Unit)? = null) {
+    GoldGradientCard(prominent=true, modifier=Modifier.testTag("gold-wallet-balance")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+            GoldIcon(Icons.Default.AccountBalanceWallet)
+            Text(title, Modifier.weight(1f).padding(horizontal=10.dp), color=FinanceColors.TextSecondary)
+            if(onPrivacy!=null) IconButton(onClick=onPrivacy) {
+                Icon(if(hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    if(hidden) "إظهار مبالغ الرئيسية" else "إخفاء مبالغ الرئيسية",tint=GoldTokens.Gold)
             }
-            if(onPrivacy!=null) IconButton(onClick=onPrivacy) { Icon(if(hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,if(hidden) "إظهار مبالغ الرئيسية" else "إخفاء مبالغ الرئيسية",tint=GoldTokens.Gold) }
         }
+        GoldBalanceValue(balance,currency,hidden=hidden,large=true,
+            color=if(balance.signum()<0) FinanceColors.Expense else GoldTokens.Cream)
+        Text("مجموع محافظ العملة المختارة · مستقل عن مستحقات الحسابات",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
-internal fun GoldDebtTile(title: String, value: String, owedToUser: Boolean, modifier: Modifier = Modifier) {
+internal fun GoldDebtTile(title: String, amount: BigInteger, currency: String, owedToUser: Boolean,
+                         modifier: Modifier = Modifier, hidden: Boolean = false) {
     val color=if(owedToUser) FinanceColors.Income else FinanceColors.Expense
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(color.copy(alpha=.15f),FinanceColors.Surface))).border(.7.dp,color.copy(alpha=.45f),RoundedCornerShape(17.dp)).padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Icon(if(owedToUser) Icons.Default.NorthEast else Icons.Default.SouthEast,null,tint=color,modifier=Modifier.size(21.dp)); Text(title,color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodyMedium) }
-        Text(value,color=color,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Icon(if(owedToUser) Icons.Default.NorthEast else Icons.Default.SouthEast,null,tint=color,modifier=Modifier.size(21.dp))
+            Text(title,color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodyMedium)
+        }
+        GoldBalanceValue(amount,currency,hidden=hidden,color=color)
     }
 }
 

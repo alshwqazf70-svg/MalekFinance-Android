@@ -85,10 +85,17 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(account.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                 Text(FinanceExportData.accountType(account)+" · $count عملية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodyMedium)
-                Text(goldMoney(position.net,account.currencyCode),color=if(position.net.signum()<0) FinanceColors.Expense else FinanceColors.Income,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
-                Text(if(position.net.signum()<0) "مستحق للحساب" else if(position.net.signum()>0) "مستحق لي" else "لا مستحقات صافية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
+
             }
             Icon(Icons.Default.ChevronLeft,null,tint=GoldTokens.Gold)
+        }
+        HorizontalDivider(color=GoldTokens.Edge.copy(alpha=.5f))
+        Text(goldPositionLabel(position.net),color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge)
+        GoldBalanceValue(position.net,account.currencyCode,
+            color=when(position.net.signum()) { -1 -> FinanceColors.Expense; 1 -> FinanceColors.Income; else -> GoldTokens.Cream })
+        if(position.owedToMe.signum()>0 && position.owedByMe.signum()>0) {
+            Text("لك ${goldMoney(position.owedToMe,account.currencyCode)} · عليك ${goldMoney(position.owedByMe,account.currencyCode)}",
+                color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -105,8 +112,10 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
         item { GoldGradientCard(prominent=true) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 GoldIcon(if(account.accountType=="PERSON") Icons.Default.Person else Icons.Default.Storefront)
-                Column {Text(account.name,fontWeight=FontWeight.Bold);Text("الرصيد الحالي · صافي المستحقات",color=FinanceColors.TextSecondary);Text(goldMoney(position.net,account.currencyCode),style=MaterialTheme.typography.headlineMedium,color=GoldTokens.Bright)}
+                Column(Modifier.weight(1f)) {Text(account.name,fontWeight=FontWeight.Bold);Text(goldPositionLabel(position.net),color=FinanceColors.TextSecondary)}
             }
+            GoldBalanceValue(position.net,account.currencyCode,large=true,
+                color=if(position.net.signum()<0) FinanceColors.Expense else GoldTokens.Bright)
         } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -123,8 +132,8 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
         }
         item { GoldGradientCard {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
-                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("المتبقي لك",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("المتبقي عليك",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
             }
             HorizontalDivider(color=GoldTokens.Edge)
             Text("الصافي: ${goldMoney(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)

@@ -55,8 +55,9 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
         (linked+unlinked).sortedWith(compareByDescending<GoldActivity> {it.event.timestamp}.thenBy {it.event.key}).take(5)
     }
     LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
+        item { GoldCurrencies(currency) { currency=it } }
         item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
-        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",goldAmount(position.owedToMe,currency,hidden),true,Modifier.weight(1f)); GoldDebtTile("مبالغ عليك",goldAmount(position.owedByMe,currency,hidden),false,Modifier.weight(1f)) } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",position.owedToMe,currency,true,Modifier.weight(1f),hidden); GoldDebtTile("مبالغ عليك",position.owedByMe,currency,false,Modifier.weight(1f),hidden) } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
             GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }

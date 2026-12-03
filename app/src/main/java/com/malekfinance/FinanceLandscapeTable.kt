@@ -1,0 +1,128 @@
+package com.malekfinance
+
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import java.io.OutputStream
+
+/** A4 landscape points, RTL columns, full text wrapping and line-safe continuation.
+ * No bitmap report, ellipsis, fixed-height records, or financial calculations here.
+ */
+internal object FinanceLandscapeTable {
+    data class Column(val title: String, val width: Int, val numeric: Boolean = false)
+    const val WIDTH = 842
+    const val HEIGHT = 595
+    private const val LEFT = 30
+    private const val RIGHT = 812
+    private const val BOTTOM = 552
+
+    fun write(output: OutputStream, title: String, metadata: List<String>, columns: List<Column>,
+              rows: List<List<String>>, summary: List<String>, footer: String): Int {
+        require(columns.isNotEmpty() && columns.sumOf { it.width } == RIGHT - LEFT)
+        require(columns.all { it.width >= 28 } && rows.all { it.size == columns.size })
+        val document = PdfDocument()
+        val fill = Paint()
+        val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(222, 210, 185); strokeWidth = .5f }
+        fun layout(text: String, width: Int, numeric: Boolean = false, bold: Boolean = false, size: Float = 10f): StaticLayout {
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size; color = Color.rgb(42, 33, 22)
+                typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            }
+            return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+                .setTextDirection(if (numeric) TextDirectionHeuristics.LTR else TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setAlignment(if (numeric) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(false).setLineSpacing(2f, 1f).build()
+        }
+        val titleLayout = layout(title, 782, bold = true, size = 15f)
+        val metaLayouts = metadata.map { layout(it, 782, size = 9f) }
+        val headingLayouts = columns.map { layout(it.title, it.width - 10, bold = true, size = 9f) }
+        val headerHeight = headingLayouts.maxOf { it.height } + 14
+        val headerTop = 22 + titleLayout.height + 8 + metaLayouts.sumOf { it.height + 4 } + 6
+        val bodyTop = headerTop + headerHeight
+        require(bodyTop < BOTTOM - 80) { "Report heading leaves no room for records" }
+        val rightEdges = columns.runningFold(RIGHT) { right, col -> right - col.width }.dropLast(1)
+        var page: PdfDocument.Page? = null
+        var pageNumber = 0
+        var y = bodyTop
+        fun draw(item: StaticLayout, left: Int, top: Int) {
+            page!!.canvas.apply { save(); translate(left.toFloat(), top.toFloat()); item.draw(this); restore() }
+        }
+        fun newPage() {
+            page?.let { document.finishPage(it) }; page = null
+            page = document.startPage(PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++pageNumber).create())
+            val canvas = page!!.canvas
+            canvas.drawColor(Color.WHITE)
+            draw(titleLayout, LEFT, 22)
+            var top = 22 + titleLayout.height + 8
+            metaLayouts.forEach { draw(it, LEFT, top); top += it.height + 4 }
+            fill.color = Color.rgb(242, 230, 203)
+            canvas.drawRect(LEFT.toFloat(), headerTop.toFloat(), RIGHT.toFloat(), bodyTop.toFloat(), fill)
+            headingLayouts.forEachIndexed { i, item -> draw(item, rightEdges[i] - columns[i].width + 5, headerTop + 7) }
+            draw(layout("صفحة $pageNumber · $footer", 782, size = 8f), LEFT, 570)
+            y = bodyTop
+        }
+        // A record that fits on a fresh page is kept together. Only genuinely oversized
+        // records are split, always at complete text-line boundaries in every column.
+        fun render(layouts: List<StaticLayout>, widths: List<Int>, edges: List<Int>, alternate: Boolean) {
+            val fullHeight = layouts.maxOf { it.height } + 10
+            if (fullHeight <= BOTTOM - bodyTop && y + fullHeight > BOTTOM) newPage()
+            val lines = IntArray(layouts.size)
+            while (layouts.indices.any { lines[it] < layouts[it].lineCount }) {
+                val minimum = layouts.indices.maxOf { i ->
+                    if (lines[i] < layouts[i].lineCount) layouts[i].getLineBottom(lines[i]) - layouts[i].getLineTop(lines[i]) else 0
+                } + 10
+                if (BOTTOM - y < minimum) newPage()
+                val available = BOTTOM - y - 10
+                val ends = layouts.mapIndexed { i, item ->
+                    var end = lines[i]
+                    if (end < item.lineCount) {
+                        val top = item.getLineTop(end)
+                        while (end < item.lineCount && item.getLineBottom(end) - top <= available) end++
+                    }
+                    end
+                }
+                check(ends.indices.any { ends[it] > lines[it] }) { "No PDF pagination progress" }
+                val height = layouts.indices.maxOf { i ->
+                    if (ends[i] == lines[i]) 0 else layouts[i].getLineBottom(ends[i] - 1) - layouts[i].getLineTop(lines[i])
+                } + 10
+                val canvas = page!!.canvas
+                fill.color = if (alternate) Color.rgb(250, 247, 239) else Color.WHITE
+                canvas.drawRect(LEFT.toFloat(), y.toFloat(), RIGHT.toFloat(), (y + height).toFloat(), fill)
+                layouts.forEachIndexed { i, item ->
+                    val left = edges[i] - widths[i]
+                    if (ends[i] > lines[i]) {
+                        val top = item.getLineTop(lines[i])
+                        val bottom = item.getLineBottom(ends[i] - 1)
+                        canvas.save()
+                        canvas.clipRect(left + 2, y + 5, edges[i] - 2, y + 5 + bottom - top)
+                        canvas.translate((left + 5).toFloat(), (y + 5 - top).toFloat())
+                        item.draw(canvas); canvas.restore()
+                    }
+                    lines[i] = ends[i]
+                    canvas.drawLine(left.toFloat(), y.toFloat(), left.toFloat(), (y + height).toFloat(), rule)
+                }
+                canvas.drawLine(RIGHT.toFloat(), y.toFloat(), RIGHT.toFloat(), (y + height).toFloat(), rule)
+                y += height
+                canvas.drawLine(LEFT.toFloat(), y.toFloat(), RIGHT.toFloat(), y.toFloat(), rule)
+                if (layouts.indices.any { lines[it] < layouts[it].lineCount }) newPage()
+            }
+        }
+        try {
+            newPage()
+            if (rows.isEmpty()) render(listOf(layout("لا توجد عمليات مطابقة", 772)), listOf(782), listOf(RIGHT), false)
+            rows.forEachIndexed { index, row ->
+                render(row.mapIndexed { i, text -> layout(text, columns[i].width - 10, columns[i].numeric) },
+                    columns.map { it.width }, rightEdges, index % 2 == 1)
+            }
+            summary.forEach { text -> render(listOf(layout(text, 772, bold = true, size = 9f)), listOf(782), listOf(RIGHT), true) }
+            page?.let { document.finishPage(it) }; page = null
+            document.writeTo(output)
+            return pageNumber
+        } finally { page?.let { document.finishPage(it) }; document.close() }
+    }
+}
