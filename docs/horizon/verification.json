@@ -1,0 +1,52 @@
+{
+  "edition": "MK Finance / HORIZON 2",
+  "versionName": "2.0.0",
+  "versionCode": 3,
+  "sourceCommit": "afc9943b62144acd366fef5d598a39c1a0e1ed0a",
+  "visibleSourceBadge": "afc9943b",
+  "android": {
+    "runId": 47110600336,
+    "jobId": 144268181669,
+    "url": "https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47110600336",
+    "conclusion": "success",
+    "jvmTests": { "passed": 236, "failed": 0, "errors": 0, "skipped": 0, "xmlReports": 26 },
+    "debugApkBytes": 18705758,
+    "apkFilename": "MK-Finance-Horizon-2.0.0-afc9943b.apk",
+    "artifactId": 15721888386,
+    "artifactName": "MK-Finance-Horizon-2.0.0-679",
+    "artifactZipBytes": 18203105,
+    "artifactUrl": "https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47110600336/artifacts/15721888386",
+    "reportsArtifactId": 15722286698,
+    "lint": "passed",
+    "instrumentationCompilation": "passed",
+    "actualApkIdentityCheck": "passed: aapt package/version identity plus compiled DEX source-revision, assistant and radar markers",
+    "signingCertificateReport": "APK-SIGNING.txt bundled in artifact; public certificate identity only",
+    "signedRelease": false,
+    "emulatorUsed": false,
+    "physicalDeviceExecution": false
+  },
+  "coreAudit": {
+    "passedPerTimezone": 217,
+    "failedPerTimezone": 0,
+    "timezones": ["UTC", "Asia/Aden", "America/New_York"],
+    "kind": "Isolated assertion shim, not Android/Compose validation"
+  },
+  "preservation": {
+    "engineFiles": "byte-identical to integrated baseline",
+    "parser": "unchanged",
+    "recognitionLifecycleAndLaunchCallback": "hash-identical to previous working code",
+    "financialDraftAndConfirmationCallbacks": "hash-identical to previous working code",
+    "uiPresentation": "deliberately redesigned; no longer frozen by engine guard",
+    "guard": "scripts/check-atlas-voice.py",
+    "guardResult": "passed locally and in CI",
+    "applicationId": "com.malekfinance",
+    "databaseVersion": "unchanged, v12"
+  },
+  "limitations": [
+    "No claim about which earlier APK the owner installed or why the earlier appearance did not change",
+    "No phone screenshots or on-device visual approval; prior ATLAS browser screenshots are not this Android UI",
+    "Debug signing may differ from an existing installation; do not uninstall/clear app data to bypass signature mismatch",
+    "Artifact download into this workspace was blocked at the external artifact-storage host; official GitHub artifact link supplied instead",
+    "No offline speech or production-release signing success claimed"
+  ]
+}

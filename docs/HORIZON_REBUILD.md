@@ -50,3 +50,28 @@ Added public installed signing-certificate fingerprint to the build dialog and p
 Added actual-APK verification: `aapt` checks package/versionCode/versionName, and the compiled DEX must contain the exact source revision plus implemented assistant/radar markers. Artifact includes `APK-IDENTITY.txt`, `APK-SIGNING.txt`, checksum and unique version/revision filename. This distinguishes source work from the packaged application, without claiming physical-device verification.
 
 No web preview was updated or presented as evidence for Horizon 2. The older ATLAS web preview was stopped to avoid confusing it with this Android-only rebuild.
+
+## Final native Android verification
+
+Source **`afc9943b62144acd366fef5d598a39c1a0e1ed0a`** passed [Android CI 47110600336](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47110600336):
+
+- **236 JVM tests passed**, zero failures/errors/skips, 26 XML reports.
+- Actual debug APK **18,705,758 bytes** (18.705758 MB), below 30 MB.
+- Actual APK identity/source/UI-marker inspection passed, not merely the checkout inspection.
+- Instrumentation-test compilation and Android lint passed. Those UI tests were **not executed** on a phone/emulator.
+- Recognition/parser/lifecycle/launch/financial-confirmation preservation guard passed.
+- [Artifact `MK-Finance-Horizon-2.0.0-679`](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47110600336/artifacts/15721888386) contains **`MK-Finance-Horizon-2.0.0-afc9943b.apk`**, checksum, size report, build identity and public certificate report. It is an Actions ZIP containing an APK, not an app-store release.
+- Visible in-app identity: **HORIZON 2.0.0 · afc9943b**, update code **3**. Tap the badge to see installed build and public certificate identity.
+- Machine-readable evidence: `docs/horizon/verification.json`.
+
+The first successful Horizon workspace build was `b22b8cb` / run 47109099416; the final run above additionally covers packaged-APK identity checking, public signing fingerprint, system bar contrast and stable assistant item keys. Earlier concurrent builds cancelled by newer commits are not counted as passing evidence.
+
+### Physical-device acceptance (still open)
+
+1. Back up current financial data before updating; never uninstall/clear it to bypass a signature mismatch. If update is rejected, preserve the exact message and compare signing information.
+2. Open the actual app, not the old browser demo. Confirm ivory/teal default, green portal icon and the exact source badge above. A different badge is evidence of a different build, not proof of a recognition issue.
+3. Check assistant library fill-only behavior, intent preview, query/result card, session clear and explicit draft saving. The microphone must retain the working system Activity behavior.
+4. Check day/ink switching, RTL, large system fonts, reader focus, all nine financial tools, goal planner, budget pace and privacy on home/radar.
+5. Confirm real financial balances, scheduled vs posted records, debt purchases from عبده مهدي and repayment statements. No fabricated data should appear in Android.
+
+The old web preview has not been used as visual evidence. No claim of phone-perfect visuals, offline recognition or a production-signed compatible update is made without the corresponding phone/signing evidence.

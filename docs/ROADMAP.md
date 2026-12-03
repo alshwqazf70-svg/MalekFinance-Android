@@ -1,5 +1,10 @@
 # خارطة طريق MK Finance
 
+## Current rebuild: Horizon 2
+
+See [inspection, implemented scope and verification](HORIZON_REBUILD.md). The daylight/ink system, assistant UI, weekly radar, planning guides and packaged-build identity supersede the prior dark-only design status. Physical-device checks remain open; historical checklists below do not claim current visual/device acceptance.
+
+
 > فرع إعادة التصميم الحالي: `arena/92bb740d-malekfinance-android`، مبني على `feature/voice-finance`. لا تعدّل `main`.
 >
 > **مرجع أحدث:** [إصلاح نتائج الفحص](AUDIT_REMEDIATION.md). قوائم الدفعات المؤرخة أدناه تاريخية ولا تعني اعتماد الإصدار الحالي.

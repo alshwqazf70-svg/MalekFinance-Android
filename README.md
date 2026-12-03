@@ -4,12 +4,20 @@
 
 إدارة ذكية لأموالك، بصوتك وبسهولة.
 
-An independent Arabic-first Android personal finance manager. The approved product name is MK Finance — إدارة أموالك. The product direction is a complete personal finance manager with a obsidian, champagne-gold and emerald visual identity and voice-first interaction. Only features present in the source and verified by appropriate tests should be considered implemented.
+An independent Arabic-first Android personal finance manager. The approved product name is MK Finance — إدارة أموالك. The product direction is a complete personal finance manager with a full daylight/ink Horizon 2 visual identity and voice-first interaction. Only features present in the source and verified by appropriate tests should be considered implemented.
+
+## Horizon 2 — current Android redesign
+
+Version **2.0.0 / code 3**. The first screen shows a visible HORIZON version/source badge; tapping it opens installed build and public signing-certificate information. The default is now an ivory/teal daylight interface, not the previous mostly unchanged dark tints.
+
+New native features: assistant command library and non-saving intent preview, ephemeral typed-review session history, visible query/review result cards, weekly record radar, goal contribution planner, remaining-budget daily allocation and global destination finder. Original recognition/lifecycle/launch and financial confirmation callbacks are protected by hash guards; no new speech engine or automatic ledger saving.
+
+Read [the inspection and implementation report](docs/HORIZON_REBUILD.md). The old `docs/atlas/*.png` screenshots and web preview are historical browser evidence, **not screenshots of the new Android interface**. Device approval is still required. An incompatible signing key must not be bypassed by uninstalling/clearing data.
 
 ## Product direction
 
 - **Product level:** Complete personal finance manager.
-- **Visual identity:** Obsidian dark interface with champagne-gold actions and emerald insights.
+- **Visual identity:** Horizon 2: ivory daylight with deep teal and lime, full ink mode, and three additional palettes.
 - **Interaction:** Voice is primary; touch and text remain fully supported alternatives.
 - **Language and locale:** Arabic-first, right-to-left (RTL).
 - **Default currency:** Yemeni rial (YER); the current wallet screen supports YER, USD, SAR and AED with separate balances.
@@ -44,7 +52,7 @@ The `docs/` directory is the canonical reference for product scope and engineeri
 
 The existing source has been described as containing:
 - Kotlin, Jetpack Compose and Material 3.
-- Arabic-first dark UI and right-to-left layout.
+- Arabic-first day/ink UI and right-to-left layout, bundled Tajawal typeface.
 - Local Room storage for transactions, wallets, transfers, categories, budgets, debts, savings goals, recurring income, recurring expenses and bills/payment records (Room schema v12; migrations 1→12 are implemented, but the full upgrade chain still requires database-level verification).
 - Wallet creation with opening balances and per-wallet currency balances; transaction entry can select a wallet.
 - Internal transfers are stored separately from income/expense, currently limited to wallets with the same currency and sufficient source balance.

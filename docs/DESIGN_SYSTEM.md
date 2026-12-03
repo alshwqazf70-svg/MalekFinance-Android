@@ -1,5 +1,8 @@
 # نظام التصميم — MK Finance / ATLAS
 
+> **Current: HORIZON 2.** See [HORIZON_REBUILD.md](HORIZON_REBUILD.md) for the inspection-led rebuild. Default palette is now ivory `#F6F5EF`, white surfaces, deep teal text `#133A35`, primary `#086B58`, with a lime/teal dark hero. INK changes the complete canvas/surface/text system. Five appearances are available. The prior ATLAS specification below documents the previous iteration; its three-tint-only/default-dark assumptions are superseded. Speech-engine logic remains unchanged, while presentation is now deliberately redesigned.
+
+
 ## الاتجاه
 **أطلس — مساحة مالية خاصة.** هوية عربية RTL متكاملة، لا إعادة تلوين للرئيسية فقط. حبر عميق، أسطح هادئة، ذهب أو جليد أو يشم، وخط عربي مضمّن. لا بنفسجي، لا تقييم مالي عشوائي، ولا أموال تجريبية داخل Android.
 
