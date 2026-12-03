@@ -230,7 +230,7 @@ object FinanceBackupManager {
         }
         val debtAccounts = linkedMapOf<Long, Long>()
         val accountRows = JSONArray()
-        val accountIds = linkedMapOf<Pair<String, String>, Long>()
+        val accountIds = linkedMapOf<Triple<String, String, String>, Long>()
         var nextId = 1L
 
         fun value(row: JSONObject, column: String): Any? {
@@ -258,10 +258,10 @@ object FinanceBackupManager {
             cell.put("value", value ?: JSONObject.NULL)
             values.put(cell)
         }
-        fun accountRow(id: Long, name: String, normalized: String, currency: String, createdAt: Long): JSONObject {
+        fun accountRow(id: Long, name: String, normalized: String, currency: String, accountType: String, createdAt: Long): JSONObject {
             val cols = JSONArray(listOf("id", "name", "normalizedName", "currencyCode", "accountType", "createdAt"))
             val vals = JSONArray()
-            listOf(id, name, normalized, currency, "PERSON", createdAt).forEach { v ->
+            listOf(id, name, normalized, currency, accountType, createdAt).forEach { v ->
                 val type = if (v is String) Cursor.FIELD_TYPE_STRING else Cursor.FIELD_TYPE_INTEGER
                 vals.put(JSONObject().put("type", type).put("value", v))
             }
@@ -272,12 +272,14 @@ object FinanceBackupManager {
         for (i in 0 until debts.length()) {
             val row = debts.getJSONObject(i)
             val name = value(row, "personName") as String
+            val description = value(row, "description") as String
             val currency = value(row, "currencyCode") as String
+            val accountType = if (description.trim().startsWith("شراء آجل:")) "BUSINESS" else "PERSON"
             val normalized = FinanceAccountOperations.normalizeName(name)
-            val key = normalized to currency
+            val key = Triple(normalized, currency, accountType)
             val accountId = accountIds.getOrPut(key) {
                 val id = nextId++
-                accountRows.put(accountRow(id, name.trim().replace(Regex("\\s+"), " "), normalized, currency,
+                accountRows.put(accountRow(id, name.trim().replace(Regex("\\s+"), " "), normalized, currency, accountType,
                     value(row, "createdAt") as Long))
                 id
             }
