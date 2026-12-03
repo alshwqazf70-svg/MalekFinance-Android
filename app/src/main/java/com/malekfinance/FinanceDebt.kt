@@ -24,7 +24,7 @@ data class FinanceDebt(
     val principalMinor: Long,
     val currencyCode: String,
     val walletId: Long,
-    @ColumnInfo(defaultValue = "0") val accountId: Long,
+    @ColumnInfo(defaultValue = "0") val accountId: Long = 0,
     @ColumnInfo(defaultValue = "1") val cashMovementRecorded: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
 )

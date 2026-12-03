@@ -19,10 +19,11 @@ import org.json.JSONObject
 
 /**
  * Portable password-encrypted backup. The password is never stored and all work
- * happens locally. Only schema v12 backups are accepted for restore in this release.
+ * happens locally. New backups use schema v13; encrypted schema v12 backups remain restorable.
  */
 object FinanceBackupManager {
-    private const val MAGIC = "MALBK12!"
+    private const val MAGIC = "MALBK13!"
+    private const val LEGACY_MAGIC = "MALBK12!"
     private const val ITERATIONS = 310_000
     private const val KEY_BITS = 256
     private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
@@ -41,7 +42,7 @@ object FinanceBackupManager {
                 var rowCount = 0
                 JSONObject()
                     .put("format", MAGIC)
-                    .put("schemaVersion", 12)
+                    .put("schemaVersion", 13)
                     .put("createdAt", System.currentTimeMillis())
                     .put("tables", JSONObject().apply {
                         tables.forEach { table ->
@@ -108,8 +109,9 @@ object FinanceBackupManager {
         }
         try {
             require(bytes.size in 40..MAX_BACKUP_BYTES) { "Backup file size is invalid" }
-            val magicBytes = MAGIC.toByteArray(StandardCharsets.US_ASCII)
-            require(bytes.copyOfRange(0, magicBytes.size).contentEquals(magicBytes)) { "Unsupported backup format" }
+            val backupMagic = String(bytes.copyOfRange(0, 8), StandardCharsets.US_ASCII)
+            require(backupMagic == MAGIC || backupMagic == LEGACY_MAGIC) { "Unsupported backup format" }
+            val magicBytes = backupMagic.toByteArray(StandardCharsets.US_ASCII)
             val salt = bytes.copyOfRange(8, 24)
             val nonce = bytes.copyOfRange(24, 36)
             try {
@@ -127,11 +129,12 @@ object FinanceBackupManager {
                 } finally {
                     plaintext.fill(0)
                 }
-                require(json.optString("format") == MAGIC && json.optInt("schemaVersion") == 12) {
+                val expectedVersion = if (backupMagic == LEGACY_MAGIC) 12 else 13
+                require(json.optString("format") == backupMagic && json.optInt("schemaVersion") == expectedVersion) {
                     "Backup database version is not supported by this app version"
                 }
-                val tableData = json.getJSONObject("tables")
-                require(tableData.keys().asSequence().toSet() == tables.toSet()) { "Backup tables do not match schema v12" }
+                val tableData = if (backupMagic == LEGACY_MAGIC) upgradeV12Snapshot(json.getJSONObject("tables")) else json.getJSONObject("tables")
+                require(tableData.keys().asSequence().toSet() == tables.toSet()) { "Backup tables do not match schema v13" }
 
                 db.withTransaction {
                     val database = db.openHelper.writableDatabase
@@ -208,6 +211,92 @@ object FinanceBackupManager {
             bytes.fill(0)
             password.fill('\u0000')
         }
+    }
+
+
+    /**
+     * Adds the v13 account table and nullable transaction/account links to an
+     * authenticated v12 payload. Old ordinary transactions remain unassigned:
+     * category text is not a reliable counterparty identity and is never guessed.
+     */
+    private fun upgradeV12Snapshot(oldTables: JSONObject): JSONObject {
+        val legacyNames = listOf(
+            "wallets", "categories", "transactions", "transfers", "budgets", "debts", "debt_payments",
+            "savings_goals", "savings_entries", "recurring_income_rules", "recurring_income_entries",
+            "recurring_expense_rules", "recurring_expense_entries", "bills", "bill_payments"
+        )
+        require(oldTables.keys().asSequence().toSet() == legacyNames.toSet()) {
+            "Backup tables do not match legacy schema v12"
+        }
+        val debtAccounts = linkedMapOf<Long, Long>()
+        val accountRows = JSONArray()
+        val accountIds = linkedMapOf<Pair<String, String>, Long>()
+        var nextId = 1L
+
+        fun value(row: JSONObject, column: String): Any? {
+            val columns = row.getJSONArray("columns")
+            val values = row.getJSONArray("values")
+            for (i in 0 until columns.length()) if (columns.getString(i) == column) {
+                val cell = values.getJSONObject(i)
+                return when (cell.getInt("type")) {
+                    Cursor.FIELD_TYPE_NULL -> null
+                    Cursor.FIELD_TYPE_INTEGER -> cell.getLong("value")
+                    Cursor.FIELD_TYPE_STRING -> cell.getString("value")
+                    else -> error("Unsupported legacy backup value")
+                }
+            }
+            error("Missing legacy column $column")
+        }
+        fun append(row: JSONObject, column: String, type: Int, value: Any?) {
+            val columns = row.getJSONArray("columns")
+            val values = row.getJSONArray("values")
+            require((0 until columns.length()).none { columns.getString(it) == column }) {
+                "Duplicate legacy column $column"
+            }
+            columns.put(column)
+            val cell = JSONObject().put("type", type)
+            cell.put("value", value ?: JSONObject.NULL)
+            values.put(cell)
+        }
+        fun accountRow(id: Long, name: String, normalized: String, currency: String, createdAt: Long): JSONObject {
+            val cols = JSONArray(listOf("id", "name", "normalizedName", "currencyCode", "accountType", "createdAt"))
+            val vals = JSONArray()
+            listOf(id, name, normalized, currency, "PERSON", createdAt).forEach { v ->
+                val type = if (v is String) Cursor.FIELD_TYPE_STRING else Cursor.FIELD_TYPE_INTEGER
+                vals.put(JSONObject().put("type", type).put("value", v))
+            }
+            return JSONObject().put("columns", cols).put("values", vals)
+        }
+
+        val debts = oldTables.getJSONArray("debts")
+        for (i in 0 until debts.length()) {
+            val row = debts.getJSONObject(i)
+            val name = value(row, "personName") as String
+            val currency = value(row, "currencyCode") as String
+            val normalized = FinanceAccountOperations.normalizeName(name)
+            val key = normalized to currency
+            val accountId = accountIds.getOrPut(key) {
+                val id = nextId++
+                accountRows.put(accountRow(id, name.trim().replace(Regex("\\s+"), " "), normalized, currency,
+                    value(row, "createdAt") as Long))
+                id
+            }
+            val debtId = value(row, "id") as Long
+            debtAccounts[debtId] = accountId
+            append(row, "accountId", Cursor.FIELD_TYPE_INTEGER, accountId)
+        }
+
+        val transactions = oldTables.getJSONArray("transactions")
+        for (i in 0 until transactions.length()) {
+            val row = transactions.getJSONObject(i)
+            val debtId = value(row, "debtId") as? Long
+            val accountId = debtId?.let { debtAccounts[it] }
+            append(row, "accountId", if (accountId == null) Cursor.FIELD_TYPE_NULL else Cursor.FIELD_TYPE_INTEGER, accountId)
+        }
+
+        val upgraded = JSONObject().put("accounts", accountRows)
+        tables.filter { it != "accounts" }.forEach { table -> upgraded.put(table, oldTables.getJSONArray(table)) }
+        return upgraded
     }
 
     private fun readBounded(input: InputStream, maximum: Int): ByteArray {

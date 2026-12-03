@@ -31,6 +31,7 @@ internal val atelierTools = listOf(
     AtelierTool("المحافظ", "نقدك، منظّماً", Icons.Default.AccountBalanceWallet),
     AtelierTool("التحويلات", "بين مساحاتك", Icons.Default.SwapHoriz),
     AtelierTool("الميزانيات", "أنفق بوعي", Icons.Default.Tune),
+    AtelierTool("الحسابات", "كل جهة في دفترها", Icons.Default.AccountBox),
     AtelierTool("الديون", "لك… وعليك", Icons.Default.PeopleAlt),
     AtelierTool("الادخار", "اقترب من حلمك", Icons.Default.Flag),
     AtelierTool("الفواتير", "كل موعد في مكانه", Icons.Default.EventNote),

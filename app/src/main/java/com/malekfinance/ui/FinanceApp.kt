@@ -66,6 +66,7 @@ fun FinanceApp(db: FinanceDb) {
     val categories by db.categoryDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val budgets by db.budgetDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val debts by db.debtDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val accounts by db.accountDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val debtPayments by db.debtPaymentDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val savingsGoals by db.savingsGoalDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val savingsEntries by db.savingsEntryDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -164,7 +165,7 @@ fun FinanceApp(db: FinanceDb) {
                     FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, Modifier.padding(padding))
                     FinanceSection.VOICE -> VoiceLandingScreen(db, wallets, categories.filter { it.isActive }, Modifier.padding(padding))
                     FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, Modifier.padding(padding), initialVault = requestedVault)
-                    FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, Modifier.padding(padding), initialTool = requestedMoneyTool)
+                    FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, accounts, Modifier.padding(padding), initialTool = requestedMoneyTool)
             }
         }
         }
@@ -2051,6 +2052,7 @@ private fun MoneyLandingScreen(
     recurringExpenseEntries: List<com.malekfinance.FinanceRecurringExpenseEntry>,
     bills: List<com.malekfinance.FinanceBill>,
     billPayments: List<com.malekfinance.FinanceBillPayment>,
+    accounts: List<com.malekfinance.FinanceAccount>,
     modifier: Modifier = Modifier,
     initialTool: String = "المحافظ"
 ) {
@@ -2309,6 +2311,7 @@ private fun MoneyLandingScreen(
             }
         }
         if (status != null) item { Text(status!!, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
+        if (tool == "الحسابات") item { FinanceAccountsSection(db, accounts, transactions, debts, debtPayments) }
         if (tool == "الديون") item { DebtManagementSection(db, wallets, debts, debtPayments) }
         if (tool == "الميزانيات") item {
             Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(20.dp)) {
