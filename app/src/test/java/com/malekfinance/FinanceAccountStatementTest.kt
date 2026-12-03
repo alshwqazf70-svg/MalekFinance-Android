@@ -74,4 +74,19 @@ class FinanceAccountStatementTest {
         assertTrue(report.contains("صافي المستحقات الحالي بعد السداد: -3000.00 YER"))
     }
 
+    @Test fun sharedReportPrintsDateAndTimeAsSeparateFieldsForEveryTransaction() {
+        val events=FinanceAccountStatement.events(account,emptyList(),listOf(debt()),emptyList())
+        val report=FinanceAccountShareReport.build(account,events,generatedAt=400)
+        assertTrue(report.contains("كشف حساب تفصيلي — MK Finance"))
+        assertTrue(report.contains("العملية رقم: 1"))
+        assertTrue(report.contains("اليوم:"))
+        assertTrue(report.contains("التاريخ:"))
+        assertTrue(report.contains("الوقت:"))
+        assertTrue(report.contains("نوع العملية:"))
+        assertTrue(report.contains("الوصف والتفاصيل:"))
+        assertTrue(report.contains("المبلغ: 5000.00 YER"))
+        assertTrue(report.contains("رصيد المستحقات بعد الحركة:"))
+        assertTrue(report.contains("الملخص النهائي"))
+    }
+
 }
