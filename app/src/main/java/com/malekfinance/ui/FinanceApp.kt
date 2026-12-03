@@ -1125,7 +1125,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         if (transcript.isNotBlank()) assistantListState.animateScrollToItem(0)
     }
     LazyColumn(modifier.testTag("voice-workspace").fillMaxSize(), state = assistantListState, contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (transcript.isNotBlank()) item {
+        if (transcript.isNotBlank()) item(key = "horizon-result") {
             AtelierCard(Modifier.testTag("horizon-assistant-result")) {
                 Text("نتيجة المراجعة · لا حفظ تلقائي", color = FinanceColors.Primary, style = MaterialTheme.typography.labelLarge)
                 Text(status, color = FinanceColors.TextPrimary, style = MaterialTheme.typography.bodyLarge)
@@ -1134,7 +1134,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                 }
             }
         }
-        item {
+        item(key = "horizon-composer") {
             TextCommandPanel(
                 enabled = !isSavingDraft && !isTransferSaving && !isDebtSaving && !isDebtPaymentSaving && !isSavingsSaving && !isBillSaving,
                 onCommand = ::processRecognizedText
