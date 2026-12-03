@@ -132,10 +132,11 @@ object FinancePersonSettlementOperations {
             throw InsufficientWalletFundsException()
         }
         plan.forEach { (debtId, amount) ->
-            val debt = debts.first { it.id == debtId }
+            val linkedAccountId = debts.firstOrNull { candidate -> candidate.id == debtId }?.accountId
+                ?: error("Settlement plan references a missing debt")
             val transactionId = db.dao().insert(FinanceTransaction(
                 amountMinor = amount, kind = "EXPENSE", note = "سداد حساب: " + FinancePersonStatements.normalizePerson(personName),
-                category = "سداد دين", walletId = wallet.id, currencyCode = currencyCode, accountId = debt.accountId, debtId = debtId, createdAt = now
+                category = "سداد دين", walletId = wallet.id, currencyCode = currencyCode, accountId = linkedAccountId, debtId = debtId, createdAt = now
             ))
             db.debtPaymentDao().insert(FinanceDebtPayment(
                 debtId = debtId, transactionId = transactionId, amountMinor = amount, createdAt = now
