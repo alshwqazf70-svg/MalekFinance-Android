@@ -6,6 +6,12 @@
 
 An independent Arabic-first Android personal finance manager. The approved product name remains **MK Finance — إدارة أموالك**. The current native interface follows the owner's six-screen black/metallic-gold specification; existing financial records and the recognition engine remain in the same app.
 
+## Latest balance and export improvements
+
+Based on the branch's account sharing/legacy-debt improvements through `b080f09`: readable exact balances with independent currency labels, explicit wallet-versus-receivable meaning, and compact A4 landscape PDF tables shared by account/wallet reports. Account Excel now has landscape print settings and repeated/frozen headers. No database or voice-engine changes.
+
+Verified app source **`74a49df`**: **289 JVM tests passed**, APK **18.985916 MB**, instrumentation compiled and lint passed. [Build and APK](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47225429169). [Detailed Arabic review, limitations and native-layout previews](docs/BALANCES_LANDSCAPE_EXPORT.md). Actual PDF JNI/phone sharing tests are compiled but not executed on a phone; JVM evidence is real table layout on Android Canvas, not a phone/PDF-file validation claim.
+
 ## Current Android design — black and metallic gold
 
 Version **3.0.0 / code 5**. Four bottom destinations: home, independent accounts, reports and services/more. Separate voice/manual entry and exact-ID account statements complete the six primary screens. Cards, metallic buttons, lotus, wallet illustration, donut and warm statement rows are real Compose components, not screen images.
