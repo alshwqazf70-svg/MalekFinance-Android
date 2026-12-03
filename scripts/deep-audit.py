@@ -47,7 +47,10 @@ assert 'accountId = selectedAccountId?.takeIf' in ui
 assert 'FinanceTransactionOperations.update(db, row, amountMinor, editKind, editNote, editCategory.trim(), editAccountId)' in ui
 assert 'FinanceAccountsSection(db, accounts, transactions, debts, debtPayments)' in ui
 assert 'AtelierTool("الحسابات", "كل جهة في دفترها"' in (MAIN / 'ui/AtelierWorkspace.kt').read_text()
-print('PASS independent account selector, editable transaction links and account-book workspace wiring')
+assert 'suspend fun reassignAccount' in (MAIN / 'FinanceDebtOperations.kt').read_text()
+assert 'updateDebtAccountLinks' in (MAIN / 'MainActivity.kt').read_text()
+assert 'تصحيح الحساب' in (MAIN / 'ui/FinanceAccountsSection.kt').read_text()
+print('PASS independent account selector, editable transaction links, account book and debt reassignment wiring')
 assert 'rememberFinanceClock()' in (MAIN / 'ui/PremiumDashboard.kt').read_text()
 print('PASS no guessed repayment default; transfer/money helpers and lifecycle-aware clock are wired')
 
