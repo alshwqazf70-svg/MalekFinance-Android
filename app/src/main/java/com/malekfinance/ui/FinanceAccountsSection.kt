@@ -30,12 +30,14 @@ internal fun FinanceAccountsSection(
     var currency by rememberSaveable { mutableStateOf("YER") }
     var type by rememberSaveable { mutableStateOf("BUSINESS") }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var reassignmentDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var accountSort by rememberSaveable { mutableStateOf(FinanceTransactionSort.NEWEST) }
     val selected = accounts.firstOrNull { it.id == selectedId } ?: accounts.firstOrNull()
     val rows = selected?.let { account -> FinanceTransactionOrdering.sort(transactions.filter { it.accountId == account.id && it.currencyCode == account.currencyCode && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") }, accountSort) }.orEmpty()
     val accountDebts = selected?.let { account -> debts.filter { it.accountId == account.id } }.orEmpty()
+    val reassignmentDebt = debts.firstOrNull { it.id == reassignmentDebtId }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         AtelierChapter("11 / ACCOUNT BOOK", "كل جهة لها حسابها", "البقالة، الصيدلية، الأشخاص، وأي محل أو جهة؛ لكل واحد كشف مستقل لا يختلط بغيره.", Icons.Default.AccountBox)
@@ -117,9 +119,52 @@ internal fun FinanceAccountsSection(
                         Text(if (debt.debtType == "OWED_BY_ME") "أنا مدين لهذا الحساب" else "لي مبلغ عند هذا الحساب", color = FinanceColors.TextSecondary)
                         Text("الأصل: ${FinanceMoney.format(java.math.BigInteger.valueOf(debt.principalMinor), debt.currencyCode)} • المسدد: ${FinanceMoney.format(paid, debt.currencyCode)}")
                         Text("المتبقي: ${FinanceMoney.format(outstanding, debt.currencyCode)}", color = FinanceColors.Primary)
+                        TextButton(onClick = { reassignmentDebtId = debt.id }, enabled = !busy) {
+                            Text("تصحيح الحساب")
+                        }
                     }
                 }
             }
+        }
+        reassignmentDebt?.let { debt ->
+            val targets = accounts.filter { it.id != debt.accountId && it.currencyCode == debt.currencyCode }
+            AlertDialog(
+                onDismissRequest = { if (!busy) reassignmentDebtId = null },
+                title = { Text("تصحيح حساب الدين") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("اختر الحساب الصحيح. سينتقل الدين وجميع حركات السداد المرتبطة به معاً، دون تغيير المبالغ أو التواريخ.")
+                        if (targets.isEmpty()) {
+                            Text("لا يوجد حساب آخر بهذه العملة. أنشئ الحساب الصحيح أولاً ثم أعد المحاولة.", color = FinanceColors.TextSecondary)
+                        } else {
+                            targets.forEach { target ->
+                                TextButton(
+                                    enabled = !busy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            runCatching { FinanceDebtOperations.reassignAccount(db, debt.id, target.id) }
+                                                .onSuccess {
+                                                    selectedId = target.id
+                                                    reassignmentDebtId = null
+                                                    status = "تم نقل الدين وجميع حركاته المرتبطة إلى حساب ${target.name}."
+                                                }
+                                                .onFailure { status = "تعذر نقل الدين. لم تتغير بياناته." }
+                                            busy = false
+                                        }
+                                    }
+                                ) {
+                                    Text("${target.name} · ${FinanceExportData.accountType(target)} · ${target.currencyCode} #${target.id}")
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { reassignmentDebtId = null }, enabled = !busy) { Text("إغلاق") }
+                }
+            )
         }
         if (status.isNotBlank()) Text(status, color = FinanceColors.Primary)
     }
