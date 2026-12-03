@@ -113,8 +113,8 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
         }
         item { GoldGradientCard {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
-                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
             }
             HorizontalDivider(color=GoldTokens.Edge)
             Text("الصافي: ${goldMoney(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)
