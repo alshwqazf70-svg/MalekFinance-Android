@@ -52,17 +52,3 @@ internal fun GoldBalanceValue(amount: BigInteger, currency: String, modifier: Mo
         if (!hidden) Text(goldCurrencyName(currency), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelMedium)
     }
 }
-
-internal fun goldCurrencyName(code: String): String = when (code) {
-    "YER" -> "ريال يمني · YER"
-    "SAR" -> "ريال سعودي · SAR"
-    "AED" -> "درهم إماراتي · AED"
-    "USD" -> "دولار أمريكي · USD"
-    else -> code
-}
-
-internal fun goldPositionLabel(net: BigInteger): String = when (net.signum()) {
-    1 -> "صافي المستحق لك"
-    -1 -> "صافي المستحق عليك"
-    else -> "الحساب متوازن"
-}

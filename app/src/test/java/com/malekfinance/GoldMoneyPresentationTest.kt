@@ -2,6 +2,8 @@ package com.malekfinance
 
 import com.malekfinance.ui.goldNumber
 import com.malekfinance.ui.goldMoney
+import com.malekfinance.ui.goldPositionLabel
+import com.malekfinance.ui.goldCurrencyName
 import com.malekfinance.ui.goldAmount
 import java.math.BigInteger
 import org.junit.Assert.assertEquals
@@ -19,5 +21,12 @@ class GoldMoneyPresentationTest {
     }
     @Test fun privacyDoesNotLeakCurrencyOrDigits() {
         assertEquals("••••••",goldAmount(BigInteger.valueOf(12345),"USD",true))
+    }
+    @Test fun balanceDirectionAndCurrencyAreExplicitWithoutChangingValues() {
+        assertEquals("صافي المستحق عليك",goldPositionLabel(BigInteger.valueOf(-1)))
+        assertEquals("صافي المستحق لك",goldPositionLabel(BigInteger.ONE))
+        assertEquals("الحساب متوازن",goldPositionLabel(BigInteger.ZERO))
+        assertEquals("ريال يمني · YER",goldCurrencyName("YER"))
+        assertEquals("EUR",goldCurrencyName("EUR"))
     }
 }

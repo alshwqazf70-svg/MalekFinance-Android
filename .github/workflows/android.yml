@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: malek-finance-${{ github.ref }}
   cancel-in-progress: true
@@ -52,6 +56,41 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
+      - name: Expose failure diagnostics in check annotations
+        if: ${{ failure() }}
+        run: |
+          python3 - <<'PYCODE'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for report in Path('app/build').rglob('TEST-*.xml'):
+              try:
+                  tree = ET.parse(report)
+                  for case in tree.iter('testcase'):
+                      for failure in list(case.findall('failure')) + list(case.findall('error')):
+                          details = failure.text or failure.get('message', '')
+                          causes = '\n'.join(line for line in details.splitlines() if 'Caused by:' in line or 'https://' in line)
+                          message = (case.get('classname', '') + '.' + case.get('name', '') + ': ' + details[:2200] + '\\nRoot causes:\\n' + causes[:2600])[:5000]
+                          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                          print('::error title=Test failure::' + message)
+              except ET.ParseError:
+                  pass
+          path = Path(os.environ['RUNNER_TEMP']) / 'finance-gradle.log'
+          if path.exists():
+              lines = path.read_text(errors='replace').splitlines()
+              for start in range(max(0, len(lines) - 90), len(lines), 15):
+                  message = '\n'.join(lines[start:start + 15])[:5000]
+                  message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print('::error title=Gradle diagnostics::' + message)
+          PYCODE
+      - name: Summarize JVM test results
+        if: ${{ always() }}
+        run: python3 scripts/summarize-jvm-tests.py
+      - name: Review actual exported landscape PDF
+        if: ${{ always() }}
+        env:
+          RENDER_PREVIEW_ROOT: app/build/outputs/account-export-review
+        run: python3 scripts/expose-gold-renders.py eight-operations.jpg
       - name: Review native JVM render 01-home
         if: ${{ always() }}
         run: python3 scripts/expose-gold-renders.py 01-home.jpg
@@ -70,9 +109,6 @@ jobs:
       - name: Review native JVM render 06-services
         if: ${{ always() }}
         run: python3 scripts/expose-gold-renders.py 06-services.jpg
-      - name: Summarize JVM test results
-        if: ${{ always() }}
-        run: python3 scripts/summarize-jvm-tests.py
       - name: Compile instrumentation tests
         run: gradle --no-daemon :app:assembleDebugAndroidTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
       - name: Run Android lint
@@ -89,35 +125,9 @@ jobs:
             app/build/outputs/androidTest-results/
             app/schemas/
             app/build/outputs/gold-screenshots/
+            app/build/outputs/account-export-review/
           if-no-files-found: ignore
           retention-days: 14
-      - name: Expose failure diagnostics in check annotations
-        if: ${{ failure() }}
-        run: |
-          python3 - <<'PYCODE'
-          import os
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-          for report in Path('app/build').rglob('TEST-*.xml'):
-              try:
-                  tree = ET.parse(report)
-                  for case in tree.iter('testcase'):
-                      for failure in list(case.findall('failure')) + list(case.findall('error')):
-                          details = failure.text or failure.get('message', '')
-                          causes = '\\n'.join(line for line in details.splitlines() if 'Caused by:' in line or 'https://' in line)
-                          message = (case.get('classname', '') + '.' + case.get('name', '') + ': ' + details[:2200] + '\\nRoot causes:\\n' + causes[:2600])[:5000]
-                          message = message.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A')
-                          print('::error title=Test failure::' + message)
-              except ET.ParseError:
-                  pass
-          path = Path(os.environ['RUNNER_TEMP']) / 'finance-gradle.log'
-          if path.exists():
-              lines = path.read_text(errors='replace').splitlines()
-              for start in range(max(0, len(lines) - 90), len(lines), 15):
-                  message = '\\n'.join(lines[start:start + 15])[:5000]
-                  message = message.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A')
-                  print('::error title=Gradle diagnostics::' + message)
-          PYCODE
 
   build-apk:
     name: Build and validate APK

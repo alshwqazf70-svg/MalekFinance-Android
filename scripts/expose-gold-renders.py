@@ -4,11 +4,12 @@
 The sandbox can read check annotations but cannot reach Actions' artifact CDN.
 The full-resolution renders are also included in verification artifacts.
 """
+import os
 import base64
 import sys
 from pathlib import Path
 
-root = Path('app/build/outputs/gold-screenshots/review-300px')
+root = Path(os.environ.get('RENDER_PREVIEW_ROOT', 'app/build/outputs/gold-screenshots/review-300px'))
 for file in sorted(root.glob(sys.argv[1] if len(sys.argv) > 1 else '*.jpg')):
     data = file.read_bytes()
     if len(data) > 1_000_000:

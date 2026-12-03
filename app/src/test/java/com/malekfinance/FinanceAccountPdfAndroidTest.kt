@@ -33,7 +33,9 @@ class FinanceAccountPdfAndroidTest {
                         val bitmap=Bitmap.createBitmap(1684,1190,Bitmap.Config.ARGB_8888)
                         page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         File(folder,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-                        bitmap.recycle()
+                        val preview=Bitmap.createScaledBitmap(bitmap,500,353,true)
+                        File(folder,"$name.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG,50,it) }
+                        preview.recycle(); bitmap.recycle()
                     }
                 }
             }
