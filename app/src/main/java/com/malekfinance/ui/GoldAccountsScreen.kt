@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.malekfinance.*
@@ -92,6 +94,7 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
 
 @Composable
 private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,modifier: Modifier) {
+    val context = LocalContext.current
     var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
     val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
     val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
@@ -120,6 +123,17 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
             Text("الصافي: ${goldMoney(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)
             Text("المجاميع هي المستحقات المتبقية بعد الدفعات. العمليات النقدية المسددة لا تنشئ ديناً جديداً.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
+        item {
+            GoldGlowButton("تصدير / إرسال كشف الحساب",Icons.Default.Share,onClick={
+                val report = FinanceAccountShareReport.build(account, events)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "كشف حساب ${account.name} — MK Finance")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                context.startActivity(Intent.createChooser(send, "إرسال كشف حساب ${account.name}"))
+            })
+        }
         item { GoldGlowButton("إدارة الحساب وتصحيح الروابط",Icons.Default.ManageAccounts,onClick=onManage) }
     }
 }
