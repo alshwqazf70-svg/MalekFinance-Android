@@ -24,7 +24,7 @@ for protected in [
     'if (selectedKind == null)',
     'FinanceDebtOperations.create(',
     'FinanceDebtPaymentOperations.applyPayment(',
-    'status = "تم حفظ العملية في \${wallet.name}."',
+    'status = "تم حفظ العملية في ${wallet.name}."',
     'status = "تعذر حفظ العملية. بيانات المسودة ما زالت موجودة؛ حاول مجدداً."',
 ]:
     if protected not in workspace:
