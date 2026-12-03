@@ -12,6 +12,64 @@ data class FinanceAccountPosition(val owedToMe: BigInteger, val owedByMe: BigInt
     val net: BigInteger get() = owedToMe - owedByMe
 }
 object FinanceAccountStatement {
+    private data class LegacyDebtMovementKey(
+        val accountId: Long,
+        val currencyCode: String,
+        val amountMinor: Long,
+        val createdAt: Long,
+        val kind: String
+    )
+
+    /**
+     * Older databases may have both a debt row and its wallet movement, but the
+     * movement may not carry debtId. Match those origin rows once so they are not
+     * counted twice; unmatched explicit loan movements remain visible as legacy debts.
+     */
+    private fun orphanedLegacyDebtTransactions(
+        transactions: List<FinanceTransaction>,
+        debts: List<FinanceDebt>,
+        currency: String,
+        accountId: Long? = null,
+        asOf: Long = Long.MAX_VALUE
+    ): List<FinanceTransaction> {
+        val expected = mutableMapOf<LegacyDebtMovementKey, Int>()
+        debts.asSequence()
+            .filter {
+                it.currencyCode == currency &&
+                    (accountId == null || it.accountId == accountId) &&
+                    it.cashMovementRecorded &&
+                    it.createdAt <= asOf
+            }
+            .forEach { debt ->
+                val kind = if (debt.debtType == "OWED_BY_ME") "DEBT_RECEIVED" else "DEBT_ISSUED"
+                val key = LegacyDebtMovementKey(debt.accountId, debt.currencyCode, debt.principalMinor, debt.createdAt, kind)
+                expected[key] = (expected[key] ?: 0) + 1
+            }
+
+        return transactions.filter { transaction ->
+            if (
+                transaction.currencyCode != currency ||
+                (accountId != null && transaction.accountId != accountId) ||
+                transaction.accountId == null ||
+                transaction.debtId != null ||
+                transaction.createdAt > asOf ||
+                transaction.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED")
+            ) return@filter false
+
+            val key = LegacyDebtMovementKey(
+                transaction.accountId, transaction.currencyCode, transaction.amountMinor,
+                transaction.createdAt, transaction.kind
+            )
+            val matched = expected[key] ?: 0
+            if (matched > 0) {
+                expected[key] = matched - 1
+                false
+            } else {
+                true
+            }
+        }
+    }
+
     fun position(
         debts: List<FinanceDebt>,
         payments: List<FinanceDebtPayment>,
@@ -35,15 +93,7 @@ object FinanceAccountStatement {
         }
         // Older/imported loan movements can exist without a debts-table row.
         // Count only explicit loan kinds; never infer debt from an ordinary expense or income.
-        transactions.asSequence()
-            .filter {
-                it.currencyCode == currency &&
-                    (accountId == null || it.accountId == accountId) &&
-                    it.accountId != null &&
-                    it.debtId == null &&
-                    it.createdAt <= asOf &&
-                    it.kind in setOf("DEBT_RECEIVED", "DEBT_ISSUED")
-            }
+        orphanedLegacyDebtTransactions(transactions, debts, currency, accountId, asOf)
             .forEach { transaction ->
                 when (transaction.kind) {
                     "DEBT_RECEIVED" -> theirs += BigInteger.valueOf(transaction.amountMinor.coerceAtLeast(0L))
@@ -64,8 +114,14 @@ object FinanceAccountStatement {
             val debt = ownDebts.getValue(payment.debtId)
             events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",payment.amountMinor,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
-        transactions.filter { it.accountId==account.id && it.currencyCode==account.currencyCode && it.id !in paymentTransactionIds && it.debtId == null }
-            .forEach { tx ->
+        val legacyDebtTransactions = orphanedLegacyDebtTransactions(
+            transactions, ownDebts.values.toList(), account.currencyCode, account.id
+        ).map { it.id }.toSet()
+        transactions.filter {
+            it.accountId == account.id && it.currencyCode == account.currencyCode &&
+                it.id !in paymentTransactionIds && (it.debtId == null) &&
+                (it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") || it.id in legacyDebtTransactions)
+        }.forEach { tx ->
                 val isLegacyDebt = tx.kind == "DEBT_RECEIVED" || tx.kind == "DEBT_ISSUED"
                 events += FinanceAccountEvent(
                     "transaction:${tx.id}", tx.createdAt, tx.note.ifBlank { tx.category }, tx.amountMinor,
