@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Entity(
     tableName = "accounts",
-    indices = [Index(value = ["normalizedName", "currencyCode"], unique = true)]
+    indices = [Index(value = ["normalizedName", "currencyCode", "accountType"], unique = true)]
 )
 data class FinanceAccount(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -31,8 +31,8 @@ interface FinanceAccountDao {
     @Query("SELECT * FROM accounts WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): FinanceAccount?
 
-    @Query("SELECT * FROM accounts WHERE normalizedName = :normalizedName AND currencyCode = :currencyCode LIMIT 1")
-    suspend fun findByNameAndCurrency(normalizedName: String, currencyCode: String): FinanceAccount?
+    @Query("SELECT * FROM accounts WHERE normalizedName = :normalizedName AND currencyCode = :currencyCode AND accountType = :accountType LIMIT 1")
+    suspend fun findByNameAndCurrency(normalizedName: String, currencyCode: String, accountType: String): FinanceAccount?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(account: FinanceAccount): Long
@@ -50,7 +50,7 @@ object FinanceAccountOperations {
         require(currencyCode in setOf("YER", "USD", "SAR", "AED"))
         require(accountType in setOf("PERSON", "BUSINESS", "ENTITY"))
         val key = normalizeName(cleanName)
-        db.accountDao().findByNameAndCurrency(key, currencyCode)?.let { return it.id }
+        db.accountDao().findByNameAndCurrency(key, currencyCode, accountType)?.let { return it.id }
         val inserted = db.accountDao().insert(
             FinanceAccount(name = cleanName, normalizedName = key, currencyCode = currencyCode, accountType = accountType)
         )

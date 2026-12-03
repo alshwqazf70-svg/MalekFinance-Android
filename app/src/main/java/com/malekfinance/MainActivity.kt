@@ -276,7 +276,7 @@ abstract class FinanceDb : RoomDatabase() {
                         "name TEXT NOT NULL, normalizedName TEXT NOT NULL, currencyCode TEXT NOT NULL, " +
                         "accountType TEXT NOT NULL, createdAt INTEGER NOT NULL)"
                 )
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_accounts_normalizedName_currencyCode ON accounts(normalizedName, currencyCode)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_accounts_normalizedName_currencyCode_accountType ON accounts(normalizedName, currencyCode, accountType)")
                 db.execSQL("ALTER TABLE transactions ADD COLUMN accountId INTEGER DEFAULT NULL")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_accountId ON transactions(accountId)")
                 db.execSQL("ALTER TABLE debts ADD COLUMN accountId INTEGER NOT NULL DEFAULT 0")
@@ -290,7 +290,7 @@ abstract class FinanceDb : RoomDatabase() {
                 db.execSQL(
                     "UPDATE debts SET accountId = (SELECT a.id FROM accounts a WHERE " +
                         "a.normalizedName = lower(trim(replace(replace(debts.personName, '  ', ' '), '  ', ' '))) " +
-                        "AND a.currencyCode = debts.currencyCode)"
+                        "AND a.currencyCode = debts.currencyCode AND a.accountType = 'PERSON')"
                 )
                 db.execSQL(
                     "UPDATE transactions SET accountId = (SELECT d.accountId FROM debts d WHERE d.id = transactions.debtId) " +
