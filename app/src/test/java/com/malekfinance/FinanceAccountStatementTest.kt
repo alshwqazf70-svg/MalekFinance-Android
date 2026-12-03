@@ -71,7 +71,7 @@ class FinanceAccountStatementTest {
         val report=FinanceAccountShareReport.build(account,events,generatedAt=400)
         assertTrue(report.contains("إجمالي المصروف النقدي المسجل: 100.00 YER"))
         assertTrue(report.contains("إجمالي الحركات التي أضافت مستحقاً عليّ: 5000.00 YER"))
-        assertTrue(report.contains("الصافي: -5000.00 YER"))
+        assertTrue(report.contains("صافي المستحقات الحالي بعد السداد: -3000.00 YER"))
     }
 
 }
