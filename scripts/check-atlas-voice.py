@@ -2,6 +2,7 @@
 """Guard the working speech engine, original lifecycle/launch path and financial confirmation callbacks."""
 import hashlib
 import json
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
