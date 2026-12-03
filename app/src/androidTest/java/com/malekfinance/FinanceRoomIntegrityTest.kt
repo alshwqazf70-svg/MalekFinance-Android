@@ -548,7 +548,8 @@ class FinanceRoomIntegrityTest {
         val second = FinanceDebtOperations.create(db, "عبده مهدي", "شراء آجل: قات", "OWED_BY_ME", 200000, reference, false)
         assertEquals(yesterday, db.debtDao().findById(first)!!.createdAt)
         assertEquals(0, rowCount("transactions"))
-        FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", funding, 150000)
+        val accountId = FinanceAccountOperations.getOrCreate(db, "عبده مهدي", "YER", "BUSINESS")
+        FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", funding, 150000, accountId)
         assertEquals(2, rowCount("debt_payments"))
         assertEquals(0, db.dao().forWallet(reference).size)
         assertEquals(150000L, db.dao().forWallet(funding).sumOf { it.amountMinor })
@@ -562,7 +563,8 @@ class FinanceRoomIntegrityTest {
         FinanceDebtOperations.create(db, "عبده مهدي", "شراء آجل: قات", "OWED_BY_ME", 100000, wallet, false)
         val second = FinanceDebtOperations.create(db, "عبده مهدي", "شراء آجل: قات", "OWED_BY_ME", 100000, wallet, false)
         db.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_second_person_payment BEFORE INSERT ON debt_payments WHEN NEW.debtId = $second BEGIN SELECT RAISE(ABORT, 'injected failure'); END")
-        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", wallet, 150000) }
+        val accountId = FinanceAccountOperations.getOrCreate(db, "عبده مهدي", "YER", "BUSINESS")
+        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", wallet, 150000, accountId) }
         assertEquals(0, rowCount("transactions"))
         assertEquals(0, rowCount("debt_payments"))
     }
@@ -572,8 +574,9 @@ class FinanceRoomIntegrityTest {
         val wallet = db.walletDao().insert(FinanceWallet(name = "نقد", openingBalanceMinor = 10))
         val usd = db.walletDao().insert(FinanceWallet(name = "دولار", currencyCode = "USD", openingBalanceMinor = 500000))
         FinanceDebtOperations.create(db, "عبده مهدي", "شراء آجل: قات", "OWED_BY_ME", 100000, wallet, false)
-        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", wallet, 100000) }
-        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", usd, 100000) }
+        val accountId = FinanceAccountOperations.getOrCreate(db, "عبده مهدي", "YER", "BUSINESS")
+        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", wallet, 100000, accountId) }
+        expectFailure { FinancePersonSettlementOperations.pay(db, "عبده مهدي", "YER", usd, 100000, accountId) }
         assertEquals(0, rowCount("transactions"))
     }
 
