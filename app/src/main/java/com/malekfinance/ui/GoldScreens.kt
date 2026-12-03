@@ -44,7 +44,7 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
     var currency by rememberSaveable { mutableStateOf("YER") }
     val now=rememberFinanceClock()
     val balance=remember(wallets,transactions,transfers,currency) { wallets.filter { it.currencyCode==currency }.fold(BigInteger.ZERO) { total,wallet -> total+FinanceLedger.calculateBalance(wallet,transactions,transfers) } }
-    val position=remember(debts,payments,currency,now) { FinanceAccountStatement.position(debts,payments,currency,asOf=now) }
+    val position=remember(transactions,debts,payments,currency,now) { FinanceAccountStatement.position(debts,payments,currency,asOf=now,transactions=transactions) }
     val recent=remember(transactions,accounts,debts,payments,currency) {
         val txGroups=transactions.groupBy {it.accountId}; val debtGroups=debts.groupBy {it.accountId}; val paymentGroups=payments.groupBy {it.debtId}
         val linked=accounts.filter {it.currencyCode==currency}.flatMap {account ->
@@ -157,7 +157,7 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
         val historicalTransfers=transfers.filter {it.createdAt<range.second}
         wallets.filter {it.currencyCode==currency}.fold(BigInteger.ZERO) {sum,wallet -> sum+FinanceLedger.calculateBalance(wallet,historicalRows,historicalTransfers)}
     }
-    val pos=FinanceAccountStatement.position(debts,payments,currency,asOf=minOf(now,range.second-1))
+    val pos=FinanceAccountStatement.position(debts,payments,currency,asOf=minOf(now,range.second-1),transactions=transactions)
     LazyColumn(modifier.fillMaxSize().testTag("gold-reports"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { items(listOf("هذا الشهر","هذا العام","مخصص")) { label -> GoldFilterChip(label,period==label) { period=label } } } }
         if(period=="مخصص") item { GoldGradientCard {
