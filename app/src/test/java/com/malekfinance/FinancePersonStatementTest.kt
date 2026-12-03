@@ -99,6 +99,16 @@ class FinancePersonStatementTest {
         )
         assertEquals(listOf(2L to 25000L), plan)
     }
+    @Test fun caseVariantsWithinOneNormalizedAccountRemainInTheSameStatement() {
+        val upper = debt(1, person = "Abdu").copy(accountId = 77)
+        val lower = debt(2, person = "abdu", at = now - 1000).copy(accountId = 77)
+        val statement = FinancePersonStatements.build("ABDU", "YER", listOf(upper, lower), emptyList(), now, accountId = 77)
+        assertEquals(2, statement.lines.size)
+        assertEquals(BigInteger.valueOf(200000), statement.outstanding)
+        assertEquals(listOf(1L to 100000L, 2L to 25000L), FinancePersonStatements.settlementPlan(
+            "AbDu", "YER", listOf(upper, lower), emptyList(), 125000, now, 77
+        ))
+    }
     @Test(expected = IllegalArgumentException::class) fun rejectsOverpaymentPlan() {
         FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt()), emptyList(), 100001, now)
     }
