@@ -32,8 +32,8 @@ internal fun AssistantStudio(command: String,onChange: (String) -> Unit,enabled:
     val preview=remember(command) { FinanceAssistantStudio.preview(command) }
     Column(Modifier.fillMaxWidth().testTag("horizon-assistant"),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            GoldFilterChip("يدوياً",mode=="يدوياً",Modifier.weight(1f)) {mode="يدوياً";onManual()}
             GoldFilterChip("بالصوت",mode=="بالصوت",Modifier.weight(1f)) {mode="بالصوت"}
+            GoldFilterChip("يدوياً",mode=="يدوياً",Modifier.weight(1f)) {mode="يدوياً";onManual()}
         }
         if(mode=="بالصوت") {
             GoldVoiceMicrophone(enabled,awaiting,onSpeak)
