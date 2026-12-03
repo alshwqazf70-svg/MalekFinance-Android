@@ -86,3 +86,26 @@ Reviewed actual native-View JVM renders of all six screens against the written s
 Full-resolution PNGs are retained in the verification artifact. Repository/API JPEG previews are scaled to 300px wide and compressed **only for review transport**; they do not represent the full-resolution text quality. Initial capture attempts using PixelCopy timed out in Robolectric; the test now captures the actual native-rendered Android View and asserts non-uniform pixels. No fake/manual screen raster was substituted.
 
 A dedicated `GoldDeviceScreensUiTest` is supplied for later physical-phone captures using an isolated test DB. It has been compiled, not executed here. With both compatible debug APKs installed on a physical phone, run the instrumentation class via AndroidJUnitRunner; captures go under the app's external-files `gold-device-screenshots` directory. No emulator command is provided or required.
+
+## Final verified production source and delivery
+
+**Production source:** `7eba1557ca1446a19c5a952a3c10dc29263d6ae0`, branch `arena/92bb740d-malekfinance-android`.
+
+**Successful Android CI:** [47179345604](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47179345604), check `144513906254`.
+
+- **271 Gradle/JUnit test cases passed; 0 failed, 0 errors, 0 skipped; 32 XML reports.** Includes native Compose/Room rendering/navigation and financial projection/money-presentation checks.
+- Debug APK: **18,936,099 bytes = 18.936099 MB = 18.058871 MiB**, below the 30MB limit. Version 3.0.0 / code 5, original app ID/name preserved.
+- APK compilation, instrumentation-test compilation, lint and packaged-source verification passed. No instrumentation/physical-phone tests were executed here.
+- Isolated non-Gradle audit: **247 assertions passed in each of UTC, Asia/Aden and America/New_York**. These are a separate assertion shim, not an additional 741 Android tests.
+- Voice-engine/callback guard, deep SQL contract audit and no-emulator workflow guard passed.
+- Final six JPEG previews were reconstructed completely from this check's annotations and **opened and visually inspected**. Logo/bell placement, centered add title, signed Arabic currency values, shorter operation rows and donut-center layout reflect the final source. [View all six actual JVM render previews](gold/renders-jvm/README.md).
+- Download APK: [MK-Finance-3.0.0-758 artifact](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47179345604/artifacts/15762598385).
+- Full native PNGs/test XML/lint reports: [Android-verification-reports artifact](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47179345604/artifacts/15762149316).
+
+Subsequent documentation-only commits package this report and those previews; the verified application source above is unchanged. The APK binary is not checked into Git. Artifact download may require repository access and remains subject to GitHub retention.
+
+### Remaining acceptance limits
+
+No physical phone was connected; no real speech input, offline recognition, update installation/signature compatibility, phone screenshot, phone inset/font-scaling or TalkBack execution is claimed. Recognition still uses the protected system Activity and installed provider; no bundled Arabic model, new cloud service or app-controlled automatic fallback was added. System-provider offline availability is not guaranteed. Instrumentation source includes an isolated six-screen capture suite for a later physical-device run.
+
+CI emitted action-maintenance warnings for Node 20 action versions and setup-java v4; the build passed. Upgrading unrelated workflow actions was not mixed into the requested financial/UI change. Full APK/log download through the sandbox's blocked artifact CDN was unavailable; the verified size/test counts are obtained from the successful check's API annotations and the artifacts are linked above.

@@ -4,20 +4,24 @@
 
 إدارة ذكية لأموالك، بصوتك وبسهولة.
 
-An independent Arabic-first Android personal finance manager. The approved product name is MK Finance — إدارة أموالك. The product direction is a complete personal finance manager with a full daylight/ink Horizon 2 visual identity and voice-first interaction. Only features present in the source and verified by appropriate tests should be considered implemented.
+An independent Arabic-first Android personal finance manager. The approved product name remains **MK Finance — إدارة أموالك**. The current native interface follows the owner's six-screen black/metallic-gold specification; existing financial records and the recognition engine remain in the same app.
 
-## Horizon 2 — current Android redesign
+## Current Android design — black and metallic gold
 
-Version **2.0.0 / code 3**. The first screen shows a visible HORIZON version/source badge; tapping it opens installed build and public signing-certificate information. The default is now an ivory/teal daylight interface, not the previous mostly unchanged dark tints.
+Version **3.0.0 / code 5**. Four bottom destinations: home, independent accounts, reports and services/more. Separate voice/manual entry and exact-ID account statements complete the six primary screens. Cards, metallic buttons, lotus, wallet illustration, donut and warm statement rows are real Compose components, not screen images.
 
-New native features: assistant command library and non-saving intent preview, ephemeral typed-review session history, visible query/review result cards, weekly record radar, goal contribution planner, remaining-budget daily allocation and global destination finder. Original recognition/lifecycle/launch and financial confirmation callbacks are protected by hash guards; no new speech engine or automatic ledger saving.
+All prior tools remain reachable: journal/edit/search, wallets/transfers, budgets, debts/credit purchases/repayment, savings, bills/recurrence, categories, planning, exports and encrypted backups. Build/certificate information is now under services → more → build information. The source guards still protect recognition configuration, parser, lifecycle, permission/launch and confirmation paths.
 
-Read [the inspection and implementation report](docs/HORIZON_REBUILD.md). The old `docs/atlas/*.png` screenshots and web preview are historical browser evidence, **not screenshots of the new Android interface**. Device approval is still required. An incompatible signing key must not be bypassed by uninstalling/clearing data.
+Read [the six-screen implementation report](docs/GOLD_SIX_SCREENS.md) and [current design system](docs/DESIGN_SYSTEM.md). Actual Android-View renders produced by Compose/Robolectric JVM execution are distinguished from physical-phone screenshots. Native rendering tests are not a claim of real microphone, phone or offline-service acceptance. Historical `docs/atlas` browser images and `HORIZON_REBUILD.md` describe earlier designs, not this interface.
+
+Verified application source `7eba155`: **271 JVM tests passed**, debug APK **18.936099 MB**, instrumentation compiled and lint passed. [Download APK / verification artifacts](https://github.com/alshwqazf70-svg/MalekFinance-Android/actions/runs/47179345604). [Six actual JVM-rendered previews (not phone screenshots)](docs/gold/renders-jvm/README.md).
+
+Back up existing data before updating. An incompatible signing key must **not** be bypassed by uninstalling or clearing data.
 
 ## Product direction
 
 - **Product level:** Complete personal finance manager.
-- **Visual identity:** Horizon 2: ivory daylight with deep teal and lime, full ink mode, and three additional palettes.
+- **Visual identity:** Deep black/brown surfaces, metallic gold gradients/borders, warm ivory Arabic text, and financial green/red.
 - **Interaction:** Voice is primary; touch and text remain fully supported alternatives.
 - **Language and locale:** Arabic-first, right-to-left (RTL).
 - **Default currency:** Yemeni rial (YER); the current wallet screen supports YER, USD, SAR and AED with separate balances.
@@ -52,8 +56,8 @@ The `docs/` directory is the canonical reference for product scope and engineeri
 
 The existing source has been described as containing:
 - Kotlin, Jetpack Compose and Material 3.
-- Arabic-first day/ink UI and right-to-left layout, bundled Tajawal typeface.
-- Local Room storage for transactions, wallets, transfers, categories, budgets, debts, savings goals, recurring income, recurring expenses and bills/payment records (Room schema v12; migrations 1→12 are implemented, but the full upgrade chain still requires database-level verification).
+- Arabic-first black/gold UI and right-to-left layout, bundled Tajawal typeface.
+- Local Room storage for transactions, wallets, transfers, categories, budgets, debts, savings goals, recurring income, recurring expenses and bills/payment records (Room schema v13; migrations 1→13 are implemented, but the full upgrade chain still requires database-level verification).
 - Wallet creation with opening balances and per-wallet currency balances; transaction entry can select a wallet.
 - Internal transfers are stored separately from income/expense, currently limited to wallets with the same currency and sufficient source balance.
 - Currency-isolated YER dashboard/report totals; balances are not combined across currencies.
