@@ -85,6 +85,20 @@ class FinancePersonStatementTest {
         val plan = FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt().copy(accountId = 4), debt(2, at = now - 1000).copy(accountId = 4)), emptyList(), 150000, now)
         assertEquals(listOf(1L to 100000L, 2L to 50000L), plan)
     }
+    @Test fun statementsAndSettlementStayInsideExactAccountWhenNamesAndCurrenciesMatch() {
+        val personAccountDebt = debt().copy(accountId = 41)
+        val businessAccountDebt = debt(2).copy(accountId = 42)
+        val statement = FinancePersonStatements.build(
+            "عبده مهدي", "YER", listOf(personAccountDebt, businessAccountDebt), emptyList(), now,
+            accountId = 42
+        )
+        assertEquals(listOf("عملية #2"), statement.lines.map { it.reference })
+        assertEquals(BigInteger.valueOf(100000), statement.outstanding)
+        val plan = FinancePersonStatements.settlementPlan(
+            "عبده مهدي", "YER", listOf(personAccountDebt, businessAccountDebt), emptyList(), 25000, now, 42
+        )
+        assertEquals(listOf(2L to 25000L), plan)
+    }
     @Test(expected = IllegalArgumentException::class) fun rejectsOverpaymentPlan() {
         FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt()), emptyList(), 100001, now)
     }
