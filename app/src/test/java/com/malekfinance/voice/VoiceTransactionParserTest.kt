@@ -160,6 +160,16 @@ class VoiceTransactionParserTest {
         assertEquals("أحمد", borrowedYemeni.debtPersonName)
     }
 
+    @Test fun treatsBorrowedNamedShopPurchaseAsCreditPurchaseNotCashLoan() {
+        val parsed = VoiceTransactionParser.parse("تدينت من عبده مهدي قات بمبلغ 1000")
+        assertEquals(VoiceCommandType.DEBT_CREATE_DRAFT, parsed.command)
+        assertEquals("OWED_BY_ME", parsed.debtType)
+        assertEquals("عبده مهدي", parsed.debtPersonName)
+        assertEquals("1000", parsed.amount)
+        assertEquals(true, parsed.isCreditPurchase)
+        assertEquals("قات", parsed.description)
+    }
+
     @Test fun distinguishesFirstDayBeforeYesterdayFromYesterdayAndPreviousPeriods() {
         assertEquals("DAY_BEFORE_YESTERDAY", VoiceTransactionParser.parse("كم صرفت أول أمس؟").queryPeriod)
         assertEquals("YESTERDAY", VoiceTransactionParser.parse("كم صرفت أمس؟").queryPeriod)
