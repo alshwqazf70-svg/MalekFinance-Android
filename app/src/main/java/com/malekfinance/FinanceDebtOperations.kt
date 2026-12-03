@@ -5,6 +5,16 @@ import kotlinx.coroutines.flow.first
 
 /** Atomic debt creation shared by manual and voice-assisted flows. */
 object FinanceDebtOperations {
+    /** Move a legacy or misclassified debt and every linked payment/origin row together. */
+    suspend fun reassignAccount(db: FinanceDb, debtId: Long, newAccountId: Long) = db.withTransaction {
+        val debt = db.debtDao().findById(debtId) ?: error("Debt not found")
+        val account = db.accountDao().findById(newAccountId) ?: error("Account not found")
+        require(account.currencyCode == debt.currencyCode) { "Debt and account currencies do not match" }
+        if (debt.accountId == account.id) return@withTransaction
+        db.debtDao().update(debt.copy(accountId = account.id))
+        db.dao().updateDebtAccountLinks(debtId, account.id)
+    }
+
     suspend fun create(
         db: FinanceDb,
         personName: String,
