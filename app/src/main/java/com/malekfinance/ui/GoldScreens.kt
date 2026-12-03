@@ -57,10 +57,10 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
     LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
         item { GoldCurrencies(currency) { currency=it } }
-        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ عليك",goldAmount(position.owedByMe,currency,hidden),false,Modifier.weight(1f)); GoldDebtTile("مبالغ لك",goldAmount(position.owedToMe,currency,hidden),true,Modifier.weight(1f)) } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ لك",goldAmount(position.owedToMe,currency,hidden),true,Modifier.weight(1f)); GoldDebtTile("مبالغ عليك",goldAmount(position.owedByMe,currency,hidden),false,Modifier.weight(1f)) } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
             GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
         } }
         item { HorizontalDivider(color=GoldTokens.Edge); Row(verticalAlignment=Alignment.CenterVertically) { Text("آخر العمليات",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge); TextButton(onClick=onJournal) { Text("عرض الكل") } } }
         if(recent.isEmpty()) item { GoldGradientCard { Text("لا توجد عمليات بهذه العملة بعد"); Text("أضف عملية حقيقية لبدء سجلك المالي.",color=FinanceColors.TextSecondary) } }
@@ -92,12 +92,12 @@ internal fun GoldServices(onWallets: () -> Unit,onAdd: () -> Unit,onReports: () 
     LazyColumn(modifier.fillMaxSize().testTag("gold-services"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
         item { GoldWalletIllustration(Modifier.fillMaxWidth().height(235.dp)) }
         item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-wallets"),onClick=onWallets) { GoldIcon(Icons.Default.AccountBalanceWallet); Text("المحافظ",style=MaterialTheme.typography.titleLarge); Text("أرصدة وحسابات",color=FinanceColors.TextSecondary) }
             GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.AddCircle,tint=FinanceColors.Income); Text("إضافة عملية",style=MaterialTheme.typography.titleLarge); Text("بصوتك أو يدوياً",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-wallets"),onClick=onWallets) { GoldIcon(Icons.Default.AccountBalanceWallet); Text("المحافظ",style=MaterialTheme.typography.titleLarge); Text("أرصدة وحسابات",color=FinanceColors.TextSecondary) }
         } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-reports"),onClick=onReports) { GoldIcon(Icons.Default.BarChart); Text("التقارير",style=MaterialTheme.typography.titleLarge); Text("وتحليلات مفصلة",color=FinanceColors.TextSecondary) }
             GoldGradientCard(Modifier.weight(1f).testTag("gold-service-more"),onClick=onMore) { GoldIcon(Icons.Default.Settings); Text("المزيد",style=MaterialTheme.typography.titleLarge); Text("إعدادات وأدوات",color=FinanceColors.TextSecondary) }
+            GoldGradientCard(Modifier.weight(1f).testTag("gold-service-reports"),onClick=onReports) { GoldIcon(Icons.Default.BarChart); Text("التقارير",style=MaterialTheme.typography.titleLarge); Text("وتحليلات مفصلة",color=FinanceColors.TextSecondary) }
         } }
     }
 }
@@ -173,19 +173,19 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
         } }
         item { GoldGradientCard(prominent=true) {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency,Modifier.weight(1.2f))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Text("● مبالغ لك",color=FinanceColors.Income,fontWeight=FontWeight.Bold)
                     Text(goldMoney(pos.owedToMe,currency),style=MaterialTheme.typography.titleMedium)
                     Text("● مبالغ عليك",color=FinanceColors.Expense,fontWeight=FontWeight.Bold)
                     Text(goldMoney(pos.owedByMe,currency),style=MaterialTheme.typography.titleMedium)
                 }
+                GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency,Modifier.weight(1.2f))
             }
             Text("الحلقة: المستحقات المتبقية حتى نهاية الفترة أو الآن. المركز: رصيد محافظ العملة، وهو مستقل عن المستحقات.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(goldMoney(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
             GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.TrendingUp); Text("الدخل"); Text(goldMoney(totals?.income ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
+            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(goldMoney(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
         } }
         item { GoldGlowButton("عرض التفاصيل",Icons.Default.Description,onClick={onDetails(currency,range.first,range.second)}) }
     }
