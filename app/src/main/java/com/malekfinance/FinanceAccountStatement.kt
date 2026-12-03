@@ -49,20 +49,16 @@ object FinanceAccountShareReport {
         var totalOwedByMe = java.math.BigInteger.ZERO
         val body = ordered.mapIndexed { index, event ->
             val amount = java.math.BigInteger.valueOf(event.amountMinor)
-            if (event.credit) {
-                totalOwedToMe += amount
-                balance += amount
-            } else {
-                totalOwedByMe += amount
-                balance -= amount
-            }
+            if (event.credit) balance += amount else balance -= amount
             val direction = when {
-                event.payment && event.credit -> "سداد مستلم"
-                event.payment -> "سداد مدفوع"
+                event.payment && event.credit -> "سداد مني"
+                event.payment -> "سداد مستلم"
                 event.purchase -> "شراء / مبلغ مستحق"
                 event.credit -> "مبلغ مستحق لي"
                 else -> "مبلغ مستحق عليه"
             }
+            if (event.credit && !event.payment) totalOwedToMe += amount
+            if (!event.credit && !event.payment) totalOwedByMe += amount
             buildString {
                 appendLine("${index + 1}) ${FinancePersonStatements.dateTime(event.timestamp)}")
                 appendLine("النوع: $direction")
@@ -81,8 +77,8 @@ object FinanceAccountShareReport {
             appendLine("================================")
             if (body.isEmpty()) appendLine("لا توجد عمليات مسجلة.")
             else body.forEach { appendLine(it); appendLine("--------------------------------") }
-            appendLine("إجمالي المبالغ المستحقة لي قبل المقاصة: ${java.math.BigDecimal(totalOwedToMe, 2).toPlainString()} ${account.currencyCode}")
-            appendLine("إجمالي المبالغ المستحقة عليّ قبل المقاصة: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("إجمالي الحركات التي أضافت مستحقاً لي: ${java.math.BigDecimal(totalOwedToMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("إجمالي الحركات التي أضافت مستحقاً عليّ: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("الصافي: ${java.math.BigDecimal(totalOwedToMe - totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("هذا كشف بالسجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.")
         }
