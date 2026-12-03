@@ -68,24 +68,49 @@ object FinanceAccountShareReport {
             if (event.cashMovement && !event.credit) cashExpense += amount
             if (!event.cashMovement && event.credit && !event.payment) totalOwedToMe += amount
             if (!event.cashMovement && !event.credit && !event.payment) totalOwedByMe += amount
+            val formattedTimestamp = FinancePersonStatements.dateTime(event.timestamp)
+            val dayName = formattedTimestamp.substringBefore("|").trim()
+            val dateAndTime = formattedTimestamp.substringAfter("|", formattedTimestamp).trim()
+            val date = dateAndTime.substringBefore(" ")
+            val time = dateAndTime.substringAfter(" ", "")
             buildString {
-                appendLine("${index + 1}) ${FinancePersonStatements.dateTime(event.timestamp)}")
-                appendLine("النوع: $direction")
-                appendLine("البيان: ${event.description}")
+                appendLine("العملية رقم: ${index + 1}")
+                appendLine("اليوم: $dayName")
+                appendLine("التاريخ: $date")
+                appendLine("الوقت: $time")
+                appendLine("نوع العملية: $direction")
+                appendLine("الوصف والتفاصيل: ${event.description}")
                 appendLine("المبلغ: ${java.math.BigDecimal(amount, 2).toPlainString()} ${account.currencyCode}")
                 append("رصيد المستحقات بعد الحركة: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
             }
         }
         return buildString {
-            appendLine("كشف حساب — MK Finance")
+            val generatedTimestamp = FinancePersonStatements.dateTime(generatedAt)
+            appendLine("كشف حساب تفصيلي — MK Finance")
+            appendLine("════════════════════════════════")
+            appendLine("بيانات الحساب")
             appendLine("اسم الحساب: ${account.name}")
             appendLine("التصنيف: ${FinanceExportData.accountType(account)}")
             appendLine("العملة: ${account.currencyCode}")
-            appendLine("تاريخ إعداد الكشف: ${FinancePersonStatements.dateTime(generatedAt)}")
+            appendLine("تاريخ إعداد الكشف: ${generatedTimestamp.substringAfter("|", generatedTimestamp).trim().substringBefore(" ")}")
+            appendLine("وقت إعداد الكشف: ${generatedTimestamp.substringAfterLast(" ")}")
+            appendLine("اليوم: ${generatedTimestamp.substringBefore("|").trim()}")
             appendLine("عدد العمليات: ${ordered.size}")
-            appendLine("================================")
+            appendLine("════════════════════════════════")
+            appendLine("تفاصيل العمليات — كل عملية في قسم مستقل")
+            appendLine("────────────────────────────────")
             if (body.isEmpty()) appendLine("لا توجد عمليات مسجلة.")
-            else body.forEach { appendLine(it); appendLine("--------------------------------") }
+            else body.forEachIndexed { index, item ->
+                appendLine(item)
+                if (index != body.lastIndex) {
+                    appendLine()
+                    appendLine("════════════════════════════════")
+                    appendLine()
+                }
+            }
+            appendLine()
+            appendLine("════════════════════════════════")
+            appendLine("الملخص النهائي")
             appendLine("إجمالي الحركات التي أضافت مستحقاً لي: ${java.math.BigDecimal(totalOwedToMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي الحركات التي أضافت مستحقاً عليّ: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي الدخل النقدي المسجل: ${java.math.BigDecimal(cashIncome, 2).toPlainString()} ${account.currencyCode}")
