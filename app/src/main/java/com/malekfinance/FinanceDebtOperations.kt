@@ -11,8 +11,8 @@ object FinanceDebtOperations {
         val account = db.accountDao().findById(newAccountId) ?: error("Account not found")
         require(account.currencyCode == debt.currencyCode) { "Debt and account currencies do not match" }
         if (debt.accountId == account.id) return@withTransaction
-        db.debtDao().update(debt.copy(accountId = account.id))
-        db.dao().updateDebtAccountLinks(debtId, account.id)
+        db.debtDao().update(debt.copy(accountId = account.id, personName = account.name))
+        db.dao().updateDebtAccountLinks(debtId, account.id, account.name)
     }
 
     suspend fun create(
