@@ -70,29 +70,29 @@ internal fun AtelierEmpty(title: String, text: String, icon: ImageVector = Icons
 @Composable
 internal fun AtelierHero(balance: BigInteger, currency: String, walletCount: Int, hidden: Boolean,
     income: BigInteger, expense: BigInteger) {
-    val lime = Color(0xFFD6F58A)
-    Surface(shape = RoundedCornerShape(34.dp), color = Color(0xFF103F3B)) {
-        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF12544B), Color(0xFF0A292E))))) {
+    val glow = FinanceColors.Primary
+    Surface(shape = RoundedCornerShape(34.dp), color = FinanceColors.HeroStart) {
+        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(FinanceColors.HeroStart, FinanceColors.HeroEnd)))) {
             Canvas(Modifier.matchParentSize()) {
                 listOf(.38f, .55f, .73f).forEach { radius ->
-                    drawCircle(lime.copy(alpha = .11f), size.width * radius, Offset(0f, size.height * .18f), style = Stroke(1.2.dp.toPx()))
+                    drawCircle(glow.copy(alpha = .11f), size.width * radius, Offset(0f, size.height * .18f), style = Stroke(1.2.dp.toPx()))
                 }
-                drawCircle(lime.copy(alpha = .05f), size.width * .55f, Offset(0f, 0f))
+                drawCircle(glow.copy(alpha = .05f), size.width * .55f, Offset(0f, 0f))
             }
             Column(Modifier.fillMaxWidth().padding(26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("HORIZON / 02", color = lime, style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Default.AccountBalanceWallet, null, tint = lime)
+                    Text("MK FINANCE", color = glow, style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Default.AccountBalanceWallet, null, tint = glow)
                 }
-                Text("مساحتك المالية المتاحة", color = Color(0xFFCCE1D5), style = MaterialTheme.typography.bodyMedium)
+                Text("مساحتك المالية المتاحة", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 Text(atelierMoney(balance, currency, hidden), style = MaterialTheme.typography.displaySmall,
-                    color = Color.White, modifier = Modifier.testTag("atlas-balance"))
-                Text("$walletCount محافظ · $currency · بعد حجز الادخار", color = Color(0xFFCCE1D5), style = MaterialTheme.typography.bodySmall)
+                    color = FinanceColors.TextPrimary, modifier = Modifier.testTag("atlas-balance"))
+                Text("$walletCount محافظ · $currency · بعد حجز الادخار", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                 HorizontalDivider(color = Color.White.copy(alpha = .16f))
-                Text("حركة الشهر حتى الآن", color = lime, style = MaterialTheme.typography.labelLarge)
+                Text("حركة الشهر حتى الآن", color = glow, style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("↙ دخل   " + atelierMoney(income, currency, hidden), color = Color(0xFFB4EFD1))
-                    Text("↗ مصروف   " + atelierMoney(expense, currency, hidden), color = Color(0xFFFFCDC4))
+                    Text("↙ دخل   " + atelierMoney(income, currency, hidden), color = FinanceColors.Income)
+                    Text("↗ مصروف   " + atelierMoney(expense, currency, hidden), color = FinanceColors.Expense)
                 }
             }
         }
@@ -101,7 +101,7 @@ internal fun AtelierHero(balance: BigInteger, currency: String, walletCount: Int
 
 @Composable
 internal fun AtelierCategoryChart(snapshot: FinanceCommandSnapshot, hidden: Boolean) {
-    val colors = listOf(FinanceColors.Primary, FinanceColors.Accent, Color(0xFF87BFE4), Color(0xFFE8AD90))
+    val colors = listOf(FinanceColors.Primary, FinanceColors.Accent, FinanceColors.Income, FinanceColors.Expense)
     AtelierCard(Modifier.testTag("atlas-category-card")) {
         AtelierHeading("SPENDING MAP", "أين تذهب أموالك؟", Icons.Default.DonutLarge)
         if (hidden) Text("التفاصيل المالية مخفية", color = FinanceColors.TextSecondary)
