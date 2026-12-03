@@ -78,8 +78,8 @@ for checkpoint in (1, 6, 10, 13):
         assert actual == properties, f'{table}: columns/affinities differ: {actual} vs {properties}'
     row = db.execute('SELECT amountMinor,kind,note,walletId,currencyCode FROM transactions WHERE id=1').fetchone()
     assert row == (125500, 'EXPENSE', 'legacy row', 1, 'YER')
-    migrated = db.execute("SELECT a.name,a.currencyCode,d.accountId,t.accountId FROM debts d JOIN accounts a ON a.id=d.accountId JOIN transactions t ON t.debtId=d.id WHERE d.id=1").fetchone()
-    assert migrated == ('عبده مهدي','YER',1,1), migrated
+    migrated = db.execute("SELECT a.name,a.currencyCode,a.accountType,d.accountId,t.accountId FROM debts d JOIN accounts a ON a.id=d.accountId JOIN transactions t ON t.debtId=d.id WHERE d.id=1").fetchone()
+    assert migrated[:3] == ('عبده مهدي','YER','PERSON') and migrated[3] == migrated[4], migrated
     assert db.execute("SELECT accountType FROM accounts WHERE normalizedName='البقالة'").fetchone()[0] == 'BUSINESS'
     assert db.execute("SELECT COUNT(DISTINCT accountType) FROM accounts WHERE normalizedName='عبده مهدي' AND currencyCode='YER'").fetchone()[0] == 2
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
