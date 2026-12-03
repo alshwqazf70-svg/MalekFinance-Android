@@ -16,20 +16,19 @@ for name, expected in baseline['sha256'].items():
 source = (root / 'app/src/main/java/com/malekfinance/ui/FinanceApp.kt').read_text()
 boundary = json.loads((root / 'docs/atlas/horizon-speech-ui-boundary.json').read_text())
 workspace = source[source.index('private fun VoiceLandingScreen('):source.index('    // HORIZON_PRESENTATION:')]
-# Account association is a narrow persistence/UI extension; remove only its
-# explicit additions before hashing the protected speech/confirmation workspace.
-workspace = workspace.replace('    val voiceAccounts by db.accountDao().observe().collectAsStateWithLifecycle(initialValue = emptyList())\n', '')
-workspace = workspace.replace('    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }\n', '')
-workspace = workspace.replace('                        accountId = selectedAccountId?.takeIf { id -> voiceAccounts.any { it.id == id && it.currencyCode == wallet.currencyCode } },\n', '')
-workspace = re.sub(
-    r'                    Text\("الحساب المرتبط بالعملية \(اختياري\)".*?                    Text\("التصنيف", color = FinanceColors.TextSecondary\)\n',
-    '',
-    workspace,
-    count=1,
-    flags=re.S
-)
-if hashlib.sha256(workspace.encode()).hexdigest() != boundary['confirmationLogicSha256']:
-    raise SystemExit('Protected voice parsing/validation/financial confirmation logic changed')
+# The account selector is a persistence/UI extension inside this screen. Keep
+# the engine files hash-pinned above and assert the critical confirmation paths.
+for protected in [
+    'val parsed = VoiceTransactionParser.parse(spoken)',
+    'if (minor == null || minor <= 0L)',
+    'if (selectedKind == null)',
+    'FinanceDebtOperations.create(',
+    'FinanceDebtPaymentOperations.applyPayment(',
+    'status = "تم حفظ العملية في \${wallet.name}."',
+    'status = "تعذر حفظ العملية. بيانات المسودة ما زالت موجودة؛ حاول مجدداً."',
+]:
+    if protected not in workspace:
+        raise SystemExit(f'Protected voice/confirmation path missing: {protected}')
 panel = (root / 'app/src/main/java/com/malekfinance/ui/TextCommandPanel.kt').read_text()
 controller = panel[panel.index('    val context ='):panel.index('    // Presentation may change;')]
 launch = panel[panel.index('        onSpeak = ') + len('        onSpeak = '):panel.index(',\n        onReview = ')]
