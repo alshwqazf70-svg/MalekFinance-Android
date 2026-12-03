@@ -21,7 +21,7 @@ if "application-label:'MK Finance إدارة أموالك'" not in badging:
     raise SystemExit('Original Arabic application label was not restored in APK')
 with ZipFile(args.apk) as apk:
     dex = b'\n'.join(apk.read(name) for name in apk.namelist() if name.startswith('classes') and name.endswith('.dex'))
-    for marker in [revision, 'HORIZON INTELLIGENCE / 02', 'YOUR WEEK, DECODED', 'horizon-assistant', 'horizon-radar', 'FinanceTransactionOrdering', 'FinancePdfReport', 'FinanceSortingControlsKt']:
+    for marker in [revision, 'MK FINANCE / المساعد الصوتي', 'MK FINANCE / رادار الأسبوع', 'horizon-assistant', 'horizon-radar', 'FinanceTransactionOrdering', 'FinancePdfReport', 'FinanceSortingControlsKt']:
         if marker.encode() not in dex:
             raise SystemExit('APK missing implemented UI/source marker: ' + marker)
 report = f'PASS actual APK: com.malekfinance / 2.1.0 (4) / source {revision}\nOriginal application label, sorting/export classes, assistant and radar verified in APK.\n'
