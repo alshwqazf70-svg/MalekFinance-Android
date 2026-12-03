@@ -92,6 +92,9 @@ object FinanceBackupIntegrity {
         val debtTransactions = transactions.filter { it["debtId"] != null }.groupBy { it.number("debtId") }
         rows("debts").forEach { debt ->
             val originals = debtTransactions[debt.number("id")].orEmpty().filter { it.text("kind") in setOf("DEBT_RECEIVED", "DEBT_ISSUED") }
+            debtTransactions[debt.number("id")].orEmpty().forEach { linked ->
+                require(linked["accountId"] == debt["accountId"]) { "Debt transaction account mismatch" }
+            }
             if (debt.number("cashMovementRecorded") == 1L) {
                 require(originals.size == 1) { "Debt cash movement missing or duplicated" }
                 claim(mapOf("transactionId" to originals.single().number("id"), "amountMinor" to debt.number("principalMinor")), debt, "debtId", if (debt.text("debtType") == "OWED_BY_ME") "DEBT_RECEIVED" else "DEBT_ISSUED")
@@ -104,6 +107,9 @@ object FinanceBackupIntegrity {
             require(entry.number("createdAt") >= debt.number("createdAt"))
             // Account settlement may legitimately use another wallet in the same currency.
             claim(entry, debt, "debtId", if (debt.text("debtType") == "OWED_BY_ME") "EXPENSE" else "INCOME", sameWallet = false)
+            require(row("transactions", entry.number("transactionId"))["accountId"] == debt["accountId"]) {
+                "Debt payment account mismatch"
+            }
             val id = debt.number("id")
             paidByDebt[id] = (paidByDebt[id] ?: BigInteger.ZERO) + BigInteger.valueOf(entry.number("amountMinor"))
             require(paidByDebt.getValue(id) <= BigInteger.valueOf(debt.number("principalMinor"))) { "Debt overpayment" }
