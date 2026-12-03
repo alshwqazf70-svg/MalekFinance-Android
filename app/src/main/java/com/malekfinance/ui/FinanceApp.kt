@@ -65,6 +65,8 @@ private enum class FinanceSection(val title: String) {
 fun FinanceApp(db: FinanceDb) {
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(FinanceSection.HOME) }
     var homeAmountsHidden by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var requestedAccountId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    var requestedManualEntry by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val transactions by db.dao().observe().collectAsStateWithLifecycle(initialValue = emptyList())
     val wallets by db.walletDao().observe().collectAsStateWithLifecycle(initialValue = emptyList())
     val transfers by db.transferDao().observe().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -96,6 +98,11 @@ fun FinanceApp(db: FinanceDb) {
     val roots = listOf(FinanceSection.HOME,FinanceSection.ACCOUNTS,FinanceSection.REPORTS,FinanceSection.MONEY)
     fun open(target: FinanceSection) { if(section in roots) returnRoot=section; section=target }
     fun tool(title: String) { requestedMoneyTool=title; open(FinanceSection.TOOLS) }
+    fun openVoice(accountId: Long? = null, manual: Boolean = false) {
+        requestedAccountId = accountId
+        requestedManualEntry = manual
+        open(FinanceSection.VOICE)
+    }
     fun back() { section=if(section in roots) FinanceSection.HOME else returnRoot }
     androidx.activity.compose.BackHandler(section !in roots) { back() }
     FinanceTheme(atmosphere) {
@@ -118,11 +125,11 @@ fun FinanceApp(db: FinanceDb) {
                 ) { padding ->
                     val page=Modifier.padding(padding)
                     when(section) {
-                        FinanceSection.HOME -> GoldHome(transactions,wallets,transfers,accounts,debts,debtPayments,homeAmountsHidden,{homeAmountsHidden=!homeAmountsHidden},{open(FinanceSection.VOICE)},{section=FinanceSection.ACCOUNTS},{open(FinanceSection.TRANSACTIONS)},page)
-                        FinanceSection.ACCOUNTS -> GoldAccountsScreen(db,accounts,transactions,debts,debtPayments,onManage={tool("الحسابات")},modifier=page)
+                        FinanceSection.HOME -> GoldHome(transactions,wallets,transfers,accounts,debts,debtPayments,homeAmountsHidden,{homeAmountsHidden=!homeAmountsHidden},{openVoice()},{section=FinanceSection.ACCOUNTS},{open(FinanceSection.TRANSACTIONS)},page)
+                        FinanceSection.ACCOUNTS -> GoldAccountsScreen(db,accounts,transactions,debts,debtPayments,onManage={tool("الحسابات")},onAddTransaction={accountId,manual -> openVoice(accountId,manual)},initialSelectedAccountId=requestedAccountId,modifier=page)
                         FinanceSection.REPORTS -> GoldReports(transactions,wallets,transfers,debts,debtPayments,onDetails={currency,start,end -> detailCurrency=currency;detailStart=start;detailEnd=end;requestedVault=false;open(FinanceSection.REPORT_DETAILS)},modifier=page)
-                        FinanceSection.MONEY -> GoldServices(onWallets={tool("المحافظ")},onAdd={open(FinanceSection.VOICE)},onReports={section=FinanceSection.REPORTS},onMore={open(FinanceSection.DIRECTORY)},modifier=page)
-                        FinanceSection.VOICE -> VoiceLandingScreen(db,wallets,categories.filter {it.isActive},page)
+                        FinanceSection.MONEY -> GoldServices(onWallets={tool("المحافظ")},onAdd={openVoice()},onReports={section=FinanceSection.REPORTS},onMore={open(FinanceSection.DIRECTORY)},modifier=page)
+                        FinanceSection.VOICE -> VoiceLandingScreen(db,wallets,categories.filter {it.isActive},initialAccountId=requestedAccountId,startManualEntry=requestedManualEntry,modifier=page)
                         FinanceSection.TRANSACTIONS -> TransactionListScreen(db,transactions,categories.filter {it.isActive},accounts,page)
                         FinanceSection.REPORT_DETAILS -> ReportsLandingScreen(db,transactions,wallets,accounts,page,initialVault=requestedVault,initialCurrency=detailCurrency,initialStart=detailStart,initialEnd=detailEnd)
                         FinanceSection.TOOLS -> MoneyLandingScreen(db,wallets,transactions,transfers,categories,budgets,debts,debtPayments,savingsGoals,savingsEntries,recurringIncomeRules,recurringIncomeEntries,recurringExpenseRules,recurringExpenseEntries,bills,billPayments,accounts,page,initialTool=requestedMoneyTool)
@@ -376,7 +383,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
 }
 
 @Composable
-private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, activeCategories: List<com.malekfinance.FinanceCategory>, modifier: Modifier = Modifier) {
+private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, activeCategories: List<com.malekfinance.FinanceCategory>, initialAccountId: Long? = null, startManualEntry: Boolean = false, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var transcript by rememberSaveable { mutableStateOf("") }
@@ -425,8 +432,9 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     val voiceSavingsGoals by db.savingsGoalDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceSavingsEntries by db.savingsEntryDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceNow = rememberFinanceClock()
-    var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val initialAccount = voiceAccounts.firstOrNull { it.id == initialAccountId }
+    var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(wallets.firstOrNull { it.currencyCode == initialAccount?.currencyCode }?.id) }
+    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(initialAccountId) }
     val selectedWallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
     val compatibleCategories = activeCategories.filter {
         kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
@@ -841,6 +849,11 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             status = "أنشئ محفظة أولاً من قسم مالي."
             return
         }
+        val linkedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId }
+        if (linkedAccount != null && linkedAccount.currencyCode != wallet.currencyCode) {
+            status = "اختر محفظة بعملة ${linkedAccount.currencyCode} حتى تُسجّل العملية في حساب ${linkedAccount.name}."
+            return
+        }
         val resolvedDescription = description.trim().ifBlank {
             transcript.trim().ifBlank { resolvedCategory }
         }
@@ -926,8 +939,9 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
 
     fun confirmVoiceDebt() {
         if (isDebtSaving || (debtIsCreditPurchase && !debtCreditConfirmed)) return
-        val person = debtPersonDraft.trim()
         val wallet = wallets.firstOrNull { it.id == debtWalletDraftId }
+        val linkedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId && it.currencyCode == wallet?.currencyCode }
+        val person = linkedAccount?.name ?: debtPersonDraft.trim()
         val minor = runCatching {
             normalizeFinanceAmount(debtAmountDraft).replace('٫', '.').replace(',', '.').toBigDecimalOrNull()
                 ?.movePointRight(2)?.longValueExact()
@@ -949,7 +963,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             walletId = wallet.id,
                             recordCashMovement = if (debtIsCreditPurchase) false else debtRecordCashMovement,
                             createdAt = debtCreatedAt,
-                            accountType = if (debtIsCreditPurchase) "BUSINESS" else "PERSON"
+                            accountType = linkedAccount?.accountType ?: if (debtIsCreditPurchase) "BUSINESS" else "PERSON"
                         )
                     }.onSuccess {
                         hasDebtDraft = false
@@ -1092,7 +1106,15 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     }
 
     // HORIZON_PRESENTATION: original parsing, validation and save callbacks above are unchanged.
-    var manualRequested by rememberSaveable { mutableStateOf(false) }
+    var manualRequested by rememberSaveable { mutableStateOf(startManualEntry) }
+    LaunchedEffect(initialAccountId, voiceAccounts, wallets, startManualEntry) {
+        val account = voiceAccounts.firstOrNull { it.id == initialAccountId }
+        if (account != null) {
+            selectedAccountId = account.id
+            wallets.firstOrNull { it.currencyCode == account.currencyCode }?.let { selectedWalletId = it.id }
+            if (startManualEntry) manualRequested = true
+        }
+    }
     val assistantListState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(transcript, status) {
         if (transcript.isNotBlank()) assistantListState.animateScrollToItem(0)
@@ -1374,11 +1396,16 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         label = { Text("وصف العملية") },
                         singleLine = true
                     )
-                    Text("الحساب المرتبط بالعملية (اختياري)", color = FinanceColors.TextSecondary)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item { FilterChip(selected = selectedAccountId == null, onClick = { selectedAccountId = null }, label = { Text("بدون حساب") }) }
-                        items(voiceAccounts.filter { it.currencyCode == selectedWallet?.currencyCode }, key = { it.id }) { account ->
-                            FilterChip(selected = selectedAccountId == account.id, onClick = { selectedAccountId = account.id }, label = { Text("${account.name} · ${com.malekfinance.FinanceExportData.accountType(account)} · ${account.currencyCode} #${account.id}") })
+                    if (initialAccountId != null) {
+                        val linked = voiceAccounts.firstOrNull { it.id == initialAccountId }
+                        Text("سيتم ربط العملية تلقائياً بحساب: ${linked?.name ?: "الحساب المحدد"}", color = FinanceColors.Primary, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("الحساب المرتبط بالعملية (اختياري)", color = FinanceColors.TextSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item { FilterChip(selected = selectedAccountId == null, onClick = { selectedAccountId = null }, label = { Text("بدون حساب") }) }
+                            items(voiceAccounts.filter { it.currencyCode == selectedWallet?.currencyCode }, key = { it.id }) { account ->
+                                FilterChip(selected = selectedAccountId == account.id, onClick = { selectedAccountId = account.id }, label = { Text("${account.name} · ${com.malekfinance.FinanceExportData.accountType(account)} · ${account.currencyCode} #${account.id}") })
+                            }
                         }
                     }
                     Text("التصنيف", color = FinanceColors.TextSecondary)
