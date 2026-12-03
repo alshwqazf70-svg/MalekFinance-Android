@@ -167,7 +167,7 @@ class VoiceTransactionParserTest {
         assertEquals("عبده مهدي", parsed.debtPersonName)
         assertEquals("1000", parsed.amount)
         assertEquals(true, parsed.isCreditPurchase)
-        assertEquals("شراء آجل: قات", parsed.description)
+        assertEquals("شراء آجل: مشتريات", parsed.description)
     }
 
     @Test fun distinguishesFirstDayBeforeYesterdayFromYesterdayAndPreviousPeriods() {
@@ -305,7 +305,7 @@ class VoiceTransactionParserTest {
         assertEquals("OWED_BY_ME", parsed.debtType)
         assertEquals(true, parsed.isCreditPurchase)
         assertEquals(false, parsed.requiresDebtClarification)
-        assertEquals("شراء آجل: قات", parsed.description)
+        assertEquals("شراء آجل: مشتريات", parsed.description)
     }
     @Test fun shortenedQatPhraseRequiresExplicitCreditAcknowledgement() {
         val parsed = VoiceTransactionParser.parse("ألف حق قات عبده مهدي")
@@ -394,8 +394,8 @@ class VoiceTransactionParserTest {
             "شريت ملابس على الحساب من محمد 7000" to ("محمد" to "ملابس"),
             "اشتريت مواد غذائية آجل من متجر النور بمبلغ 12000" to ("متجر النور" to "مواد غذائية"),
             "اشتريت زيت وسكر على الحساب من بقالة السلام 3500" to ("بقالة السلام" to "زيت وسكر"),
-            "أخذت قات بألف ريال بالدين من عبده مهدي" to ("عبده مهدي" to "قات"),
-            "تدينت من عبده مهدي قات بمبلغ 1000" to ("عبده مهدي" to "قات")
+            "أخذت قات بألف ريال بالدين من عبده مهدي" to ("عبده مهدي" to "مشتريات"),
+            "تدينت من عبده مهدي قات بمبلغ 1000" to ("عبده مهدي" to "مشتريات")
         )
         cases.forEach { (phrase, expected) ->
             val parsed = VoiceTransactionParser.parse(phrase)
