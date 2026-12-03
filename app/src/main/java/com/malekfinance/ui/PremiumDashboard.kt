@@ -61,7 +61,7 @@ internal fun PremiumDashboard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(now), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelLarge)
                     Text("أهلاً بمساحتك\nالجديدة.", style = MaterialTheme.typography.displaySmall)
-                    Text("HORIZON 2 · وضوح أكبر. احتمالات أوسع.", color = FinanceColors.TextSecondary)
+                    Text("MK FINANCE · وضوح أكبر. احتمالات أوسع.", color = FinanceColors.TextSecondary)
                 }
                 FilledTonalIconButton(onClick = { onHiddenChange(!hidden) }, modifier = Modifier.size(48.dp)) {
                     Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
