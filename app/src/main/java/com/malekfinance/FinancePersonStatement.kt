@@ -76,14 +76,14 @@ object FinancePersonStatements {
 
     fun settlementPlan(
         person: String, currency: String, debts: List<FinanceDebt>, payments: List<FinanceDebtPayment>,
-        amountMinor: Long, now: Long = System.currentTimeMillis()
+        amountMinor: Long, now: Long = System.currentTimeMillis(), accountId: Long? = null
     ): List<Pair<Long, Long>> {
-        val matchingDebts = debts.filter { normalizePerson(it.personName) == normalizePerson(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" }
+        val matchingDebts = debts.filter { normalizePerson(it.personName) == normalizePerson(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" && (accountId == null || it.accountId == accountId) }
         // A name is not an account identity. Require individual-debt payment when names collide.
         require(matchingDebts.map { it.accountId }.distinct().size <= 1) {
             "توجد حسابات مستقلة بالاسم نفسه؛ سدّد الدين المحدد من قسم الديون بدلاً من السداد بالاسم."
         }
-        val statement = build(person, currency, debts, payments, now)
+        val statement = build(person, currency, debts, payments, now, accountId = accountId)
         require(amountMinor > 0 && BigInteger.valueOf(amountMinor) <= statement.outstanding) { "Payment exceeds outstanding" }
         var left = amountMinor
         return buildList {
@@ -107,7 +107,8 @@ object FinancePersonStatements {
         zone: String = FinanceTime.ZONE_ID,
         startInclusive: Long? = null,
         endExclusive: Long? = null,
-        debtType: String = "OWED_BY_ME"
+        debtType: String = "OWED_BY_ME",
+        accountId: Long? = null
     ): FinancePersonStatement {
         val person = normalizePerson(personName)
         require(person.isNotBlank())
@@ -117,7 +118,8 @@ object FinancePersonStatements {
         require((startInclusive == null) == (endExclusive == null))
         if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
-            normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == debtType
+            normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == debtType &&
+                (accountId == null || it.accountId == accountId)
         }
         require(selected.map { it.id }.distinct().size == selected.size)
         val byId = selected.associateBy { it.id }
