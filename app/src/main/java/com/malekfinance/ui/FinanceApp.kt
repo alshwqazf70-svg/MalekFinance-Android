@@ -543,7 +543,11 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             debtPaymentDirection = parsed.debtPaymentDirection.orEmpty()
             debtPaymentAmountDraft = parsed.amount.orEmpty()
             debtPaymentDebtId = voiceDebts.firstOrNull { debt ->
-                debt.debtType == debtPaymentDirection && spoken.contains(debt.personName, ignoreCase = true) &&
+                debt.debtType == debtPaymentDirection && (selectedAccountId == null || debt.accountId == selectedAccountId) &&
+                    spoken.contains(debt.personName, ignoreCase = true) &&
+                    com.malekfinance.FinanceDebtPolicy.outstanding(debt.principalMinor, voiceDebtPayments.filter { it.debtId == debt.id }).signum() > 0
+            }?.id ?: voiceDebts.firstOrNull { debt ->
+                selectedAccountId != null && debt.accountId == selectedAccountId && debt.debtType == debtPaymentDirection &&
                     com.malekfinance.FinanceDebtPolicy.outstanding(debt.principalMinor, voiceDebtPayments.filter { it.debtId == debt.id }).signum() > 0
             }?.id
             status = "اختر الدين الصحيح وراجع مبلغ الدفعة. لن يتم السداد أو التحصيل إلا بعد التأكيد."
@@ -940,7 +944,12 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     fun confirmVoiceDebt() {
         if (isDebtSaving || (debtIsCreditPurchase && !debtCreditConfirmed)) return
         val wallet = wallets.firstOrNull { it.id == debtWalletDraftId }
-        val linkedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId && it.currencyCode == wallet?.currencyCode }
+        val requestedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId }
+        if (requestedAccount != null && wallet?.currencyCode != requestedAccount.currencyCode) {
+            status = "اختر محفظة بعملة ${requestedAccount.currencyCode} حتى يُربط الدين بحساب ${requestedAccount.name}."
+            return
+        }
+        val linkedAccount = requestedAccount
         val person = linkedAccount?.name ?: debtPersonDraft.trim()
         val minor = runCatching {
             normalizeFinanceAmount(debtAmountDraft).replace('٫', '.').replace(',', '.').toBigDecimalOrNull()
@@ -1107,19 +1116,27 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
 
     // HORIZON_PRESENTATION: original parsing, validation and save callbacks above are unchanged.
     var manualRequested by rememberSaveable { mutableStateOf(startManualEntry) }
-    LaunchedEffect(initialAccountId, voiceAccounts, wallets, startManualEntry) {
+    LaunchedEffect(initialAccountId, startManualEntry) {
+        selectedAccountId = initialAccountId
+        manualRequested = startManualEntry
+    }
+    LaunchedEffect(initialAccountId, voiceAccounts, wallets) {
         val account = voiceAccounts.firstOrNull { it.id == initialAccountId }
-        if (account != null) {
-            selectedAccountId = account.id
-            wallets.firstOrNull { it.currencyCode == account.currencyCode }?.let { selectedWalletId = it.id }
-            if (startManualEntry) manualRequested = true
-        }
+        if (account != null) wallets.firstOrNull { it.currencyCode == account.currencyCode }?.let { selectedWalletId = it.id }
     }
     val assistantListState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(transcript, status) {
         if (transcript.isNotBlank()) assistantListState.animateScrollToItem(0)
     }
     LazyColumn(modifier.testTag("voice-workspace").fillMaxSize(), state = assistantListState, contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (initialAccountId != null) item(key = "account-entry-context") {
+            val linked = voiceAccounts.firstOrNull { it.id == initialAccountId }
+            GoldGradientCard {
+                Text("إضافة عملية إلى حساب", color = GoldTokens.Gold, style = MaterialTheme.typography.labelLarge)
+                Text(linked?.name ?: "الحساب المحدد", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text("ستُربط العملية بهذا الحساب تلقائياً ولن تختلط بسجلات الحسابات الأخرى.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         if (transcript.isNotBlank()) item(key = "horizon-result") {
             AtelierCard(Modifier.testTag("horizon-assistant-result")) {
                 Text("نتيجة المراجعة · لا حفظ تلقائي", color = FinanceColors.Primary, style = MaterialTheme.typography.labelLarge)
