@@ -66,6 +66,8 @@ for checkpoint in (1, 6, 10, 13):
         if version == 6:
             db.execute("INSERT INTO debts(id,personName,description,debtType,principalMinor,currencyCode,walletId,cashMovementRecorded,createdAt) VALUES(1,'عبده مهدي','شراء قديم','OWED_BY_ME',500,'YER',1,0,1700000000000)")
             db.execute("INSERT INTO transactions(id,amountMinor,kind,note,category,createdAt,walletId,currencyCode,debtId) VALUES(2,500,'EXPENSE','دفعة قديمة','سداد دين',1700000000000,1,'YER',1)")
+            db.execute("INSERT INTO debts(id,personName,description,debtType,principalMinor,currencyCode,walletId,cashMovementRecorded,createdAt) VALUES(2,'البقالة','شراء آجل: قات','OWED_BY_ME',700,'YER',1,0,1700000000000)")
+            db.execute("INSERT INTO debts(id,personName,description,debtType,principalMinor,currencyCode,walletId,cashMovementRecorded,createdAt) VALUES(3,'عبده مهدي','شراء آجل: قات','OWED_BY_ME',300,'YER',1,0,1700000000000)")
         if version + 1 == checkpoint:
             snapshot = db.serialize()
             db.close()
@@ -78,6 +80,8 @@ for checkpoint in (1, 6, 10, 13):
     assert row == (125500, 'EXPENSE', 'legacy row', 1, 'YER')
     migrated = db.execute("SELECT a.name,a.currencyCode,d.accountId,t.accountId FROM debts d JOIN accounts a ON a.id=d.accountId JOIN transactions t ON t.debtId=d.id WHERE d.id=1").fetchone()
     assert migrated == ('عبده مهدي','YER',1,1), migrated
+    assert db.execute("SELECT accountType FROM accounts WHERE normalizedName='البقالة'").fetchone()[0] == 'BUSINESS'
+    assert db.execute("SELECT COUNT(DISTINCT accountType) FROM accounts WHERE normalizedName='عبده مهدي' AND currencyCode='YER'").fetchone()[0] == 2
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     # Check unique occurrence enforcement, not just the index name.
     for table, owner in [('bill_payments', 'billId'), ('recurring_income_entries', 'ruleId'), ('recurring_expense_entries', 'ruleId')]:
