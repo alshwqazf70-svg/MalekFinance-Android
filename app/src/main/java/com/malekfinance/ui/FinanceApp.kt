@@ -989,7 +989,8 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             principalMinor = minor,
                             walletId = wallet.id,
                             recordCashMovement = if (debtIsCreditPurchase) false else debtRecordCashMovement,
-                            createdAt = debtCreatedAt
+                            createdAt = debtCreatedAt,
+                            accountType = if (debtIsCreditPurchase) "BUSINESS" else "PERSON"
                         )
                     }.onSuccess {
                         hasDebtDraft = false
