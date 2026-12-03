@@ -67,7 +67,7 @@ internal fun FinanceAccountsSection(
 
         Text("الحسابات المسجلة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (accounts.isEmpty()) {
-            SectionCard("لا توجد حسابات بعد", "أنشئ حساب البقالة أو أي شخص أو محل. ستظهر عملياته هنا عند ربطها بالحساب.")
+            FinanceAccountEmptyCard("لا توجد حسابات بعد", "أنشئ حساب البقالة أو أي شخص أو محل. ستظهر عملياته هنا عند ربطها بالحساب.")
         } else {
             accounts.forEach { account ->
                 val count = transactions.count { it.accountId == account.id && it.kind !in setOf("DEBT_RECEIVED", "DEBT_ISSUED") } + debts.count { it.accountId == account.id }
@@ -93,7 +93,7 @@ internal fun FinanceAccountsSection(
             Text("كشف حساب: ${selected.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("العملة: ${selected.currencyCode}. هذا الكشف يعرض فقط السجلات المرتبطة بهذا الحساب.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
             if (rows.isEmpty() && accountDebts.isEmpty()) {
-                SectionCard("لا توجد عمليات مرتبطة بعد", "اربط العملية بالحساب عند تسجيلها، أو سجّل ديناً باسم هذا الشخص.")
+                FinanceAccountEmptyCard("لا توجد عمليات مرتبطة بعد", "اربط العملية بالحساب عند تسجيلها، أو سجّل ديناً باسم هذا الشخص.")
             }
             rows.forEach { tx ->
                 Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(14.dp)) {
@@ -120,5 +120,15 @@ internal fun FinanceAccountsSection(
             }
         }
         if (status.isNotBlank()) Text(status, color = FinanceColors.Primary)
+    }
+}
+
+@Composable
+private fun FinanceAccountEmptyCard(title: String, description: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, fontWeight = FontWeight.Bold)
+            Text(description, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
