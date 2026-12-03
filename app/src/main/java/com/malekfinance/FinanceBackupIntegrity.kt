@@ -5,7 +5,7 @@ import java.math.BigInteger
 /** Semantic validation of a decoded v12 snapshot. No Android, SQL or destructive writes. */
 object FinanceBackupIntegrity {
     val tableNames = listOf(
-        "wallets", "categories", "transactions", "transfers", "budgets", "debts", "debt_payments",
+        "accounts", "wallets", "categories", "transactions", "transfers", "budgets", "debts", "debt_payments",
         "savings_goals", "savings_entries", "recurring_income_rules", "recurring_income_entries",
         "recurring_expense_rules", "recurring_expense_entries", "bills", "bill_payments"
     )
@@ -28,6 +28,11 @@ object FinanceBackupIntegrity {
             require(record.text("currencyCode") in currencies)
             require(row("wallets", record.number("walletId")).text("currencyCode") == record.text("currencyCode")) { "Wallet currency mismatch" }
         }
+        rows("accounts").forEach {
+            require(it.text("name").isNotBlank() && it.text("normalizedName").isNotBlank())
+            require(it.text("currencyCode") in currencies)
+            require(it.text("accountType") in setOf("PERSON", "BUSINESS", "ENTITY"))
+        }
         rows("wallets").forEach {
             require(it.text("name").isNotBlank() && it.text("currencyCode") in currencies)
             require(it.text("walletType") in setOf("CASH", "BANK", "E_WALLET"))
@@ -44,6 +49,7 @@ object FinanceBackupIntegrity {
         val transactions = rows("transactions")
         transactions.forEach { record ->
             moneyRecord(record)
+            if (record["accountId"] != null) row("accounts", record.number("accountId"))
             require(links.count { record[it] != null } <= 1) { "Multiple transaction owners" }
             require(record.text("kind") in setOf("INCOME", "EXPENSE", "DEBT_RECEIVED", "DEBT_ISSUED", "SAVINGS_CONTRIBUTION", "SAVINGS_WITHDRAWAL"))
         }
@@ -56,6 +62,7 @@ object FinanceBackupIntegrity {
         }
         rows("debts").forEach {
             moneyRecord(it, "principalMinor")
+            row("accounts", it.number("accountId"))
             require(it.text("personName").isNotBlank() && it.text("debtType") in setOf("OWED_BY_ME", "OWED_TO_ME"))
         }
         rows("savings_goals").forEach { moneyRecord(it, "targetMinor"); require(it.text("name").isNotBlank()) }

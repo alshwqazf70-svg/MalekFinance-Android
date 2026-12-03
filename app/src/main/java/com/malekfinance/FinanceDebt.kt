@@ -15,7 +15,7 @@ import java.math.BigInteger
  * OWED_BY_ME: the user owes this amount and repayments are expenses.
  * OWED_TO_ME: another party owes the user and collections are income.
  */
-@Entity(tableName = "debts", indices = [Index(value = ["walletId"])])
+@Entity(tableName = "debts", indices = [Index(value = ["walletId"]), Index(value = ["accountId"])])
 data class FinanceDebt(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val personName: String,
@@ -24,6 +24,7 @@ data class FinanceDebt(
     val principalMinor: Long,
     val currencyCode: String,
     val walletId: Long,
+    @ColumnInfo(defaultValue = "0") val accountId: Long,
     @ColumnInfo(defaultValue = "1") val cashMovementRecorded: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
 )

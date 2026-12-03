@@ -31,6 +31,7 @@ object FinanceDebtOperations {
             }
         }
 
+        val accountId = FinanceAccountOperations.getOrCreate(db, cleanName, wallet.currencyCode, "PERSON")
         val debtId = db.debtDao().insert(
             FinanceDebt(
                 personName = cleanName,
@@ -39,6 +40,7 @@ object FinanceDebtOperations {
                 principalMinor = principalMinor,
                 currencyCode = wallet.currencyCode,
                 walletId = wallet.id,
+                accountId = accountId,
                 cashMovementRecorded = recordCashMovement,
                 createdAt = createdAt
             )
@@ -52,6 +54,7 @@ object FinanceDebtOperations {
                     category = if (debtType == "OWED_BY_ME") "قرض مستلم" else "سلفة ممنوحة",
                     walletId = wallet.id,
                     currencyCode = wallet.currencyCode,
+                    accountId = accountId,
                     debtId = debtId,
                     createdAt = createdAt
                 )
@@ -95,6 +98,7 @@ object FinanceDebtPaymentOperations {
                 category = if (debt.debtType == "OWED_BY_ME") "سداد دين" else "تحصيل دين",
                 walletId = wallet.id,
                 currencyCode = wallet.currencyCode,
+                accountId = debt.accountId,
                 debtId = debt.id,
                 createdAt = now
             )
@@ -129,7 +133,7 @@ object FinancePersonSettlementOperations {
         plan.forEach { (debtId, amount) ->
             val transactionId = db.dao().insert(FinanceTransaction(
                 amountMinor = amount, kind = "EXPENSE", note = "سداد حساب: " + FinancePersonStatements.normalizePerson(personName),
-                category = "سداد دين", walletId = wallet.id, currencyCode = currencyCode, debtId = debtId, createdAt = now
+                category = "سداد دين", walletId = wallet.id, currencyCode = currencyCode, accountId = debt.accountId, debtId = debtId, createdAt = now
             ))
             db.debtPaymentDao().insert(FinanceDebtPayment(
                 debtId = debtId, transactionId = transactionId, amountMinor = amount, createdAt = now

@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import com.malekfinance.ui.FinanceApp
 
-@Entity(tableName = "transactions", indices = [Index(value = ["walletId"]), Index(value = ["debtId"]), Index(value = ["savingsGoalId"]), Index(value = ["recurringIncomeRuleId"]), Index(value = ["recurringExpenseRuleId"]), Index(value = ["billId"])])
+@Entity(tableName = "transactions", indices = [Index(value = ["walletId"]), Index(value = ["debtId"]), Index(value = ["savingsGoalId"]), Index(value = ["recurringIncomeRuleId"]), Index(value = ["recurringExpenseRuleId"]), Index(value = ["billId"]), Index(value = ["accountId"])])
 data class FinanceTransaction(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val amountMinor: Long,
@@ -21,6 +21,7 @@ data class FinanceTransaction(
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "1") val walletId: Long = 1,
     @ColumnInfo(defaultValue = "'YER'") val currencyCode: String = "YER",
+    @ColumnInfo(defaultValue = "NULL") val accountId: Long? = null,
     @ColumnInfo(defaultValue = "NULL") val debtId: Long? = null,
     @ColumnInfo(defaultValue = "NULL") val savingsGoalId: Long? = null,
     @ColumnInfo(defaultValue = "NULL") val recurringIncomeRuleId: Long? = null,
@@ -94,11 +95,12 @@ interface FinanceTransferDao {
 }
 
 @Database(
-    entities = [FinanceTransaction::class, FinanceWallet::class, FinanceTransfer::class, FinanceCategory::class, FinanceBudget::class, FinanceDebt::class, FinanceDebtPayment::class, FinanceSavingsGoal::class, FinanceSavingsEntry::class, FinanceRecurringIncomeRule::class, FinanceRecurringIncomeEntry::class, FinanceRecurringExpenseRule::class, FinanceRecurringExpenseEntry::class, FinanceBill::class, FinanceBillPayment::class],
-    version = 12,
+    entities = [FinanceAccount::class, FinanceTransaction::class, FinanceWallet::class, FinanceTransfer::class, FinanceCategory::class, FinanceBudget::class, FinanceDebt::class, FinanceDebtPayment::class, FinanceSavingsGoal::class, FinanceSavingsEntry::class, FinanceRecurringIncomeRule::class, FinanceRecurringIncomeEntry::class, FinanceRecurringExpenseRule::class, FinanceRecurringExpenseEntry::class, FinanceBill::class, FinanceBillPayment::class],
+    version = 13,
     exportSchema = true
 )
 abstract class FinanceDb : RoomDatabase() {
+    abstract fun accountDao(): FinanceAccountDao
     abstract fun dao(): FinanceDao
     abstract fun walletDao(): FinanceWalletDao
     abstract fun transferDao(): FinanceTransferDao
@@ -266,11 +268,42 @@ abstract class FinanceDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS accounts (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, normalizedName TEXT NOT NULL, currencyCode TEXT NOT NULL, " +
+                        "accountType TEXT NOT NULL, createdAt INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_accounts_normalizedName_currencyCode ON accounts(normalizedName, currencyCode)")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN accountId INTEGER DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_transactions_accountId ON transactions(accountId)")
+                db.execSQL("ALTER TABLE debts ADD COLUMN accountId INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_debts_accountId ON debts(accountId)")
+                db.execSQL(
+                    "INSERT OR IGNORE INTO accounts(name, normalizedName, currencyCode, accountType, createdAt) " +
+                        "SELECT MIN(TRIM(personName)), lower(trim(replace(replace(personName, '  ', ' '), '  ', ' '))), " +
+                        "currencyCode, 'PERSON', MIN(createdAt) FROM debts " +
+                        "GROUP BY lower(trim(replace(replace(personName, '  ', ' '), '  ', ' '))), currencyCode"
+                )
+                db.execSQL(
+                    "UPDATE debts SET accountId = (SELECT a.id FROM accounts a WHERE " +
+                        "a.normalizedName = lower(trim(replace(replace(debts.personName, '  ', ' '), '  ', ' '))) " +
+                        "AND a.currencyCode = debts.currencyCode)"
+                )
+                db.execSQL(
+                    "UPDATE transactions SET accountId = (SELECT d.accountId FROM debts d WHERE d.id = transactions.debtId) " +
+                        "WHERE debtId IS NOT NULL"
+                )
+            }
+        }
+
         /** Single migration registry shared by the app, workers, and migration tests. */
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
         )
 
         fun seedDefaultWallet(db: SupportSQLiteDatabase) {
