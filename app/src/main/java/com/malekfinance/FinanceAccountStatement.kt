@@ -12,14 +12,44 @@ data class FinanceAccountPosition(val owedToMe: BigInteger, val owedByMe: BigInt
     val net: BigInteger get() = owedToMe - owedByMe
 }
 object FinanceAccountStatement {
-    fun position(debts: List<FinanceDebt>, payments: List<FinanceDebtPayment>, currency: String, accountId: Long? = null, asOf: Long = Long.MAX_VALUE): FinanceAccountPosition {
-        val matching = debts.filter { it.currencyCode == currency && (accountId == null || it.accountId == accountId) && it.createdAt <= asOf }
+    fun position(
+        debts: List<FinanceDebt>,
+        payments: List<FinanceDebtPayment>,
+        currency: String,
+        accountId: Long? = null,
+        asOf: Long = Long.MAX_VALUE,
+        transactions: List<FinanceTransaction> = emptyList()
+    ): FinanceAccountPosition {
+        val matching = debts.filter {
+            it.currencyCode == currency && (accountId == null || it.accountId == accountId) && it.createdAt <= asOf
+        }
         val paymentsByDebt = payments.filter { it.createdAt <= asOf }.groupBy { it.debtId }
-        var mine = BigInteger.ZERO; var theirs = BigInteger.ZERO
+        var mine = BigInteger.ZERO
+        var theirs = BigInteger.ZERO
         matching.forEach { debt ->
             val remaining = FinanceDebtPolicy.outstanding(debt.principalMinor, paymentsByDebt[debt.id].orEmpty())
-            when (debt.debtType) { "OWED_TO_ME" -> mine += remaining; "OWED_BY_ME" -> theirs += remaining }
+            when (debt.debtType) {
+                "OWED_TO_ME" -> mine += remaining
+                "OWED_BY_ME" -> theirs += remaining
+            }
         }
+        // Older/imported loan movements can exist without a debts-table row.
+        // Count only explicit loan kinds; never infer debt from an ordinary expense or income.
+        transactions.asSequence()
+            .filter {
+                it.currencyCode == currency &&
+                    (accountId == null || it.accountId == accountId) &&
+                    it.accountId != null &&
+                    it.debtId == null &&
+                    it.createdAt <= asOf &&
+                    it.kind in setOf("DEBT_RECEIVED", "DEBT_ISSUED")
+            }
+            .forEach { transaction ->
+                when (transaction.kind) {
+                    "DEBT_RECEIVED" -> theirs += BigInteger.valueOf(transaction.amountMinor.coerceAtLeast(0L))
+                    "DEBT_ISSUED" -> mine += BigInteger.valueOf(transaction.amountMinor.coerceAtLeast(0L))
+                }
+            }
         return FinanceAccountPosition(mine, theirs)
     }
     fun events(account: FinanceAccount, transactions: List<FinanceTransaction>, debts: List<FinanceDebt>, payments: List<FinanceDebtPayment>): List<FinanceAccountEvent> {
@@ -35,7 +65,14 @@ object FinanceAccountStatement {
             events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",payment.amountMinor,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
         transactions.filter { it.accountId==account.id && it.currencyCode==account.currencyCode && it.id !in paymentTransactionIds && it.debtId == null }
-            .forEach { tx -> events += FinanceAccountEvent("transaction:${tx.id}",tx.createdAt,tx.note.ifBlank { tx.category },tx.amountMinor,tx.kind in setOf("INCOME","SAVINGS_WITHDRAWAL","DEBT_RECEIVED"),false,false,cashMovement=true) }
+            .forEach { tx ->
+                val isLegacyDebt = tx.kind == "DEBT_RECEIVED" || tx.kind == "DEBT_ISSUED"
+                events += FinanceAccountEvent(
+                    "transaction:${tx.id}", tx.createdAt, tx.note.ifBlank { tx.category }, tx.amountMinor,
+                    tx.kind in setOf("INCOME","SAVINGS_WITHDRAWAL","DEBT_ISSUED"),
+                    false, false, debtId = null, cashMovement = !isLegacyDebt
+                )
+            }
         return events.sortedWith(compareByDescending<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
     }
 }
