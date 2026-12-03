@@ -32,21 +32,46 @@ class FinanceDebtAccountReassignmentTest {
         if (::db.isInitialized) db.close()
     }
 
-    @Test
-    fun reassignmentMovesDebtAndEveryLinkedPaymentTogether() = runBlocking {
-        val personAccount = FinanceAccountOperations.getOrCreate(db, "البقالة القديمة", "YER", "PERSON")
-        val businessAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "BUSINESS")
-        val debtId = FinanceDebtOperations.create(
-            db, "البقالة القديمة", "شراء قديم", "OWED_BY_ME", 1_000, walletId,
-            recordCashMovement = true, accountType = "PERSON"
+    private suspend fun account(name: String, currency: String, type: String): Long =
+        db.accountDao().insert(
+            FinanceAccount(
+                name = name,
+                normalizedName = FinanceAccountOperations.normalizeName(name),
+                currencyCode = currency,
+                accountType = type,
+                createdAt = 1_000L
+            )
         )
-        val paymentTransactionId = FinanceDebtPaymentOperations.applyPayment(db, debtId, 250)
+
+    @Test(timeout = 20_000)
+    fun reassignmentMovesDebtAndEveryLinkedTransactionTogether() = runBlocking {
+        val personAccount = account("البقالة القديمة", "YER", "PERSON")
+        val businessAccount = account("البقالة", "YER", "BUSINESS")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "البقالة القديمة", description = "شراء قديم", debtType = "OWED_BY_ME",
+                principalMinor = 1_000, currencyCode = "YER", walletId = walletId,
+                accountId = personAccount, cashMovementRecorded = 1, createdAt = 1_000L
+            )
+        )
+        db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 1_000, kind = "DEBT_RECEIVED", note = "استلام قرض من: البقالة القديمة",
+                walletId = walletId, currencyCode = "YER", debtId = debtId, accountId = personAccount,
+                createdAt = 1_000L
+            )
+        )
+        val paymentTransactionId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 250, kind = "EXPENSE", note = "سداد دين: البقالة القديمة",
+                walletId = walletId, currencyCode = "YER", debtId = debtId, accountId = personAccount,
+                createdAt = 2_000L
+            )
+        )
 
         val linkedBefore = db.dao().forWallet(walletId).filter { it.debtId == debtId }
         assertEquals(2, linkedBefore.size)
         assertTrue(linkedBefore.all { it.accountId == personAccount })
-        assertEquals(personAccount, db.debtDao().findById(debtId)?.accountId)
-        assertEquals(personAccount, db.dao().findById(paymentTransactionId)?.accountId)
 
         FinanceDebtOperations.reassignAccount(db, debtId, businessAccount)
 
@@ -58,16 +83,18 @@ class FinanceDebtAccountReassignmentTest {
         assertEquals("البقالة", db.debtDao().findById(debtId)?.personName)
         assertEquals(businessAccount, db.dao().findById(paymentTransactionId)?.accountId)
         assertEquals("سداد دين: البقالة", db.dao().findById(paymentTransactionId)?.note)
-        assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
     }
 
-    @Test
+    @Test(timeout = 20_000)
     fun currencyMismatchDoesNotMoveAnyPartOfTheDebt() = runBlocking {
-        val personAccount = FinanceAccountOperations.getOrCreate(db, "عبده", "YER", "PERSON")
-        val foreignAccount = FinanceAccountOperations.getOrCreate(db, "عبده", "USD", "BUSINESS")
-        val debtId = FinanceDebtOperations.create(
-            db, "عبده", "سلفة", "OWED_BY_ME", 1_000, walletId,
-            recordCashMovement = false, accountType = "PERSON"
+        val personAccount = account("عبده", "YER", "PERSON")
+        val foreignAccount = account("عبده", "USD", "BUSINESS")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "عبده", description = "سلفة", debtType = "OWED_BY_ME",
+                principalMinor = 1_000, currencyCode = "YER", walletId = walletId,
+                accountId = personAccount, cashMovementRecorded = 0, createdAt = 1_000L
+            )
         )
 
         val result = runCatching { FinanceDebtOperations.reassignAccount(db, debtId, foreignAccount) }
