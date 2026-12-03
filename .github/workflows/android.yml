@@ -13,15 +13,13 @@ concurrency:
   group: malek-finance-${{ github.ref }}
   cancel-in-progress: true
 
+# Independent source checks, JVM tests and APK packaging run as separate jobs.
+# Only SDK-dependent tasks wait for their own toolchain setup.
 jobs:
-  verify-and-build:
+  source-audit:
+    name: Source and migration audits
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    defaults:
-      run:
-        shell: bash
-    env:
-      HAS_RELEASE_SIGNING: ${{ secrets.MALEK_FINANCE_KEYSTORE_BASE64 != '' && secrets.MALEK_FINANCE_KEYSTORE_PASSWORD != '' && secrets.MALEK_FINANCE_KEY_ALIAS != '' && secrets.MALEK_FINANCE_KEY_PASSWORD != '' }}
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +29,14 @@ jobs:
         run: python3 scripts/check-atlas-voice.py
       - name: Verify draft wiring, status-only SQL and migration contracts
         run: python3 scripts/deep-audit.py --skip-core
+
+  verify:
+    name: Unit, render and Android verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -65,7 +71,76 @@ jobs:
         if: ${{ always() }}
         run: python3 scripts/expose-gold-renders.py 06-services.jpg
       - name: Summarize JVM test results
+        if: ${{ always() }}
         run: python3 scripts/summarize-jvm-tests.py
+      - name: Compile instrumentation tests
+        run: gradle --no-daemon :app:assembleDebugAndroidTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
+      - name: Run Android lint
+        run: gradle --no-daemon :app:lintDebug 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
+      # No Android virtual devices or connected tests in CI, by product-owner request.
+      - name: Upload verification reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-verification-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+            app/build/outputs/androidTest-results/
+            app/schemas/
+            app/build/outputs/gold-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Expose failure diagnostics in check annotations
+        if: ${{ failure() }}
+        run: |
+          python3 - <<'PYCODE'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for report in Path('app/build').rglob('TEST-*.xml'):
+              try:
+                  tree = ET.parse(report)
+                  for case in tree.iter('testcase'):
+                      for failure in list(case.findall('failure')) + list(case.findall('error')):
+                          details = failure.text or failure.get('message', '')
+                          causes = '\\n'.join(line for line in details.splitlines() if 'Caused by:' in line or 'https://' in line)
+                          message = (case.get('classname', '') + '.' + case.get('name', '') + ': ' + details[:2200] + '\\nRoot causes:\\n' + causes[:2600])[:5000]
+                          message = message.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A')
+                          print('::error title=Test failure::' + message)
+              except ET.ParseError:
+                  pass
+          path = Path(os.environ['RUNNER_TEMP']) / 'finance-gradle.log'
+          if path.exists():
+              lines = path.read_text(errors='replace').splitlines()
+              for start in range(max(0, len(lines) - 90), len(lines), 15):
+                  message = '\\n'.join(lines[start:start + 15])[:5000]
+                  message = message.replace('%', '%25').replace('\\r', '%0D').replace('\\n', '%0A')
+                  print('::error title=Gradle diagnostics::' + message)
+          PYCODE
+
+  build-apk:
+    name: Build and validate APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HAS_RELEASE_SIGNING: ${{ secrets.MALEK_FINANCE_KEYSTORE_BASE64 != '' && secrets.MALEK_FINANCE_KEYSTORE_PASSWORD != '' && secrets.MALEK_FINANCE_KEY_ALIAS != '' && secrets.MALEK_FINANCE_KEY_PASSWORD != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
       - name: Record actual APK size and verify under 30 MB
@@ -81,7 +156,7 @@ jobs:
           apk="MK-Finance-3.0.0-${GITHUB_SHA:0:8}.apk"
           cp app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
-          printf 'MK Finance 3.0.0 / versionCode 5 / Debug\nSource commit: %s\nOpen app: visible MK Finance version and revision badge. Default: royal black and metallic gold finance identity.\nNot a production release. Debug signing may differ between CI runs. Export an in-app backup before uninstalling or replacing any installed build.\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          printf 'MK Finance 3.0.0 / versionCode 5 / Debug\\nSource commit: %s\\nOpen app: visible MK Finance version and revision badge. Default: royal black and metallic gold finance identity.\\nNot a production release. Debug signing may differ between CI runs. Export an in-app backup before uninstalling or replacing any installed build.\\n' "$GITHUB_SHA" > BUILD-INFO.txt
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -124,50 +199,3 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Compile instrumentation tests
-        run: gradle --no-daemon :app:assembleDebugAndroidTest 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
-      - name: Run Android lint
-        run: gradle --no-daemon :app:lintDebug 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
-      # No Android virtual devices or connected tests in CI, by product-owner request.
-      # Instrumentation APK compilation above is retained; execution is on real devices only.
-
-      - name: Upload verification reports
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: Android-verification-reports
-          path: |
-            app/build/reports/
-            app/build/test-results/
-            app/build/outputs/androidTest-results/
-            app/schemas/
-            app/build/outputs/gold-screenshots/
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Expose failure diagnostics in check annotations
-        if: ${{ failure() }}
-        run: |
-          python3 - <<'PYCODE'
-          import os
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-          for report in Path('app/build').rglob('TEST-*.xml'):
-              try:
-                  tree = ET.parse(report)
-                  for case in tree.iter('testcase'):
-                      for failure in list(case.findall('failure')) + list(case.findall('error')):
-                          details = failure.text or failure.get('message', '')
-                          causes = '\n'.join(line for line in details.splitlines() if 'Caused by:' in line or 'https://' in line)
-                          message = (case.get('classname', '') + '.' + case.get('name', '') + ': ' + details[:2200] + '\nRoot causes:\n' + causes[:2600])[:5000]
-                          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                          print('::error title=Test failure::' + message)
-              except ET.ParseError:
-                  pass
-          path = Path(os.environ['RUNNER_TEMP']) / 'finance-gradle.log'
-          if path.exists():
-              lines = path.read_text(errors='replace').splitlines()
-              for start in range(max(0, len(lines) - 90), len(lines), 15):
-                  text = '\n'.join(lines[start:start + 15])[:5000]
-                  text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                  print('::error title=Gradle diagnostics::' + text)
-          PYCODE
