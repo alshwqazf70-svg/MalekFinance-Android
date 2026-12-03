@@ -1,0 +1,71 @@
+package com.malekfinance.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.malekfinance.BuildConfig
+
+@Composable
+internal fun HorizonBuildBadge(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+        Text("HORIZON ${BuildConfig.VERSION_NAME} · ${BuildConfig.SOURCE_REVISION}", style = MaterialTheme.typography.labelSmall, color = FinanceColors.Primary)
+    }
+}
+
+@Composable
+internal fun HorizonBuildDialog(onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("هذه نسختك الفعلية") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("MK Finance / HORIZON 2", style = MaterialTheme.typography.titleLarge)
+            Text("الإصدار: ${BuildConfig.VERSION_NAME}\nرقم التحديث: ${BuildConfig.VERSION_CODE}\nمصدر البناء: ${BuildConfig.SOURCE_REVISION}\nالنوع: ${if (BuildConfig.DEBUG) "اختباري Debug" else "Release"}")
+            Text("ابحث عن هذه الهوية بعد التثبيت. اختلافها يعني أن التطبيق المفتوح ليس البناء المقصود؛ لا تحذف التطبيق ولا تمسح بياناته لمعالجة اختلاف التوقيع.", color = FinanceColors.TextSecondary)
+            Text("تغيير المظهر لا يغيّر سجلاتك. خدمة الصوت المثبتة مستقلة؛ هذا الرقم لا يثبت عملها دون اتصال.", style = MaterialTheme.typography.bodySmall)
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("فهمت") } })
+}
+
+@Composable
+internal fun HorizonDestinationFinder(onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("إلى أين نذهب؟") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("ابحث عن أداة أو قسم") },
+                singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val destinations = listOf("الرئيسية", "العمليات", "المساعد", "التقارير", "الخزنة") + atelierTools.map { it.title }
+                val matches = destinations.filter { it.contains(query.trim()) }
+                if (matches.isEmpty()) Text("لا وجهة مطابقة؛ جرّب المحافظ أو الفواتير.", color = FinanceColors.TextSecondary)
+                matches.forEach { title ->
+                    Surface(onClick = { onSelect(title); onDismiss() }, shape = RoundedCornerShape(16.dp),
+                        color = FinanceColors.SurfaceElevated, modifier = Modifier.fillMaxWidth()) {
+                        Text(title, Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } })
+}
+
+@Composable
+internal fun HorizonSystemBars(light: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SideEffect {
+        var owner: android.content.Context = context
+        while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
+        (owner as? android.app.Activity)?.window?.let { window ->
+            androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+}

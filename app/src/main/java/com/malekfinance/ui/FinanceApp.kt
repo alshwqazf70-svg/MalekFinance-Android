@@ -77,16 +77,31 @@ fun FinanceApp(db: FinanceDb) {
     val billPayments by db.billPaymentDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val appearanceContext = LocalContext.current
     val appearancePreferences = remember(appearanceContext) { appearanceContext.getSharedPreferences("atlas_appearance", android.content.Context.MODE_PRIVATE) }
-    var atmosphereName by rememberSaveable { mutableStateOf(appearancePreferences.getString("atmosphere", FinanceAtmosphere.CHAMPAGNE.name).orEmpty()) }
-    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.CHAMPAGNE
+    var atmosphereName by rememberSaveable { mutableStateOf(appearancePreferences.getString("horizon_atmosphere", FinanceAtmosphere.DAYLIGHT.name).orEmpty()) }
+    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.DAYLIGHT
+    var showBuildInfo by rememberSaveable { mutableStateOf(false) }
+    var showDestinationFinder by rememberSaveable { mutableStateOf(false) }
+    var requestedVault by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var requestedMoneyTool by rememberSaveable { mutableStateOf("المحافظ") }
     FinanceTheme(atmosphere = atmosphere) {
+        HorizonSystemBars(atmosphere.light)
+
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
         if (showAppearance) AtelierAppearanceDialog(atmosphere, onSelect = {
             atmosphereName = it.name
-            appearancePreferences.edit().putString("atmosphere", it.name).apply()
+            appearancePreferences.edit().putString("horizon_atmosphere", it.name).apply()
         }, onDismiss = { showAppearance = false })
+        if (showBuildInfo) HorizonBuildDialog { showBuildInfo = false }
+        if (showDestinationFinder) HorizonDestinationFinder(onSelect = { destination ->
+            when (destination) {
+                "الرئيسية" -> section = FinanceSection.HOME
+                "العمليات" -> section = FinanceSection.TRANSACTIONS
+                "المساعد" -> section = FinanceSection.VOICE
+                "التقارير", "الخزنة" -> { requestedVault = destination == "الخزنة"; section = FinanceSection.REPORTS }
+                else -> { requestedMoneyTool = destination; section = FinanceSection.MONEY }
+            }
+        }, onDismiss = { showDestinationFinder = false })
         Scaffold(
             containerColor = FinanceColors.Background,
             topBar = {
@@ -97,16 +112,13 @@ fun FinanceApp(db: FinanceDb) {
                                 Surface(shape = RoundedCornerShape(12.dp), color = FinanceColors.Primary) {
                                     Text("MK", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), color = FinanceColors.Background, fontWeight = FontWeight.Black)
                                 }
-                                Text("MK Finance", fontWeight = FontWeight.Bold)
+                                Text("MK / أفق", fontWeight = FontWeight.Bold)
                             }
-                            Text(
-                                if (section == FinanceSection.HOME) "ATLAS / مساحتك المالية الخاصة" else "إدارة أموالك • ${section.title}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = FinanceColors.TextSecondary
-                            )
+                            HorizonBuildBadge { showBuildInfo = true }
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showDestinationFinder = true }) { Icon(Icons.Default.Search, "البحث عن قسم", tint = FinanceColors.Primary) }
                         IconButton(onClick = { showAppearance = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "تخصيص ألوان التطبيق", tint = FinanceColors.Primary)
                         }
@@ -129,7 +141,7 @@ fun FinanceApp(db: FinanceDb) {
                         }
                         NavigationBarItem(
                             selected = section == item,
-                            onClick = { if (item == FinanceSection.MONEY) requestedMoneyTool = "المحافظ"; section = item },
+                            onClick = { if (item == FinanceSection.MONEY) requestedMoneyTool = "المحافظ"; if (item == FinanceSection.REPORTS) requestedVault = false; section = item },
                             icon = { Icon(icon, contentDescription = item.title) },
                             label = { Text(item.title, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
@@ -151,7 +163,7 @@ fun FinanceApp(db: FinanceDb) {
                         onTool = { requestedMoneyTool = it; section = FinanceSection.MONEY })
                     FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, Modifier.padding(padding))
                     FinanceSection.VOICE -> VoiceLandingScreen(db, wallets, categories.filter { it.isActive }, Modifier.padding(padding))
-                    FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, Modifier.padding(padding))
+                    FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, Modifier.padding(padding), initialVault = requestedVault)
                     FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, Modifier.padding(padding), initialTool = requestedMoneyTool)
             }
         }
@@ -1107,7 +1119,21 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         }
     }
 
-    LazyColumn(modifier.testTag("voice-workspace").fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // HORIZON_PRESENTATION: original parsing, validation and save callbacks above are unchanged.
+    val assistantListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(transcript, status) {
+        if (transcript.isNotBlank()) assistantListState.animateScrollToItem(0)
+    }
+    LazyColumn(modifier.testTag("voice-workspace").fillMaxSize(), state = assistantListState, contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (transcript.isNotBlank()) item {
+            AtelierCard(Modifier.testTag("horizon-assistant-result")) {
+                Text("نتيجة المراجعة · لا حفظ تلقائي", color = FinanceColors.Primary, style = MaterialTheme.typography.labelLarge)
+                Text(status, color = FinanceColors.TextPrimary, style = MaterialTheme.typography.bodyLarge)
+                if (hasDraft || hasTransferDraft || hasDebtDraft || hasDebtPaymentDraft || hasSavingsDraft || hasBillDraft) {
+                    Text("الخطوة التالية: راجع حقول المسودة أدناه ثم اضغط تأكيدها بنفسك.", color = FinanceColors.TextSecondary)
+                }
+            }
+        }
         item {
             TextCommandPanel(
                 enabled = !isSavingDraft && !isTransferSaving && !isDebtSaving && !isDebtPaymentSaving && !isSavingsSaving && !isBillSaving,
@@ -1597,11 +1623,12 @@ private fun ReportsLandingScreen(
     db: FinanceDb,
     transactions: List<FinanceTransaction>,
     wallets: List<FinanceWallet>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialVault: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var reportVault by rememberSaveable { mutableStateOf(false) }
+    var reportVault by rememberSaveable(initialVault) { mutableStateOf(initialVault) }
     var exportStatus by remember { mutableStateOf("") }
     var reportBusy by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }

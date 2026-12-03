@@ -45,6 +45,7 @@ internal fun PremiumDashboard(
     val center = remember(transactions, currency, now, bills, incomes, expenses, budgets, goals, savings, debts, payments) {
         FinanceCommandCenter.snapshot(transactions, currency, now, bills, incomes, expenses, budgets, goals, savings, debts, payments)
     }
+    val radar = remember(transactions, currency, now) { FinanceRadar.snapshot(transactions, currency, now) }
     val selectedWallets = wallets.filter { it.currencyCode == currency }
     val balances = remember(wallets, transactions, transfers, currency) {
         selectedWallets.associate { it.id to FinanceLedger.calculateBalance(it, transactions, transfers) }
@@ -59,8 +60,8 @@ internal fun PremiumDashboard(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(now), color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelLarge)
-                    Text("لأموالك، أفقٌ أوسع.", style = MaterialTheme.typography.headlineLarge)
-                    Text("كل التفاصيل. صورة واحدة أوضح.", color = FinanceColors.TextSecondary)
+                    Text("أهلاً بمساحتك\nالجديدة.", style = MaterialTheme.typography.displaySmall)
+                    Text("HORIZON 2 · وضوح أكبر. احتمالات أوسع.", color = FinanceColors.TextSecondary)
                 }
                 FilledTonalIconButton(onClick = { onHiddenChange(!hidden) }, modifier = Modifier.size(48.dp)) {
                     Icon(if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -76,6 +77,7 @@ internal fun PremiumDashboard(
                 }
             }
         }
+        item(key = "launchpad") { HorizonLaunchpad(onVoice, onTool) }
         item(key = "hero") { AtelierHero(balance, currency, selectedWallets.size, hidden, snapshot.income, snapshot.expense) }
         item(key = "modes") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -85,6 +87,7 @@ internal fun PremiumDashboard(
                     leadingIcon = { Icon(Icons.Default.EventNote, null, Modifier.size(18.dp)) }, modifier = Modifier.weight(1f).testTag("atlas-planning-tab"))
             }
         }
+        if (!planning) item(key = "weekly-radar") { HorizonRadar(radar, hidden, onTransactions) }
         if (planning) {
             item(key = "agenda") { AtelierAgenda(center, wallets, hidden, now, onTool) }
             item(key = "plan") {

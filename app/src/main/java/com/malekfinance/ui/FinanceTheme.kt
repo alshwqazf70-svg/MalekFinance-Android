@@ -2,6 +2,7 @@ package com.malekfinance.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -22,43 +23,46 @@ private val AtlasTypeface = FontFamily(
     Font(R.font.tajawal_bold, FontWeight.Bold)
 )
 
-enum class FinanceAtmosphere(val label: String, val note: String, val primary: Color, val accent: Color) {
-    CHAMPAGNE("أطلس الشامباني", "دفء الذهب · عمق الحبر", Color(0xFFF0D39A), Color(0xFF77E2C3)),
+enum class FinanceAtmosphere(val label: String, val note: String, val primary: Color, val accent: Color, val light: Boolean = false) {
+    DAYLIGHT("أفق النهار", "عاج ناعم · بترول عميق · ليموني", Color(0xFF086B58), Color(0xFF34784C), true),
+    INK("أفق الليل", "حبر بحري · ضوء ليموني", Color(0xFFD6F58A), Color(0xFF67DBCB)),
+    CHAMPAGNE("الشامباني", "دفء الذهب · عمق الحبر", Color(0xFFF0D39A), Color(0xFF77E2C3)),
     OCEAN("المحيط", "أزرق جليدي · صفاء بحري", Color(0xFFA1D9FA), Color(0xFF8AE4D1)),
     JADE("حديقة اليشم", "زمرد هادئ · ضوء دافئ", Color(0xFF9CE5B7), Color(0xFFF0D39A))
 }
-private val LocalAtmosphere = staticCompositionLocalOf { FinanceAtmosphere.CHAMPAGNE }
+private val LocalAtmosphere = staticCompositionLocalOf { FinanceAtmosphere.DAYLIGHT }
 
 object FinanceColors {
-    val Background = Color(0xFF080F14)
-    val Surface = Color(0xFF111F27)
-    val SurfaceElevated = Color(0xFF1B2E38)
+    val IsLight: Boolean @Composable get() = LocalAtmosphere.current.light
+    val Background: Color @Composable get() = if (IsLight) Color(0xFFF6F5EF) else Color(0xFF081D22)
+    val Surface: Color @Composable get() = if (IsLight) Color(0xFFFFFFFF) else Color(0xFF102D33)
+    val SurfaceElevated: Color @Composable get() = if (IsLight) Color(0xFFEBEFE6) else Color(0xFF1A3B42)
     val Primary: Color @Composable get() = LocalAtmosphere.current.primary
     val PrimaryLight: Color @Composable get() = LocalAtmosphere.current.primary
-    val PrimaryTint: Color @Composable get() = LocalAtmosphere.current.primary.copy(alpha = .13f)
-    val TextPrimary = Color(0xFFF4F1E9)
-    val TextSecondary = Color(0xFFA5B7BD)
-    val Income = Color(0xFF73D9B2)
-    val Expense = Color(0xFFFFA399)
-    val Warning = Color(0xFFE9C879)
+    val PrimaryTint: Color @Composable get() = LocalAtmosphere.current.primary.copy(alpha = if (IsLight) .09f else .13f)
+    val TextPrimary: Color @Composable get() = if (IsLight) Color(0xFF133A35) else Color(0xFFF4F5E9)
+    val TextSecondary: Color @Composable get() = if (IsLight) Color(0xFF536B63) else Color(0xFFADC4C7)
+    val Income: Color @Composable get() = if (IsLight) Color(0xFF087052) else Color(0xFF73D9B2)
+    val Expense: Color @Composable get() = if (IsLight) Color(0xFFB34638) else Color(0xFFFFA399)
+    val Warning: Color @Composable get() = if (IsLight) Color(0xFF845A12) else Color(0xFFE9C879)
     val Accent: Color @Composable get() = LocalAtmosphere.current.accent
-    val HeroStart = Color(0xFF243B3C)
-    val HeroEnd = Color(0xFF29271F)
-    val Divider = Color(0xFF2B3C43)
+    val HeroStart = Color(0xFF073F3C)
+    val HeroEnd = Color(0xFF10292F)
+    val Divider: Color @Composable get() = if (IsLight) Color(0xFFDCE4D9) else Color(0xFF315159)
 }
 
 @Composable
-fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.CHAMPAGNE, content: @Composable () -> Unit) {
+fun FinanceTheme(atmosphere: FinanceAtmosphere = FinanceAtmosphere.DAYLIGHT, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalAtmosphere provides atmosphere) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = (if (atmosphere.light) lightColorScheme() else darkColorScheme()).copy(
             primary = FinanceColors.Primary,
             onPrimary = FinanceColors.Background,
             primaryContainer = FinanceColors.PrimaryTint,
             onPrimaryContainer = FinanceColors.PrimaryLight,
             secondary = FinanceColors.Accent,
             onSecondary = FinanceColors.Background,
-            secondaryContainer = FinanceColors.HeroStart,
+            secondaryContainer = FinanceColors.PrimaryTint,
             onSecondaryContainer = FinanceColors.Accent,
             tertiary = FinanceColors.PrimaryLight,
             onTertiary = FinanceColors.Background,

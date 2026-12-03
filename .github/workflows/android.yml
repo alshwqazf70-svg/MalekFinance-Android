@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Enforce no-emulator policy
         run: python3 scripts/check-no-emulators.py
-      - name: Verify ATLAS leaves speech engine and confirmation workspace unchanged
+      - name: Verify unchanged recognition and financial confirmation logic
         run: python3 scripts/check-atlas-voice.py
       - name: Verify draft wiring, status-only SQL and migration contracts
         run: python3 scripts/deep-audit.py --skip-core
@@ -55,15 +55,17 @@ jobs:
       - name: Record APK checksum and test build identity
         run: |
           cd app/build/outputs/apk/debug
-          sha256sum app-debug.apk > app-debug.apk.sha256
-          printf 'MK Finance Debug test build\nSource commit: %s\nNot a production release. Back up existing data before updating.\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          apk="MK-Finance-Horizon-2.0.0-${GITHUB_SHA:0:8}.apk"
+          cp app-debug.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          printf 'MK Finance HORIZON 2.0.0 / versionCode 3 / Debug\nSource commit: %s\nOpen app: visible HORIZON version and revision badge. Default: ivory daylight, green portal icon.\nNot a production release. Back up existing data before updating. Do not uninstall to bypass signing mismatch.\n' "$GITHUB_SHA" > BUILD-INFO.txt
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MK-Finance-debug-apk
+          name: MK-Finance-Horizon-2.0.0-${{ github.run_number }}
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/debug/app-debug.apk.sha256
+            app/build/outputs/apk/debug/MK-Finance-Horizon-*.apk
+            app/build/outputs/apk/debug/MK-Finance-Horizon-*.apk.sha256
             app/build/outputs/apk/debug/BUILD-INFO.txt
             app/build/outputs/apk/debug/APK-SIZE.txt
           if-no-files-found: error

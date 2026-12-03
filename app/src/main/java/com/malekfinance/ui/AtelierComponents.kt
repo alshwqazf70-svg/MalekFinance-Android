@@ -70,39 +70,29 @@ internal fun AtelierEmpty(title: String, text: String, icon: ImageVector = Icons
 @Composable
 internal fun AtelierHero(balance: BigInteger, currency: String, walletCount: Int, hidden: Boolean,
     income: BigInteger, expense: BigInteger) {
-    val primary = FinanceColors.Primary
-    val accent = FinanceColors.Accent
-    Surface(shape = RoundedCornerShape(32.dp), border = BorderStroke(1.dp, primary.copy(alpha = .35f)), color = FinanceColors.Surface) {
-        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF203D43), FinanceColors.Surface, Color(0xFF232A25))))) {
+    val lime = Color(0xFFD6F58A)
+    Surface(shape = RoundedCornerShape(34.dp), color = Color(0xFF103F3B)) {
+        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF12544B), Color(0xFF0A292E))))) {
             Canvas(Modifier.matchParentSize()) {
-                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .12f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width), size.width, Offset(size.width, 0f))
-                listOf(.46f, .62f, .78f).forEach { r ->
-                    drawCircle(primary.copy(alpha = .11f), size.width * r, Offset(size.width * .9f, size.height * .12f), style = Stroke(1.dp.toPx()))
+                listOf(.38f, .55f, .73f).forEach { radius ->
+                    drawCircle(lime.copy(alpha = .11f), size.width * radius, Offset(0f, size.height * .18f), style = Stroke(1.2.dp.toPx()))
                 }
+                drawCircle(lime.copy(alpha = .05f), size.width * .55f, Offset(0f, 0f))
             }
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("أطلس / ATLAS", color = primary, style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Default.AccountBalanceWallet, null, tint = primary)
+            Column(Modifier.fillMaxWidth().padding(26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("HORIZON / 02", color = lime, style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Default.AccountBalanceWallet, null, tint = lime)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("النقد المتاح في محافظك", color = FinanceColors.TextSecondary)
-                    Text(atelierMoney(balance, currency, hidden), style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.testTag("atlas-balance"))
-                    Text("$walletCount محافظ · $currency فقط · بعد حجز الادخار", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-                HorizontalDivider(color = primary.copy(alpha = .18f))
-                // A wrapping column avoids clipped amounts at large font scales.
-                Text("حركة الشهر الحالي", style = MaterialTheme.typography.labelLarge, color = primary)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("↙ دخل", color = FinanceColors.Income, style = MaterialTheme.typography.labelLarge)
-                        Text(atelierMoney(income, currency, hidden), fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("↗ مصروف", color = FinanceColors.Expense, style = MaterialTheme.typography.labelLarge)
-                        Text(atelierMoney(expense, currency, hidden), fontWeight = FontWeight.Bold)
-                    }
+                Text("مساحتك المالية المتاحة", color = Color(0xFFCCE1D5), style = MaterialTheme.typography.bodyMedium)
+                Text(atelierMoney(balance, currency, hidden), style = MaterialTheme.typography.displaySmall,
+                    color = Color.White, modifier = Modifier.testTag("atlas-balance"))
+                Text("$walletCount محافظ · $currency · بعد حجز الادخار", color = Color(0xFFCCE1D5), style = MaterialTheme.typography.bodySmall)
+                HorizontalDivider(color = Color.White.copy(alpha = .16f))
+                Text("حركة الشهر حتى الآن", color = lime, style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("↙ دخل   " + atelierMoney(income, currency, hidden), color = Color(0xFFB4EFD1))
+                    Text("↗ مصروف   " + atelierMoney(expense, currency, hidden), color = Color(0xFFFFCDC4))
                 }
             }
         }

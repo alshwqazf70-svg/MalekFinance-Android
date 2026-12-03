@@ -17,7 +17,7 @@ internal fun AtelierAppearanceDialog(current: FinanceAtmosphere, onSelect: (Fina
         title = { Text("مساحتك، بذوقك") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("ثلاث أجواء هادئة، وهوية واحدة. يتغير المظهر فقط؛ لا تتغير بياناتك أو إعدادات الصوت.", style = MaterialTheme.typography.bodySmall)
+                Text("نهار عاجي أو ليل حبري، مع ثلاث لوحات إضافية. يتغير المظهر فقط؛ لا تتغير بياناتك أو إعدادات الصوت.", style = MaterialTheme.typography.bodySmall)
                 FinanceAtmosphere.values().forEach { atmosphere ->
                     Surface(onClick = { onSelect(atmosphere) }, color = if (current == atmosphere) FinanceColors.PrimaryTint else FinanceColors.SurfaceElevated,
                         shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
@@ -27,7 +27,7 @@ internal fun AtelierAppearanceDialog(current: FinanceAtmosphere, onSelect: (Fina
                                 Text(atmosphere.label)
                                 Text(atmosphere.note, style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
                             }
-                            Box(Modifier.size(22.dp).background(atmosphere.primary, CircleShape))
+                            Box(Modifier.size(22.dp).background(if (atmosphere.light) androidx.compose.ui.graphics.Color(0xFFF6F5EF) else androidx.compose.ui.graphics.Color(0xFF081D22), CircleShape))
                             Box(Modifier.size(12.dp).background(atmosphere.accent, CircleShape))
                         }
                     }

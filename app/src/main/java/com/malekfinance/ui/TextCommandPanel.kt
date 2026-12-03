@@ -134,31 +134,12 @@ internal fun TextCommandPanel(
     }
 
     val busy = awaitingActivityResult || pendingPermission || queuedStart
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = FinanceColors.Surface,
-        border = BorderStroke(1.dp, FinanceColors.Divider)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text("مساعدك المالي الصوتي", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("التعرف عبر خدمة الهاتف والإنترنت", color = FinanceColors.Accent)
-            Text(
-                "يستخدم التطبيق واجهة التعرف التابعة للهاتف فقط، ولا يطلب تشغيل محرك أو نموذج محلي دون اتصال. تأكد من اتصال الإنترنت في خدمة التعرف المثبتة على هاتفك.",
-                color = FinanceColors.TextSecondary
-            )
-            if (lastRoute.isNotEmpty()) {
-                Text("المسار: $lastRoute", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            if (!capabilities.activityAvailable) {
-                Text("خدمة التعرف غير متاحة حالياً؛ يمكنك استخدام الإدخال الكتابي.", color = FinanceColors.TextSecondary)
-            }
-            Text(message, color = FinanceColors.TextSecondary)
-            OutlinedButton(
-                enabled = enabled && !busy,
-                onClick = {
+    // Presentation may change; the callback below is the original launch/permission path.
+    AssistantStudio(
+        command = command, onChange = { command = it }, enabled = enabled && !busy,
+        awaiting = awaitingActivityResult, available = capabilities.activityAvailable,
+        message = message, lastRoute = lastRoute,
+        onSpeak = {
                     val available = capabilityProbe(context)
                     capabilities = available
                     if (SpeechRoutePolicy.select(available) == SpeechRoute.UNAVAILABLE) {
@@ -175,27 +156,6 @@ internal fun TextCommandPanel(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (awaitingActivityResult) "بانتظار خدمة الهاتف" else "ابدأ التحدث") }
-            OutlinedTextField(
-                value = command,
-                onValueChange = { command = it },
-                enabled = enabled && !busy,
-                modifier = Modifier.fillMaxWidth().testTag("speech-command"),
-                label = { Text("اكتب العملية أو السؤال") },
-                placeholder = { Text("مثال: صرفت ألف وخمسمية ريال بنزين") },
-                minLines = 2
-            )
-            Button(
-                onClick = { currentCommand(command.trim()) },
-                enabled = enabled && !busy && command.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("مراجعة العبارة") }
-            Text(
-                "يُحلل الكلام إلى مسودة قابلة للتعديل. لا تُحفظ أي عملية إلا بعد تأكيدك.",
-                color = FinanceColors.TextSecondary,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-    }
+        onReview = { currentCommand(command.trim()) }
+    )
 }

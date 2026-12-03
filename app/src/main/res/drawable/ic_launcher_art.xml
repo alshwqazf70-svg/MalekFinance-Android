@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Quiet, geometric MK monogram within the adaptive-icon safe zone. -->
-    <path android:fillColor="#111D23" android:pathData="M32,24 L76,24 Q84,24 84,32 L84,76 Q84,84 76,84 L32,84 Q24,84 24,76 L24,32 Q24,24 32,24 Z" />
-    <path android:fillColor="#E3C68D" android:pathData="M32,68 L32,40 L38,40 L46,52 L54,40 L60,40 L60,68 L54,68 L54,50 L46,62 L38,50 L38,68 Z" />
-    <path android:fillColor="#6BD5C0" android:pathData="M64,40 L70,40 L70,51 L78,40 L85,40 L75,54 L85,68 L78,68 L70,57 L70,68 L64,68 Z" />
-    <path android:fillColor="#E3C68D" android:pathData="M38,76 L62,76 L62,78 L38,78 Z" />
+    <!-- Horizon portal, entirely within the adaptive icon safe region. -->
+    <path android:fillColor="#0C453E" android:pathData="M31,22 L77,22 Q86,22 86,31 L86,77 Q86,86 77,86 L31,86 Q22,86 22,77 L22,31 Q22,22 31,22 Z" />
+    <path android:fillColor="#D6F58A" android:pathData="M35,67 L35,49 A19,19 0,0 1,73 49 L73,67 L65,67 L65,49 A11,11 0,0 0,43 49 L43,67 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M34,72 L74,72 L74,76 L34,76 Z" />
+    <path android:fillColor="#72D4B2" android:pathData="M47,61 A7,7 0,1 1,61 61 A7,7 0,1 1,47 61 Z" />
 </vector>

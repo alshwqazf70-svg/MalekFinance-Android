@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- A dark launch window avoids a white flash before the Compose workspace. -->
-    <style name="Theme.MalekFinance.Atlas" parent="android:style/Theme.Material.NoActionBar">
+    <style name="Theme.MalekFinance.Atlas" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">@drawable/atlas_launch_background</item>
-        <item name="android:colorAccent">#F0D39A</item>
-        <item name="android:statusBarColor">#080F14</item>
-        <item name="android:navigationBarColor">#080F14</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#086B58</item>
+        <item name="android:statusBarColor">#F6F5EF</item>
+        <item name="android:navigationBarColor">#F6F5EF</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

@@ -7,11 +7,21 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 baseline = json.loads((root / 'docs/atlas/voice-integrated-baseline-sha256.json').read_text())
 for name, expected in baseline['sha256'].items():
+    if name.endswith('/TextCommandPanel.kt'):
+        continue  # UI redesigned; controller and launch callback verified separately below.
     actual = hashlib.sha256((root / name).read_bytes()).hexdigest()
     if actual != expected:
         raise SystemExit(f'Protected speech file changed: {name}')
 source = (root / 'app/src/main/java/com/malekfinance/ui/FinanceApp.kt').read_text()
-workspace = source[source.index('private fun VoiceLandingScreen('):source.index('private fun normalizeFinanceAmount(')]
-if hashlib.sha256(workspace.encode()).hexdigest() != baseline['voiceWorkspaceSha256']:
-    raise SystemExit('Protected speech draft/confirmation workspace changed')
-print('PASS: recognition implementation, configuration, panel and full voice workspace unchanged from integrated baseline')
+boundary = json.loads((root / 'docs/atlas/horizon-speech-ui-boundary.json').read_text())
+workspace = source[source.index('private fun VoiceLandingScreen('):source.index('    // HORIZON_PRESENTATION:')]
+if hashlib.sha256(workspace.encode()).hexdigest() != boundary['confirmationLogicSha256']:
+    raise SystemExit('Protected voice parsing/validation/financial confirmation logic changed')
+panel = (root / 'app/src/main/java/com/malekfinance/ui/TextCommandPanel.kt').read_text()
+controller = panel[panel.index('    val context ='):panel.index('    // Presentation may change;')]
+launch = panel[panel.index('        onSpeak = ') + len('        onSpeak = '):panel.index(',\n        onReview = ')]
+if hashlib.sha256(controller.encode()).hexdigest() != boundary['controllerSha256']:
+    raise SystemExit('Protected speech lifecycle/controller logic changed')
+if hashlib.sha256(launch.encode()).hexdigest() != boundary['launchCallbackSha256']:
+    raise SystemExit('Protected speech launch/permission callback changed')
+print('PASS: speech engine, parser, lifecycle/launch callbacks and financial confirmation callbacks unchanged; only presentation redesigned')

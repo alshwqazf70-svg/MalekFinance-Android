@@ -1,0 +1,35 @@
+# Horizon 2 — inspection before implementation
+
+## Findings from the source (not a diagnosis of the owner's installed APK)
+
+- All delivered redesign commits retained versionCode 2 / versionName 1.0.1. There was no visible source/build identifier on the main screen, so the owner cannot reliably distinguish builds. This does not establish which APK was installed.
+- Three named atmospheres changed primary/accent colors only. Background, surface and text stayed almost identical. A palette name overstated the visual change.
+- Most home content remained a vertical stack of the same dark cards. New features existed below the fold and behind tabs, not an obvious first-launch transformation.
+- The assistant was explicitly frozen by a guard covering the entire panel and screen, not just recognition. Its appearance and affordances were therefore barely improved. The real boundary should protect the speech controller, launch configuration, permissions/lifecycle handling, parser and manual financial confirmation—not prevent a new presentation layer.
+- System-recognizer UI claimed compulsory Internet, while availability depends on the installed service; no offline success may be claimed from code/builds.
+- Production Compose and browser demo are distinct. Browser screenshots do not demonstrate the Android UI as seen by the owner.
+
+## Chosen implementation
+
+1. **A genuinely different default:** warm ivory canvas, deep teal typography, emerald/lime accents, dark sculpted balance hero. Daylight and ink atmospheres change the entire surface/text system. Existing dark palettes remain selectable. No purple.
+2. **Immediate identity:** Horizon 2 name, versionCode 3 / versionName 2.0.0, visible version badge with source revision and a build-information dialog. Unique APK filename and embedded build identity for the artifact. Preserve applicationId/database/data.
+3. **Assistant studio:** prominent microphone portal using the exact existing recognition callbacks, separate write/examples/session modes, categorized command library, live non-saving intent preview, copy-back of recent session phrases, clear-session control, transparent capability/status area. Examples fill the editor only; financial changes still require the original draft confirmation.
+4. **Financial radar:** exact weekly spending vs preceding comparable week, local-calendar activity, largest current-week expense and period boundaries. Explainable read-only analysis, currency-isolated, future records excluded, no financial score or invented prediction.
+5. **Home/navigation:** new editorial launch section, radar and explicit feature routes; globally accessible financial destination finder and full-palette chooser, identity visible from the first screen.
+6. **All sections:** the complete day/ink design system applies to journal, reports/vault, wallets, planning, debts, goals, bills and recurring records; retain real operations and all data-integrity policies.
+
+## Verification boundary
+
+No emulators. Verify pure features with JVM tests across local-calendar timezones, protect unchanged recognition and confirmation code with hashes, compile actual Android plus instrumentation/lint in CI, measure the actual APK. Do not describe the installed-device problem as solved without physical-phone evidence. Do not ask the owner to uninstall/clear data for signature mismatch.
+
+## Implemented in this rebuild
+
+- Daylight default with an entirely different background/surface/text system, not just a primary tint. New key `horizon_atmosphere` deliberately introduces the new default once; old palette preferences remain untouched and the five modes are available in the chooser.
+- Version 2.0.0/code 3, visible build dialog/source badge, new green portal launcher icon and ivory launch window. Financial application ID/database stay unchanged. CI names the APK with version and source revision and includes its SHA-256.
+- Assistant presentation now lives in `AssistantStudio.kt`. Original recognizer/controller/lifecycle and microphone action are byte-identical in protected sections; parser and every financial confirmation callback are unchanged. The guard verifies those code blocks instead of freezing presentation. Added full-palette styling, large microphone portal, categorized examples (all tested against actual unchanged parser), live intent preview, clear editor, private in-memory recent typed-review history, service details and explicit no-auto-save guidance.
+- Query/validation result now appears in its own result card above the composer; scrolls to it on a new transcript/status, so the answer is no longer buried beneath the entire manual form. No mutation callbacks moved or changed.
+- Home has an obvious Horizon greeting, assistant/goal launch tiles, sculpted dark balance hero, read-only weekly radar and original real-data command-center features.
+- Global destination finder reaches all financial tools, reports or encrypted vault directly.
+- Added nine domain tests: real parser compatibility of every example, preview/session contracts and calendar-exact radar aggregates. Isolated audit: 212 passed in each of UTC, Asia/Aden, America/New_York. Not an Android build.
+
+Actual Android/Compose compilation and physical-device acceptance remain separate. No emulator used. No installed-device root cause or offline success claimed.
