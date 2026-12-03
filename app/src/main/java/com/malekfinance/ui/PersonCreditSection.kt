@@ -39,9 +39,7 @@ internal fun PersonCreditSection(
     var amount by rememberSaveable { mutableStateOf("") }
     var walletId by rememberSaveable { mutableStateOf<Long?>(null) }
     var customAt by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedPerson by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedCurrency by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedAccount = selectedPerson?.let { personName -> selectedCurrency?.let { personName to it } }
+    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var repayment by rememberSaveable { mutableStateOf("") }
     var paymentWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -52,11 +50,11 @@ internal fun PersonCreditSection(
     var statementEndExclusive by rememberSaveable { mutableStateOf<Long?>(null) }
     var statementDebtType by rememberSaveable { mutableStateOf("OWED_BY_ME") }
     val accounts = debts.filter { it.debtType == statementDebtType }.map {
-        FinancePersonStatements.normalizePerson(it.personName) to it.currencyCode
-    }.distinct().sortedWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
-    val account = selectedAccount?.takeIf { it in accounts } ?: accounts.firstOrNull()
+        Triple(it.accountId, FinancePersonStatements.normalizePerson(it.personName), it.currencyCode)
+    }.distinctBy { it.first }.sortedWith(compareBy<Triple<Long, String, String>> { it.second }.thenBy { it.third }.thenBy { it.first })
+    val account = accounts.firstOrNull { it.first == selectedAccountId } ?: accounts.firstOrNull()
     val wallet = wallets.firstOrNull { it.id == walletId } ?: wallets.firstOrNull()
-    val paymentWallets = wallets.filter { it.currencyCode == account?.second }
+    val paymentWallets = wallets.filter { it.currencyCode == account?.third }
     val paymentWallet = paymentWallets.firstOrNull { it.id == paymentWalletId } ?: paymentWallets.firstOrNull()
     fun minor(text: String): Long? = runCatching {
         text.map { c -> val digit = Character.digit(c, 10); if (digit >= 0) ('0'.code + digit).toChar() else c }
@@ -98,7 +96,7 @@ internal fun PersonCreditSection(
             val selected = account ?: return@TextButton
             busy = true
             scope.launch {
-                runCatching { FinancePersonSettlementOperations.pay(db, selected.first, selected.second, request.second, request.first) }
+                runCatching { FinancePersonSettlementOperations.pay(db, selected.second, selected.third, request.second, request.first, selected.first) }
                     .onSuccess { repayment = ""; settlementRequest = null; status = "سُجّل السداد. افتح كشف الحساب لرؤية الدفعة والمتبقي." }
                     .onFailure { status = if (it is InsufficientWalletFundsException) "رصيد محفظة السداد غير كافٍ." else if (it is IllegalArgumentException && it.message?.contains("حسابات مستقلة") == true) it.message!! else "تعذر تسجيل السداد؛ راجع المبلغ والمتبقي والمحفظة."; settlementRequest = null }
                 busy = false
@@ -145,7 +143,10 @@ internal fun PersonCreditSection(
                 busy = true
                 scope.launch {
                     runCatching { FinanceDebtOperations.create(db, cleanPerson, description, "OWED_BY_ME", value, selectedWallet.id, false, whenAt) }
-                        .onSuccess { selectedPerson = cleanPerson; selectedCurrency = selectedWallet.currencyCode; amount = ""; customAt = null; status = "سُجّل الشراء بالدين مع تاريخه ووقته دون تغيير النقد." }
+                        .onSuccess { debtId ->
+                            selectedAccountId = db.debtDao().findById(debtId)?.accountId
+                            amount = ""; customAt = null; status = "سُجّل الشراء بالدين مع تاريخه ووقته دون تغيير النقد."
+                        }
                         .onFailure { status = "تعذر حفظ الشراء؛ لم تُحفظ عملية جزئية." }
                     busy = false
                 }
@@ -158,10 +159,10 @@ internal fun PersonCreditSection(
             FilterChip(selected = statementDebtType == "OWED_BY_ME", onClick = { statementDebtType = "OWED_BY_ME"; settlementRequest = null }, enabled = !busy, label = { Text("أنا مدين له") })
             FilterChip(selected = statementDebtType == "OWED_TO_ME", onClick = { statementDebtType = "OWED_TO_ME"; settlementRequest = null }, enabled = !busy, label = { Text("لي عنده") })
         }
-        accounts.forEach { key -> FilterChip(selected = account == key, onClick = { selectedPerson = key.first; selectedCurrency = key.second; repayment = ""; paymentWalletId = null }, enabled = !busy, label = { Text("${key.first} (${key.second})") }) }
+        accounts.forEach { key -> FilterChip(selected = account?.first == key.first, onClick = { selectedAccountId = key.first; repayment = ""; paymentWalletId = null }, enabled = !busy, label = { Text("${key.second} (${key.third}) · #${key.first}") }) }
         if (account == null) Text(if (statementDebtType == "OWED_BY_ME") "لا يوجد حساب مستحق عليك بعد." else "لا يوجد حساب مستحق لك بعد.", color = FinanceColors.TextSecondary)
         else {
-            Text("تُجمع الأسماء المتطابقة فقط بعد إزالة المسافات الزائدة. لا تُخلط العملات أو اتجاهات الدين.", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
+            Text("كل حساب مستقل بمعرّفه، حتى عند تطابق الاسم والعملة. لا تُخلط الحسابات أو العملات أو اتجاهات الدين.", style = MaterialTheme.typography.bodySmall, color = FinanceColors.TextSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !busy, onClick = {
                     val cal = FinanceTime.calendar().apply { timeInMillis = statementStart ?: System.currentTimeMillis() }
@@ -190,9 +191,9 @@ internal fun PersonCreditSection(
                 val selected = account
                 scope.launch {
                     runCatching { db.withTransaction { FinancePersonStatements.build(
-                        selected.first, selected.second, db.debtDao().observeAll().first(), db.debtPaymentDao().observeAll().first(),
+                        selected.second, selected.third, db.debtDao().observeAll().first(), db.debtPaymentDao().observeAll().first(),
                         startInclusive = statementStart, endExclusive = statementEndExclusive,
-                        debtType = statementDebtType
+                        debtType = statementDebtType, accountId = selected.first
                     ).asText() } }
                         .onSuccess { statementText = it }
                         .onFailure { status = "تعذر إعداد كشف متسق؛ راجع تواريخ السجلات والدفعات." }
@@ -200,7 +201,7 @@ internal fun PersonCreditSection(
                 }
             }) { Text("معاينة كشف الأيام والتاريخ والوقت ومشاركته") }
             if (statementDebtType == "OWED_BY_ME") {
-                OutlinedTextField(repayment, { repayment = it }, label = { Text("مبلغ سداد لهذا الشخص (${account.second})") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
+                OutlinedTextField(repayment, { repayment = it }, label = { Text("مبلغ سداد لهذا الشخص (${account.third})") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
                 paymentWallets.forEach { w -> FilterChip(selected = paymentWallet?.id == w.id, onClick = { paymentWalletId = w.id }, enabled = !busy, label = { Text("السداد من: ${w.name}") }) }
                 Button(enabled = !busy && paymentWallet != null, onClick = {
                     val value = minor(repayment)
