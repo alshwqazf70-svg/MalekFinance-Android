@@ -13,7 +13,8 @@ object FinanceDebtOperations {
         principalMinor: Long,
         walletId: Long,
         recordCashMovement: Boolean = true,
-        createdAt: Long = System.currentTimeMillis()
+        createdAt: Long = System.currentTimeMillis(),
+        accountType: String? = null
     ): Long = db.withTransaction {
         val cleanName = FinancePersonStatements.normalizePerson(personName)
         require(createdAt in 0..System.currentTimeMillis()) { "Debt date cannot be in the future" }
@@ -31,8 +32,9 @@ object FinanceDebtOperations {
             }
         }
 
-        val accountType = if (description.trim().startsWith("شراء آجل:")) "BUSINESS" else "PERSON"
-        val accountId = FinanceAccountOperations.getOrCreate(db, cleanName, wallet.currencyCode, accountType)
+        val resolvedAccountType = accountType ?: if (description.trim().startsWith("شراء آجل:")) "BUSINESS" else "PERSON"
+        require(resolvedAccountType in setOf("PERSON", "BUSINESS", "ENTITY")) { "Invalid debt account type" }
+        val accountId = FinanceAccountOperations.getOrCreate(db, cleanName, wallet.currencyCode, resolvedAccountType)
         val debtId = db.debtDao().insert(
             FinanceDebt(
                 personName = cleanName,
