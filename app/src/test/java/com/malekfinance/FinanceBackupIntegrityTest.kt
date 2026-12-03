@@ -66,7 +66,21 @@ class FinanceBackupIntegrityTest {
             "savings_entries" to listOf(row("goalId" to 1L, "entryType" to "WITHDRAWAL", "transactionId" to 1L, "amountMinor" to 100L))
         ))
     }
-    @Test(expected = IllegalArgumentException::class) fun rejectsIncorrectTransactionAmountForPayment() {
-        FinanceBackupIntegrity.validate(snapshot("debts" to listOf(debt()), "transactions" to listOf(tx(extra = arrayOf("debtId" to 1L))), "debt_payments" to listOf(row("debtId" to 1L, "transactionId" to 1L, "amountMinor" to 99L))))
+    @Test(expected = IllegalArgumentException::class) fun rejectsDebtPaymentLinkedToAnotherAccount() {
+        val other = account(2).toMutableMap().apply { put("name", "البقالة"); put("normalizedName", "البقالة") }
+        FinanceBackupIntegrity.validate(snapshot(
+            "accounts" to listOf(account(), other),
+            "debts" to listOf(debt()),
+            "transactions" to listOf(tx(extra = arrayOf("debtId" to 1L, "accountId" to 2L))),
+            "debt_payments" to listOf(row("debtId" to 1L, "transactionId" to 1L, "amountMinor" to 100L))
+        ))
+    }
+    @Test(expected = IllegalArgumentException::class) fun rejectsCashLoanTransactionLinkedToAnotherAccount() {
+        val other = account(2).toMutableMap().apply { put("name", "البقالة"); put("normalizedName", "البقالة") }
+        FinanceBackupIntegrity.validate(snapshot(
+            "accounts" to listOf(account(), other),
+            "debts" to listOf(debt(1L)),
+            "transactions" to listOf(tx(kind = "DEBT_RECEIVED", amount = 1000L, extra = arrayOf("debtId" to 1L, "accountId" to 2L)))
+        ))
     }
 }
