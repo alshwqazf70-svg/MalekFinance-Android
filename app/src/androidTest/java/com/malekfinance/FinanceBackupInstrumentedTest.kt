@@ -36,6 +36,12 @@ class FinanceBackupInstrumentedTest {
         db.dao().insert(
             FinanceTransaction(amountMinor = 1_250, kind = "EXPENSE", note = "عملية أصلية", walletId = walletId, currencyCode = "YER")
         )
+        val accountId = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "BUSINESS")
+        val debtId = FinanceDebtOperations.create(
+            db, "البقالة", "شراء آجل: قات", "OWED_BY_ME", 1_000, walletId,
+            recordCashMovement = false, accountType = "BUSINESS"
+        )
+        val paymentTransactionId = FinanceDebtPaymentOperations.applyPayment(db, debtId, 250)
         val backup = ByteArrayOutputStream()
         FinanceBackupManager.export(db, backup, "strong-pass-123".toCharArray())
         assertTrue(backup.toByteArray().size > 40)
@@ -47,9 +53,13 @@ class FinanceBackupInstrumentedTest {
         FinanceBackupManager.restore(db, ByteArrayInputStream(backup.toByteArray()), "strong-pass-123".toCharArray())
 
         val restored = db.dao().forWallet(walletId)
-        assertEquals(1, restored.size)
-        assertEquals("عملية أصلية", restored.single().note)
+        assertEquals(2, restored.size)
+        assertEquals("عملية أصلية", restored.first { it.note == "عملية أصلية" }.note)
         assertEquals(walletId, db.walletDao().findById(walletId)?.id)
+        assertEquals("البقالة", db.accountDao().findById(accountId)?.name)
+        assertEquals(accountId, db.debtDao().findById(debtId)?.accountId)
+        assertEquals(accountId, db.dao().findById(paymentTransactionId)?.accountId)
+        assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
     }
 
     @Test
