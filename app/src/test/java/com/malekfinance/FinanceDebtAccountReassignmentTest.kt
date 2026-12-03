@@ -34,10 +34,10 @@ class FinanceDebtAccountReassignmentTest {
 
     @Test
     fun reassignmentMovesDebtAndEveryLinkedPaymentTogether() = runBlocking {
-        val personAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "PERSON")
+        val personAccount = FinanceAccountOperations.getOrCreate(db, "البقالة القديمة", "YER", "PERSON")
         val businessAccount = FinanceAccountOperations.getOrCreate(db, "البقالة", "YER", "BUSINESS")
         val debtId = FinanceDebtOperations.create(
-            db, "البقالة", "شراء قديم", "OWED_BY_ME", 1_000, walletId,
+            db, "البقالة القديمة", "شراء قديم", "OWED_BY_ME", 1_000, walletId,
             recordCashMovement = false, accountType = "PERSON"
         )
         val paymentTransactionId = FinanceDebtPaymentOperations.applyPayment(db, debtId, 250)
@@ -48,7 +48,9 @@ class FinanceDebtAccountReassignmentTest {
         FinanceDebtOperations.reassignAccount(db, debtId, businessAccount)
 
         assertEquals(businessAccount, db.debtDao().findById(debtId)?.accountId)
+        assertEquals("البقالة", db.debtDao().findById(debtId)?.personName)
         assertEquals(businessAccount, db.dao().findById(paymentTransactionId)?.accountId)
+        assertEquals("سداد دين: البقالة", db.dao().findById(paymentTransactionId)?.note)
         assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
     }
 
