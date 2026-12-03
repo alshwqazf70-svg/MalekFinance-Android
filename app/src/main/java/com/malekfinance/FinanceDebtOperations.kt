@@ -120,12 +120,12 @@ object FinanceDebtPaymentOperations {
 /** Explicit account repayment, allocated oldest debt first; every write rolls back together. */
 object FinancePersonSettlementOperations {
     suspend fun pay(
-        db: FinanceDb, personName: String, currencyCode: String, walletId: Long, amountMinor: Long
+        db: FinanceDb, personName: String, currencyCode: String, walletId: Long, amountMinor: Long, accountId: Long
     ) = db.withTransaction {
         val now = System.currentTimeMillis()
         val debts = db.debtDao().observeAll().first()
         val payments = db.debtPaymentDao().observeAll().first()
-        val plan = FinancePersonStatements.settlementPlan(personName, currencyCode, debts, payments, amountMinor, now)
+        val plan = FinancePersonStatements.settlementPlan(personName, currencyCode, debts, payments, amountMinor, now, accountId)
         val wallet = db.walletDao().findById(walletId) ?: error("Wallet not found")
         require(wallet.currencyCode == currencyCode)
         if (!FinanceLedger.hasSufficientFunds(wallet, amountMinor, db.dao().forWallet(wallet.id), db.transferDao().forWallet(wallet.id))) {
