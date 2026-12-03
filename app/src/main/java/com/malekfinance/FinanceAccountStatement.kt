@@ -5,7 +5,8 @@ import java.math.BigInteger
 /** Read-only UI projection. Never changes ledger rules or persisted records. */
 data class FinanceAccountEvent(
     val key: String, val timestamp: Long, val description: String, val amountMinor: Long,
-    val credit: Boolean, val purchase: Boolean, val payment: Boolean, val debtId: Long? = null
+    val credit: Boolean, val purchase: Boolean, val payment: Boolean, val debtId: Long? = null,
+    val cashMovement: Boolean = false
 )
 data class FinanceAccountPosition(val owedToMe: BigInteger, val owedByMe: BigInteger) {
     val net: BigInteger get() = owedToMe - owedByMe
@@ -34,7 +35,7 @@ object FinanceAccountStatement {
             events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",payment.amountMinor,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
         transactions.filter { it.accountId==account.id && it.currencyCode==account.currencyCode && it.id !in paymentTransactionIds && it.debtId == null }
-            .forEach { tx -> events += FinanceAccountEvent("transaction:${tx.id}",tx.createdAt,tx.note.ifBlank { tx.category },tx.amountMinor,tx.kind in setOf("INCOME","SAVINGS_WITHDRAWAL","DEBT_RECEIVED"),tx.kind=="EXPENSE",false) }
+            .forEach { tx -> events += FinanceAccountEvent("transaction:${tx.id}",tx.createdAt,tx.note.ifBlank { tx.category },tx.amountMinor,tx.kind in setOf("INCOME","SAVINGS_WITHDRAWAL","DEBT_RECEIVED"),false,false,cashMovement=true) }
         return events.sortedWith(compareByDescending<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
     }
 }
@@ -47,24 +48,32 @@ object FinanceAccountShareReport {
         var balance = java.math.BigInteger.ZERO
         var totalOwedToMe = java.math.BigInteger.ZERO
         var totalOwedByMe = java.math.BigInteger.ZERO
+        var cashIncome = java.math.BigInteger.ZERO
+        var cashExpense = java.math.BigInteger.ZERO
         val body = ordered.mapIndexed { index, event ->
             val amount = java.math.BigInteger.valueOf(event.amountMinor)
-            if (event.credit) balance += amount else balance -= amount
+            if (!event.cashMovement) {
+                if (event.credit) balance += amount else balance -= amount
+            }
             val direction = when {
+                event.cashMovement && event.credit -> "دخل نقدي مسجل"
+                event.cashMovement -> "مصروف نقدي مسجل"
                 event.payment && event.credit -> "سداد مني"
                 event.payment -> "سداد مستلم"
-                event.purchase -> "شراء / مبلغ مستحق"
+                event.purchase -> "شراء آجل / مبلغ مستحق"
                 event.credit -> "مبلغ مستحق لي"
-                else -> "مبلغ مستحق عليه"
+                else -> "مبلغ مستحق عليّ"
             }
-            if (event.credit && !event.payment) totalOwedToMe += amount
-            if (!event.credit && !event.payment) totalOwedByMe += amount
+            if (event.cashMovement && event.credit) cashIncome += amount
+            if (event.cashMovement && !event.credit) cashExpense += amount
+            if (!event.cashMovement && event.credit && !event.payment) totalOwedToMe += amount
+            if (!event.cashMovement && !event.credit && !event.payment) totalOwedByMe += amount
             buildString {
                 appendLine("${index + 1}) ${FinancePersonStatements.dateTime(event.timestamp)}")
                 appendLine("النوع: $direction")
                 appendLine("البيان: ${event.description}")
                 appendLine("المبلغ: ${java.math.BigDecimal(amount, 2).toPlainString()} ${account.currencyCode}")
-                append("الرصيد التراكمي: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
+                append("رصيد المستحقات بعد الحركة: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
             }
         }
         return buildString {
@@ -79,6 +88,8 @@ object FinanceAccountShareReport {
             else body.forEach { appendLine(it); appendLine("--------------------------------") }
             appendLine("إجمالي الحركات التي أضافت مستحقاً لي: ${java.math.BigDecimal(totalOwedToMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي الحركات التي أضافت مستحقاً عليّ: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("إجمالي الدخل النقدي المسجل: ${java.math.BigDecimal(cashIncome, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("إجمالي المصروف النقدي المسجل: ${java.math.BigDecimal(cashExpense, 2).toPlainString()} ${account.currencyCode}")
             appendLine("الصافي: ${java.math.BigDecimal(totalOwedToMe - totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("هذا كشف بالسجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.")
         }
