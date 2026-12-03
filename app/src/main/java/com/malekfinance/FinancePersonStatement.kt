@@ -78,7 +78,7 @@ object FinancePersonStatements {
         person: String, currency: String, debts: List<FinanceDebt>, payments: List<FinanceDebtPayment>,
         amountMinor: Long, now: Long = System.currentTimeMillis(), accountId: Long? = null
     ): List<Pair<Long, Long>> {
-        val matchingDebts = debts.filter { normalizePerson(it.personName) == normalizePerson(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" && (accountId == null || it.accountId == accountId) }
+        val matchingDebts = debts.filter { FinanceAccountOperations.normalizeName(it.personName) == FinanceAccountOperations.normalizeName(person) && it.currencyCode == currency && it.debtType == "OWED_BY_ME" && (accountId == null || it.accountId == accountId) }
         // A name is not an account identity. Require individual-debt payment when names collide.
         require(matchingDebts.map { it.accountId }.distinct().size <= 1) {
             "توجد حسابات مستقلة بالاسم نفسه؛ سدّد الدين المحدد من قسم الديون بدلاً من السداد بالاسم."
@@ -118,7 +118,7 @@ object FinancePersonStatements {
         require((startInclusive == null) == (endExclusive == null))
         if (startInclusive != null && endExclusive != null) require(endExclusive > startInclusive)
         val selected = debts.filter {
-            normalizePerson(it.personName) == person && it.currencyCode == currencyCode && it.debtType == debtType &&
+            FinanceAccountOperations.normalizeName(it.personName) == FinanceAccountOperations.normalizeName(person) && it.currencyCode == currencyCode && it.debtType == debtType &&
                 (accountId == null || it.accountId == accountId)
         }
         require(selected.map { it.id }.distinct().size == selected.size)
