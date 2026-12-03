@@ -52,7 +52,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/finance-gradle.log"
       - name: Record actual APK size and verify under 30 MB
         run: python3 scripts/inspect-apk.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Verify actual APK version, source revision and Horizon UI markers
+      - name: Verify actual APK version, source revision and MK Finance UI markers
         run: python3 scripts/verify-horizon-apk.py app/build/outputs/apk/debug/app-debug.apk --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt"
       - name: Record public APK signing certificate
         run: |
@@ -63,7 +63,7 @@ jobs:
           apk="MK-Finance-2.1.0-${GITHUB_SHA:0:8}.apk"
           cp app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
-          printf 'MK Finance 2.1.0 / versionCode 4 / Debug\nSource commit: %s\nOpen app: visible MK Finance version and revision badge. Default: ivory daylight, green portal icon.\nNot a production release. Back up existing data before updating. Do not uninstall to bypass signing mismatch.\n' "$GITHUB_SHA" > BUILD-INFO.txt
+          printf 'MK Finance 2.1.0 / versionCode 4 / Debug\nSource commit: %s\nOpen app: visible MK Finance version and revision badge. Default: dark purple wallet and gold coin identity.\nNot a production release. Debug signing may differ between CI runs. Export an in-app backup before uninstalling or replacing any installed build.\n' "$GITHUB_SHA" > BUILD-INFO.txt
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
