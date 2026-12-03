@@ -162,7 +162,7 @@ fun FinanceApp(db: FinanceDb) {
                         bills = bills, incomes = recurringIncomeRules, expenses = recurringExpenseRules, budgets = budgets,
                         goals = savingsGoals, savings = savingsEntries, debts = debts, payments = debtPayments,
                         onTool = { requestedMoneyTool = it; section = FinanceSection.MONEY })
-                    FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, Modifier.padding(padding))
+                    FinanceSection.TRANSACTIONS -> TransactionListScreen(db, transactions, categories.filter { it.isActive }, accounts, Modifier.padding(padding))
                     FinanceSection.VOICE -> VoiceLandingScreen(db, wallets, categories.filter { it.isActive }, Modifier.padding(padding))
                     FinanceSection.REPORTS -> ReportsLandingScreen(db, transactions, wallets, Modifier.padding(padding), initialVault = requestedVault)
                     FinanceSection.MONEY -> MoneyLandingScreen(db, wallets, transactions, transfers, categories, budgets, debts, debtPayments, savingsGoals, savingsEntries, recurringIncomeRules, recurringIncomeEntries, recurringExpenseRules, recurringExpenseEntries, bills, billPayments, accounts, Modifier.padding(padding), initialTool = requestedMoneyTool)
@@ -173,7 +173,7 @@ fun FinanceApp(db: FinanceDb) {
 }
 
 @Composable
-private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>, activeCategories: List<com.malekfinance.FinanceCategory>, modifier: Modifier = Modifier) {
+private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>, activeCategories: List<com.malekfinance.FinanceCategory>, accounts: List<com.malekfinance.FinanceAccount>, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var search by rememberSaveable { mutableStateOf("") }
     var kindFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -188,6 +188,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     var editNote by rememberSaveable { mutableStateOf("") }
     var editCategory by rememberSaveable { mutableStateOf("") }
     var editKind by rememberSaveable { mutableStateOf("EXPENSE") }
+    var editAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
 
     var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -332,6 +333,13 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                                 label = { Text("الوصف") },
                                 singleLine = true
                             )
+                            Text("الحساب المرتبط (اختياري)", color = FinanceColors.TextSecondary)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                item { FilterChip(selected = editAccountId == null, onClick = { editAccountId = null }, label = { Text("بدون حساب") }) }
+                                items(accounts.filter { it.currencyCode == row.currencyCode }, key = { it.id }) { account ->
+                                    FilterChip(selected = editAccountId == account.id, onClick = { editAccountId = account.id }, label = { Text(account.name) })
+                                }
+                            }
                             Text("التصنيف", color = FinanceColors.TextSecondary)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(activeCategories.filter { com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, editKind) }, key = { it.id }) { item ->
@@ -355,7 +363,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                                         activeCategories.none { it.name == editCategory && com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, editKind) } -> status = "اختر تصنيفاً يناسب نوع العملية."
                                         else -> scope.launch {
                                             runCatching {
-                                                com.malekfinance.FinanceTransactionOperations.update(db, row, amountMinor, editKind, editNote, editCategory.trim())
+                                                com.malekfinance.FinanceTransactionOperations.update(db, row, amountMinor, editKind, editNote, editCategory.trim(), editAccountId)
                                             }.onSuccess {
                                                 editingId = null
                                                 status = "تم تحديث العملية."
@@ -452,12 +460,14 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     var billDraftId by rememberSaveable { mutableStateOf<Long?>(null) }
     var isBillSaving by remember { mutableStateOf(false) }
     val voiceDebts by db.debtDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
+    val voiceAccounts by db.accountDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceDebtPayments by db.debtPaymentDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceBills by db.billDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceSavingsGoals by db.savingsGoalDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceSavingsEntries by db.savingsEntryDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val voiceNow = rememberFinanceClock()
     var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedWallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
     val compatibleCategories = activeCategories.filter {
         kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
@@ -886,6 +896,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         category = resolvedCategory,
                         walletId = wallet.id,
                         currencyCode = wallet.currencyCode,
+                        accountId = selectedAccountId?.takeIf { id -> voiceAccounts.any { it.id == id && it.currencyCode == wallet.currencyCode } },
                         createdAt = draftCreatedAt
                     )
                 )
@@ -1401,6 +1412,13 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         label = { Text("وصف العملية") },
                         singleLine = true
                     )
+                    Text("الحساب المرتبط بالعملية (اختياري)", color = FinanceColors.TextSecondary)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { FilterChip(selected = selectedAccountId == null, onClick = { selectedAccountId = null }, label = { Text("بدون حساب") }) }
+                        items(voiceAccounts.filter { it.currencyCode == selectedWallet?.currencyCode }, key = { it.id }) { account ->
+                            FilterChip(selected = selectedAccountId == account.id, onClick = { selectedAccountId = account.id }, label = { Text(account.name) })
+                        }
+                    }
                     Text("التصنيف", color = FinanceColors.TextSecondary)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(compatibleCategories, key = { it.id }) { item ->
