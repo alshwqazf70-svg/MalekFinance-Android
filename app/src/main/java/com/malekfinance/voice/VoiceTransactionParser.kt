@@ -223,9 +223,7 @@ object VoiceTransactionParser {
             val words = tail.split(Regex("""\s+""")).filter { it.isNotBlank() }
             if (words.size >= 3) value = words.drop(2).joinToString(" ")
         }
-        val description = value.ifBlank { "مشتريات" }
-        // Keep this item private in the account-facing description while preserving credit-purchase semantics.
-        return if (description == "قات") "مشتريات" else description
+        return value.ifBlank { "مشتريات" }
     }
 
     private fun detectDebtPaymentDirection(text: String): String? {
