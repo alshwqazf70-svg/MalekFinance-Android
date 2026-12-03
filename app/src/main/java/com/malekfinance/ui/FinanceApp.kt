@@ -82,8 +82,11 @@ fun FinanceApp(db: FinanceDb) {
     val billPayments by db.billPaymentDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
     val appearanceContext = LocalContext.current
     val appearancePreferences = remember(appearanceContext) { appearanceContext.getSharedPreferences("atlas_appearance", android.content.Context.MODE_PRIVATE) }
-    var atmosphereName by rememberSaveable { mutableStateOf(appearancePreferences.getString("horizon_atmosphere", FinanceAtmosphere.DAYLIGHT.name).orEmpty()) }
-    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.DAYLIGHT
+    var atmosphereName by rememberSaveable {
+        mutableStateOf(appearancePreferences.getString("horizon_atmosphere", FinanceAtmosphere.PURPLE.name)
+            ?.takeUnless { it == FinanceAtmosphere.DAYLIGHT.name } ?: FinanceAtmosphere.PURPLE.name)
+    }
+    val atmosphere = FinanceAtmosphere.values().firstOrNull { it.name == atmosphereName } ?: FinanceAtmosphere.PURPLE
     var showBuildInfo by rememberSaveable { mutableStateOf(false) }
     var showDestinationFinder by rememberSaveable { mutableStateOf(false) }
     var requestedVault by rememberSaveable { mutableStateOf(false) }
