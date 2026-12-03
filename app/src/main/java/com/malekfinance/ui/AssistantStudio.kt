@@ -32,28 +32,28 @@ internal fun AssistantStudio(
     var session by remember { mutableStateOf(emptyList<String>()) }
     var showService by rememberSaveable { mutableStateOf(false) }
     val preview = remember(command) { FinanceAssistantStudio.preview(command) }
-    val lime = Color(0xFFD6F58A)
+    val glow = FinanceColors.Primary
     Column(Modifier.fillMaxWidth().testTag("horizon-assistant"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("HORIZON INTELLIGENCE / 02", color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
+            Text("MK FINANCE / المساعد الصوتي", color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
             Text("مساحةٌ تفهمك.", style = MaterialTheme.typography.displaySmall, color = FinanceColors.TextPrimary)
             Text("قلها بطريقتك. نفهمها معك. وأنت صاحب القرار.", color = FinanceColors.TextSecondary)
         }
-        Surface(shape = RoundedCornerShape(32.dp), color = Color(0xFF103F3B)) {
-            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF155E51), Color(0xFF102E34)))).padding(24.dp),
+        Surface(shape = RoundedCornerShape(32.dp), color = FinanceColors.HeroStart) {
+            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(FinanceColors.HeroStart, FinanceColors.HeroEnd))).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("مساعدك المالي الصوتي", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                Surface(shape = CircleShape, color = lime.copy(alpha = .12f), border = BorderStroke(1.dp, lime.copy(alpha = .3f))) {
+                Surface(shape = CircleShape, color = glow.copy(alpha = .12f), border = BorderStroke(1.dp, glow.copy(alpha = .3f))) {
                     Box(Modifier.padding(12.dp)) {
                         FilledIconButton(onClick = onSpeak, enabled = enabled,
                             modifier = Modifier.size(88.dp).testTag("horizon-microphone"),
-                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = lime, contentColor = Color(0xFF123B34))) {
+                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = glow, contentColor = FinanceColors.Background)) {
                             Icon(if (awaiting) Icons.Default.HourglassTop else Icons.Default.Mic, "ابدأ التحدث", Modifier.size(38.dp))
                         }
                     }
                 }
-                TextButton(onClick = onSpeak, enabled = enabled) { Text(if (awaiting) "بانتظار خدمة الهاتف" else "ابدأ التحدث", color = lime, fontWeight = FontWeight.Bold) }
-                Text("01  عبّر     ·     02  راجع     ·     03  أكّد", color = Color(0xFFD0E6D9), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onSpeak, enabled = enabled) { Text(if (awaiting) "بانتظار خدمة الهاتف" else "ابدأ التحدث", color = glow, fontWeight = FontWeight.Bold) }
+                Text("01  عبّر     ·     02  راجع     ·     03  أكّد", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("لا حفظ مالي تلقائي، في أي خطوة.", color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
