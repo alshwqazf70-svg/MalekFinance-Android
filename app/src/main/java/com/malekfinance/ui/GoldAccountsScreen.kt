@@ -24,8 +24,9 @@ import com.malekfinance.*
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onManage: () -> Unit,modifier: Modifier=Modifier) {
-    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onManage: () -> Unit,onAddTransaction: (Long, Boolean) -> Unit,initialSelectedAccountId: Long? = null,modifier: Modifier=Modifier) {
+    var selectedId by rememberSaveable { mutableStateOf(initialSelectedAccountId) }
+    LaunchedEffect(initialSelectedAccountId) { if (initialSelectedAccountId != null) selectedId = initialSelectedAccountId }
     var filter by rememberSaveable { mutableStateOf("الكل") }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -50,7 +51,7 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
         finally {busy=false}
     }}) {Text(if(busy) "جارٍ الحفظ…" else "إنشاء الحساب")}},dismissButton={TextButton(enabled=!busy,onClick={creating=false}) {Text("إلغاء")}})
     if(selected!=null) {
-        GoldAccountDetail(selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,modifier=modifier)
+        GoldAccountDetail(selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,onAddTransaction={manual -> onAddTransaction(selected.id,manual)},modifier=modifier)
         return
     }
     val matching=remember(accounts,filter,query) { accounts.filter { account ->
@@ -93,7 +94,7 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
 }
 
 @Composable
-private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,modifier: Modifier) {
+private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,onAddTransaction: (Boolean) -> Unit,modifier: Modifier) {
     val context = LocalContext.current
     var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
     val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
@@ -107,6 +108,12 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
                 Column {Text(account.name,fontWeight=FontWeight.Bold);Text("الرصيد الحالي · صافي المستحقات",color=FinanceColors.TextSecondary);Text(goldMoney(position.net,account.currencyCode),style=MaterialTheme.typography.headlineMedium,color=GoldTokens.Bright)}
             }
         } }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                GoldGlowButton("إضافة بالصوت", Icons.Default.Mic, onClick = { onAddTransaction(false) }, modifier = Modifier.weight(1f))
+                GoldGlowButton("إضافة يدوية", Icons.Default.Edit, onClick = { onAddTransaction(true) }, modifier = Modifier.weight(1f))
+            }
+        }
         item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
         if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب") } }
         items(matching,key={it.key}) { event ->
