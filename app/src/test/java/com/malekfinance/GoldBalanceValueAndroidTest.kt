@@ -42,8 +42,11 @@ class GoldBalanceValueAndroidTest {
         compose.onNodeWithText(goldNumber(amount),useUnmergedTree=true)
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(1,layouts.single().lineCount)
-        assertFalse(layouts.single().didOverflowWidth)
-        compose.onNode(hasScrollAction(),useUnmergedTree=true).assertExists()
+        // A constrained viewport may report width overflow; it must expose the full
+        // single-line value through a genuinely non-zero horizontal scroll range.
+        val scroller=compose.onNode(hasScrollAction(),useUnmergedTree=true).assertExists()
+        val range=scroller.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+        assertTrue("Long amount must be scrollable, not clipped",range.maxValue()>0f)
     }
     @Test fun hiddenBalanceOmitsBothDigitsAndCurrencyFromVisualAndAccessibleContent() {
         compose.setContent { GoldFinanceTheme { GoldBalanceValue(BigInteger.valueOf(12345),"USD",hidden=true) } }

@@ -86,7 +86,7 @@ jobs:
       - name: Summarize JVM test results
         if: ${{ always() }}
         run: python3 scripts/summarize-jvm-tests.py
-      - name: Review actual exported landscape PDF
+      - name: Review production PDF table layout (JVM Canvas)
         if: ${{ always() }}
         env:
           RENDER_PREVIEW_ROOT: app/build/outputs/account-export-review

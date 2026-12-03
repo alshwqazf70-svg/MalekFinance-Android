@@ -1,5 +1,6 @@
 package com.malekfinance
 
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -23,9 +24,31 @@ internal object FinanceLandscapeTable {
 
     fun write(output: OutputStream, title: String, metadata: List<String>, columns: List<Column>,
               rows: List<List<String>>, summary: List<String>, footer: String): Int {
+        val document = PdfDocument()
+        var page: PdfDocument.Page? = null
+        val sink = object : PageSink {
+            override fun start(number: Int): Canvas {
+                return document.startPage(PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, number).create()).also { page=it }.canvas
+            }
+            override fun finish() { page?.let { document.finishPage(it) }; page=null }
+        }
+        try {
+            val count=render(title,metadata,columns,rows,summary,footer,sink)
+            document.writeTo(output)
+            return count
+        } finally { sink.finish(); document.close() }
+    }
+
+    /** Layout can be exercised with real bitmap Canvases on JVM; PDF JNI requires a phone. */
+    interface PageSink {
+        fun start(number: Int): Canvas
+        fun finish()
+    }
+
+    fun render(title: String, metadata: List<String>, columns: List<Column>, rows: List<List<String>>,
+               summary: List<String>, footer: String, sink: PageSink): Int {
         require(columns.isNotEmpty() && columns.sumOf { it.width } == RIGHT - LEFT)
         require(columns.all { it.width >= 28 } && rows.all { it.size == columns.size })
-        val document = PdfDocument()
         val fill = Paint()
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(222, 210, 185); strokeWidth = .5f }
         fun layout(text: String, width: Int, numeric: Boolean = false, bold: Boolean = false, size: Float = 10f): StaticLayout {
@@ -46,16 +69,16 @@ internal object FinanceLandscapeTable {
         val bodyTop = headerTop + headerHeight
         require(bodyTop < BOTTOM - 80) { "Report heading leaves no room for records" }
         val rightEdges = columns.runningFold(RIGHT) { right, col -> right - col.width }.dropLast(1)
-        var page: PdfDocument.Page? = null
+        var canvas: Canvas? = null
         var pageNumber = 0
         var y = bodyTop
         fun draw(item: StaticLayout, left: Int, top: Int) {
-            page!!.canvas.apply { save(); translate(left.toFloat(), top.toFloat()); item.draw(this); restore() }
+            canvas!!.apply { save(); translate(left.toFloat(), top.toFloat()); item.draw(this); restore() }
         }
         fun newPage() {
-            page?.let { document.finishPage(it) }; page = null
-            page = document.startPage(PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++pageNumber).create())
-            val canvas = page!!.canvas
+            if(canvas!=null) sink.finish()
+            canvas=sink.start(++pageNumber)
+            val canvas = canvas!!
             canvas.drawColor(Color.WHITE)
             draw(titleLayout, LEFT, 22)
             var top = 22 + titleLayout.height + 8
@@ -90,7 +113,7 @@ internal object FinanceLandscapeTable {
                 val height = layouts.indices.maxOf { i ->
                     if (ends[i] == lines[i]) 0 else layouts[i].getLineBottom(ends[i] - 1) - layouts[i].getLineTop(lines[i])
                 } + 10
-                val canvas = page!!.canvas
+                val canvas = canvas!!
                 fill.color = if (alternate) Color.rgb(250, 247, 239) else Color.WHITE
                 canvas.drawRect(LEFT.toFloat(), y.toFloat(), RIGHT.toFloat(), (y + height).toFloat(), fill)
                 layouts.forEachIndexed { i, item ->
@@ -120,9 +143,7 @@ internal object FinanceLandscapeTable {
                     columns.map { it.width }, rightEdges, index % 2 == 1)
             }
             summary.forEach { text -> render(listOf(layout(text, 772, bold = true, size = 9f)), listOf(782), listOf(RIGHT), true) }
-            page?.let { document.finishPage(it) }; page = null
-            document.writeTo(output)
             return pageNumber
-        } finally { page?.let { document.finishPage(it) }; document.close() }
+        } finally { if(canvas!=null) sink.finish() }
     }
 }

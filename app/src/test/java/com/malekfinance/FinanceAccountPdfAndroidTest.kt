@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Native Android PDF generation/rendering on JVM; no device/emulator. */
+/** Real production table layout/Android Canvas on JVM; not PDF JNI or phone evidence. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -21,26 +21,33 @@ class FinanceAccountPdfAndroidTest {
     private fun event(i: Int, note: String = "شراء مواد غذائية") = FinanceAccountEvent("debt:$i", 1700000000000L+i, note, 500000, false, true, false)
     private fun inspect(events: List<FinanceAccountEvent>, name: String, expectedPages: IntRange) {
         val folder = File("build/outputs/account-export-review").apply { mkdirs() }
-        val file = File(folder, "$name.pdf")
-        val count = file.outputStream().use { FinanceAccountExportFiles.writePdf(it, account, events) }
-        assertTrue("Expected compact pagination but got $count pages", count in expectedPages)
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            PdfRenderer(fd).use { renderer ->
-                assertEquals(count, renderer.pageCount)
-                for (i in 0 until renderer.pageCount) renderer.openPage(i).use { page ->
-                    assertEquals(842, page.width); assertEquals(595, page.height)
-                    if(i==0) {
-                        val bitmap=Bitmap.createBitmap(1684,1190,Bitmap.Config.ARGB_8888)
-                        page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        File(folder,"$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-                        val preview=Bitmap.createScaledBitmap(bitmap,500,353,true)
-                        File(folder,"$name.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG,50,it) }
-                        preview.recycle(); bitmap.recycle()
-                    }
+        var bitmap: Bitmap?=null
+        var started=0
+        var finished=0
+        val sink=object : FinanceLandscapeTable.PageSink {
+            override fun start(number: Int): android.graphics.Canvas {
+                started++
+                bitmap=Bitmap.createBitmap(842,595,Bitmap.Config.ARGB_8888)
+                return android.graphics.Canvas(bitmap!!)
+            }
+            override fun finish() {
+                if(finished==0) {
+                    File(folder,"$name.png").outputStream().use { bitmap!!.compress(Bitmap.CompressFormat.PNG,100,it) }
+                    val preview=Bitmap.createScaledBitmap(bitmap!!,500,353,true)
+                    File(folder,"$name.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG,50,it) }
+                    preview.recycle()
                 }
+                bitmap?.recycle(); bitmap=null; finished++
             }
         }
+        val count=FinanceAccountExportFiles.renderPdf(account,events) { title,meta,cols,rows,summary,footer ->
+            FinanceLandscapeTable.render(title,meta,cols,rows,summary,footer,sink)
+        }
+        assertEquals(started,finished)
+        assertEquals(started,count)
+        assertTrue("Expected compact pagination but got $count pages",count in expectedPages)
     }
+
     @Test fun eightNormalRecordsAndSummaryFitOneLandscapePage() = inspect((1..8).map { event(it) },"eight-operations",1..1)
     @Test fun twelveRecordsUseAtMostTwoPages() = inspect((1..12).map { event(it) },"twelve-operations",1..2)
     @Test fun manyRecordsPaginateWithLandscapeSize() = inspect((1..65).map { event(it) },"many-operations",5..12)

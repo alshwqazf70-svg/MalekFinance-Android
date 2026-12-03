@@ -74,28 +74,34 @@ object FinanceAccountExportFiles {
     }
 
     /** Same chronological running balances as Excel/text; cash does not create debt. */
-    fun writePdf(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>): Int {
+    fun writePdf(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>): Int =
+        renderPdf(account,events) { title,metadata,columns,rows,summary,footer ->
+            FinanceLandscapeTable.write(output,title,metadata,columns,rows,summary,footer)
+        }
+
+    internal fun renderPdf(account: FinanceAccount, events: List<FinanceAccountEvent>,
+        render: (String,List<String>,List<FinanceLandscapeTable.Column>,List<List<String>>,List<String>,String) -> Int): Int {
         val (records, totals) = rows(events)
         fun money(value: BigInteger) = "\u2066${BigDecimal(value, 2).toPlainString()} ${account.currencyCode}\u2069"
-        return FinanceLandscapeTable.write(output,
-            title = "MK Finance — كشف حساب ${account.name}",
-            metadata = listOf("${FinanceExportData.accountType(account)} · العملة: ${account.currencyCode} · عدد العمليات: ${records.size} · الأقدم أولاً",
+        return render(
+             "MK Finance — كشف حساب ${account.name}",
+            listOf("${FinanceExportData.accountType(account)} · العملة: ${account.currencyCode} · عدد العمليات: ${records.size} · الأقدم أولاً",
                 "المبالغ والرصيد بعملة الحساب؛ موجب = مستحق لي، سالب = مستحق عليّ. النقد المسدد لا يغيّر رصيد المستحقات."),
-            columns = listOf(
+            listOf(
                 FinanceLandscapeTable.Column("م", 28, true),
-                FinanceLandscapeTable.Column("اليوم / التاريخ / الوقت", 96, true),
-                FinanceLandscapeTable.Column("نوع العملية", 110),
+                FinanceLandscapeTable.Column("التاريخ / الوقت", 96, true),
+                FinanceLandscapeTable.Column("النوع / اليوم", 110),
                 FinanceLandscapeTable.Column("الوصف والتفاصيل", 300),
                 FinanceLandscapeTable.Column("المبلغ", 120, true),
                 FinanceLandscapeTable.Column("رصيد المستحقات", 128, true)),
-            rows = records.map { listOf(it.number.toString(), "${it.day}\n${it.date}\n${it.time}", it.type, it.description,
+            records.map { listOf(it.number.toString(), "${it.date}\n${it.time}", "${it.type.replace("شراء آجل / مبلغ مستحق", "شراء آجل")}\n${it.day}", it.description,
                 BigDecimal.valueOf(it.amountMinor, 2).toPlainString(), BigDecimal(it.balanceMinor, 2).toPlainString()) },
-            summary = listOf(
+            listOf(
                 "الحركات التي أضافت مستحقاً لي: ${money(totals.owedToMe)}  |  مستحقاً عليّ: ${money(totals.owedByMe)}",
                 "الدخل النقدي: ${money(totals.cashIncome)}  |  المصروف النقدي: ${money(totals.cashExpense)}",
                 "صافي المستحقات بعد السداد: ${money(totals.balance)}",
                 "كشف من السجلات المدخلة للمراجعة بين الطرفين، وليس إثباتاً مصرفياً."),
-            footer = "MK Finance · ${FinancePersonStatements.dateTime(System.currentTimeMillis())}")
+            "MK Finance · ${FinancePersonStatements.dateTime(System.currentTimeMillis())}")
     }
 
     fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
@@ -192,7 +198,7 @@ object FinanceAccountExportFiles {
             cell(row, 2, "التاريخ", 1), cell(row, 3, "الوقت", 1),
             cell(row, 4, "نوع العملية", 1), cell(row, 5, "الوصف والتفاصيل", 1),
             cell(row, 6, "المبلغ (${account.currencyCode})", 1),
-            cell(row, 7, "رصيد المستحقات بعد الحركة (${account.currencyCode})", 1)
+            cell(row, 7, "رصيد المستحقات بعد الحركة (${account.currencyCode})", 1), height=46
         )
         val headerRow = row - 1
         rows.forEach { item ->
