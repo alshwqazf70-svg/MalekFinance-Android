@@ -148,7 +148,7 @@ internal fun RecurringExpenseSection(
                     )
                 }
             }
-            Button(
+            GoldFormButton(
                 onClick = {
                     val amountMinor = parseRecurringExpenseAmount(amount)
                     val requestedDay = parseRecurringExpenseDay(monthlyDay)
@@ -227,7 +227,7 @@ internal fun RecurringExpenseSection(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (rule.isActive) {
-                                Button(
+                                GoldFormButton(
                                     onClick = {
                                         scope.launch {
                                             if (busyRules[rule.id] == true) return@launch

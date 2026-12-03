@@ -106,7 +106,9 @@ internal fun GoldLotus(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun GoldScreenHeader(title: String? = null, onBack: (() -> Unit)? = null, onNotifications: (() -> Unit)? = null, trailing: ImageVector = Icons.Default.BarChart) {
+internal fun GoldScreenHeader(title: String? = null, onBack: (() -> Unit)? = null, onNotifications: (() -> Unit)? = null, trailing: ImageVector? = null) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides
+        if(title==null) androidx.compose.ui.unit.LayoutDirection.Ltr else androidx.compose.ui.unit.LayoutDirection.Rtl) {
     Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp).heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         if (title == null) {
             // Explicit LTR brand row keeps the lotus to the physical left, as specified.
@@ -118,10 +120,11 @@ internal fun GoldScreenHeader(title: String? = null, onBack: (() -> Unit)? = nul
             }
             IconButton(onClick={onNotifications?.invoke()}) { Icon(Icons.Default.Notifications,"الإشعارات والمتابعة",tint=GoldTokens.Gold) }
         } else {
-            Icon(trailing,null,tint=GoldTokens.Gold,modifier=Modifier.size(28.dp))
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) { if(trailing!=null) Icon(trailing,null,tint=GoldTokens.Gold,modifier=Modifier.size(28.dp)) }
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             if(onBack!=null) IconButton(onClick=onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"رجوع",tint=GoldTokens.Gold) }
         }
+    }
     }
 }
 
@@ -145,12 +148,12 @@ internal fun GoldFinanceBottomBar(selected: String, onSelect: (String) -> Unit) 
 @Composable
 internal fun GoldBalanceCard(balance: BigInteger, currency: String, hidden: Boolean, title: String = "صافي رصيدك", onPrivacy: (() -> Unit)? = null) {
     GoldGradientCard(prominent=true) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Default.TrendingUp,null,Modifier.size(48.dp),tint=GoldTokens.Gold)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title,color=FinanceColors.TextSecondary)
-                Text(atelierMoney(balance,currency,hidden),style=MaterialTheme.typography.headlineLarge,color=GoldTokens.Cream,fontWeight=FontWeight.Bold)
+                Text(goldAmount(balance,currency,hidden),style=MaterialTheme.typography.headlineLarge,color=GoldTokens.Cream,fontWeight=FontWeight.Bold)
             }
-            Icon(Icons.Default.TrendingUp,null,Modifier.size(48.dp),tint=GoldTokens.Gold)
             if(onPrivacy!=null) IconButton(onClick=onPrivacy) { Icon(if(hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,if(hidden) "إظهار مبالغ الرئيسية" else "إخفاء مبالغ الرئيسية",tint=GoldTokens.Gold) }
         }
     }
@@ -173,4 +176,15 @@ internal fun GoldFormCard(modifier: Modifier = Modifier,shape: androidx.compose.
     Surface(modifier.fillMaxWidth(),shape=shape,color=Color.Transparent,border=border ?: androidx.compose.foundation.BorderStroke(.7.dp,GoldTokens.Edge)) {
         Column(Modifier.background(GoldTokens.Card),content=content)
     }
+}
+
+/** Existing form actions keep their callbacks/semantics, with the same metallic treatment. */
+@Composable
+internal fun GoldFormButton(onClick: () -> Unit,modifier: Modifier=Modifier,enabled: Boolean=true,
+    shape: androidx.compose.ui.graphics.Shape=RoundedCornerShape(14.dp),
+    @Suppress("UNUSED_PARAMETER") colors: ButtonColors=ButtonDefaults.buttonColors(),
+    contentPadding: PaddingValues=ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit) {
+    Button(onClick,modifier=modifier.heightIn(min=48.dp).clip(shape).background(if(enabled) GoldTokens.Metal else GoldTokens.Card),enabled=enabled,shape=shape,
+        colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=GoldTokens.Ink,disabledContainerColor=Color.Transparent,disabledContentColor=FinanceColors.TextSecondary),contentPadding=contentPadding,content=content)
 }

@@ -62,6 +62,7 @@ object Assert {
     files.append(write('ModelsAndDb.kt', 'package com.malekfinance\nimport androidx.room.*\nimport kotlinx.coroutines.flow.Flow\n' + models + db + '}\n'))
     excluded = {'MainActivity.kt', 'FinanceBackupManager.kt', 'FinanceReportExporter.kt', 'FinanceDatabaseProvider.kt', 'FinancePdfReport.kt'}
     files += [str(p) for p in sorted(MAIN.glob('*.kt')) if p.name not in excluded]
+    files.append(str(MAIN / 'ui/GoldMoney.kt'))
     files += [str(MAIN / 'voice' / name) for name in ['VoiceTransactionParser.kt', 'VoiceQueryEngine.kt', 'SpeechCompatibility.kt']]
     exporter = (MAIN / 'FinanceReportExporter.kt').read_text()
     exporter = '\n'.join(line for line in exporter.splitlines() if not line.startswith('import android.'))

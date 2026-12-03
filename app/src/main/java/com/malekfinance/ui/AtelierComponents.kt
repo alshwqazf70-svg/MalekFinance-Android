@@ -49,7 +49,6 @@ internal fun AtelierHeading(kicker: String, title: String, icon: ImageVector = I
             Icon(icon, null, Modifier.padding(10.dp).size(22.dp), tint = FinanceColors.Primary)
         }
         Column(Modifier.weight(1f)) {
-            Text(kicker, color = FinanceColors.Primary, style = MaterialTheme.typography.labelSmall)
             Text(title, style = MaterialTheme.typography.titleLarge)
         }
     }

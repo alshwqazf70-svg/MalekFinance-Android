@@ -133,7 +133,7 @@ internal fun RecurringIncomeSection(
                     )
                 }
             }
-            Button(
+            GoldFormButton(
                 onClick = {
                     val amountMinor = parseRecurringIncomeAmount(amount)
                     val requestedDay = parseRecurringDay(monthlyDay)
@@ -257,7 +257,7 @@ internal fun RecurringIncomeSection(
                                 }
                             ) { Text("تعديل", color = FinanceColors.PrimaryLight) }
                             if (rule.isActive) {
-                                Button(
+                                GoldFormButton(
                                     onClick = {
                                         scope.launch {
                                             if (busyRules[rule.id] == true) return@launch

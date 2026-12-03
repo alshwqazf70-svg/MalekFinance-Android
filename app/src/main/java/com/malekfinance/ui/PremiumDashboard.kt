@@ -135,7 +135,7 @@ internal fun PremiumDashboard(
             if (selectedWallets.isEmpty()) item(key = "onboarding") {
                 AtelierCard {
                     AtelierEmpty("أول خطوة، أول وضوح", "أنشئ محفظة بعملة $currency وأدخل رصيدها الافتتاحي. لن نملأ لوحتك بأموال تجريبية.", Icons.Default.AccountBalanceWallet)
-                    Button(onClick = onMoney) { Text("إنشاء محفظة") }
+                    GoldFormButton(onClick = onMoney) { Text("إنشاء محفظة") }
                 }
             }
             item(key = "comparison") {

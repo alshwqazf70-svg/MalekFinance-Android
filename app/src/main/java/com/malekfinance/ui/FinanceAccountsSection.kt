@@ -57,7 +57,7 @@ internal fun FinanceAccountsSection(
                         FilterChip(selected = currency == code, onClick = { currency = code }, label = { Text(code) })
                     }
                 }
-                Button(enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+                GoldFormButton(enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
                     busy = true
                     scope.launch {
                         runCatching { FinanceAccountOperations.getOrCreate(db, name, currency, type) }

@@ -45,7 +45,7 @@ New `FinanceAccountStatement.kt` is a **read-only projection**, not a replacemen
 
 ## Validation methods and limits
 
-- Local isolated Kotlin/assertion fallback: **244 passed, 0 failed**, separately in UTC, Asia/Aden and America/New_York. Not Gradle/JUnit/Android execution.
+- Local isolated Kotlin/assertion fallback: **247 passed, 0 failed**, separately in UTC, Asia/Aden and America/New_York. Not Gradle/JUnit/Android execution.
 - Eight added projection tests cover grocery partial/full repayment, same-name account/currency/direction isolation, duplicate suppression, ordinary cash purchases, historical endpoints and Long overflow safety.
 - Source protection, no-emulator policy, migration SQL/schema structural audits and whitespace checks passed.
 - Updated instrumentation navigation/draft/appearance tests for the new destinations. Compiling them is not executing them.
@@ -67,3 +67,22 @@ For each render/device screenshot review: black/brown surface, gold hierarchy, t
 6. Exercise date filters/report detail/export scope, currencies, transfers, savings, bills, recurrence, backup/restore and privacy. Capture screenshots after real data updates.
 
 Native CI outcome, artifacts and actual render review are recorded below when available. Successful compilation alone is not a visual acceptance claim.
+
+
+## Iterative native render review
+
+The first successful six-screen execution (`466a0c0`, run 47175513578) passed 267 Gradle/JUnit tests. A second successful run (`a337e32`, run 47177096454) passed 268 tests including narrow 320dp rendering. Production APK size at that stage: 18,936,105 bytes. These are intermediate build results, not the final revision's evidence.
+
+Reviewed actual native-View JVM renders of all six screens against the written specification. This revealed and led to corrections of:
+
+- Physical left/right placement of the logo/name versus notification bell, independent of RTL body direction.
+- Unnecessary chart icon and uncentered title in the add-operation header.
+- Ambiguous RTL placement of minus signs/currency codes: new **presentation-only** grouping and Unicode isolation, with exact BigInteger/BigDecimal values, Arabic currency labels and dedicated tests. Export/storage formats are unchanged.
+- Financial row height and amount alignment: amounts now have their own side column rather than extending every row vertically.
+- Primary buttons in retained finance forms now share the metallic-gradient component instead of solid Material buttons.
+- Report root back navigation returns home rather than selecting the already-active root.
+- Decorative English chapter kickers removed from retained tools.
+
+Full-resolution PNGs are retained in the verification artifact. Repository/API JPEG previews are scaled to 300px wide and compressed **only for review transport**; they do not represent the full-resolution text quality. Initial capture attempts using PixelCopy timed out in Robolectric; the test now captures the actual native-rendered Android View and asserts non-uniform pixels. No fake/manual screen raster was substituted.
+
+A dedicated `GoldDeviceScreensUiTest` is supplied for later physical-phone captures using an isolated test DB. It has been compiled, not executed here. With both compatible debug APKs installed on a physical phone, run the instrumentation class via AndroidJUnitRunner; captures go under the app's external-files `gold-device-screenshots` directory. No emulator command is provided or required.

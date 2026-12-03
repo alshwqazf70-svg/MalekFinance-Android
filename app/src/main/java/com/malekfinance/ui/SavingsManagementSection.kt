@@ -68,7 +68,7 @@ internal fun SavingsManagementSection(
                     FilterChip(selected = selectedWallet?.id == wallet.id, onClick = { selectedWalletId = wallet.id }, label = { Text(wallet.name + " • " + wallet.currencyCode) })
                 }
             }
-            Button(
+            GoldFormButton(
                 onClick = {
                     val targetMinor = parseSavingsAmount(targetAmount)
                     when {
@@ -129,7 +129,7 @@ internal fun SavingsManagementSection(
                                 modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ المساهمة (" + goal.currencyCode + ")") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true
                             )
-                            Button(
+                            GoldFormButton(
                                 onClick = {
                                     val amountMinor = parseSavingsAmount(amountInputs[goal.id].orEmpty())
                                     when {
@@ -160,7 +160,7 @@ internal fun SavingsManagementSection(
                                 modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ السحب (" + goal.currencyCode + ")") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true
                             )
-                            Button(
+                            GoldFormButton(
                                 onClick = {
                                     val amountMinor = parseSavingsAmount(withdrawalInputs[goal.id].orEmpty())
                                     when {

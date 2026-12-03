@@ -96,7 +96,7 @@ fun FinanceApp(db: FinanceDb) {
     val roots = listOf(FinanceSection.HOME,FinanceSection.ACCOUNTS,FinanceSection.REPORTS,FinanceSection.MONEY)
     fun open(target: FinanceSection) { if(section in roots) returnRoot=section; section=target }
     fun tool(title: String) { requestedMoneyTool=title; open(FinanceSection.TOOLS) }
-    fun back() { section=returnRoot }
+    fun back() { section=if(section in roots) FinanceSection.HOME else returnRoot }
     androidx.activity.compose.BackHandler(section !in roots) { back() }
     FinanceTheme(atmosphere) {
         HorizonSystemBars(false)
@@ -109,7 +109,7 @@ fun FinanceApp(db: FinanceDb) {
                         when(section) {
                             FinanceSection.HOME,FinanceSection.MONEY -> GoldScreenHeader(onNotifications={tool("الفواتير")})
                             FinanceSection.ACCOUNTS -> Unit
-                            else -> GoldScreenHeader(if(section==FinanceSection.TOOLS) requestedMoneyTool else section.title,onBack={back()})
+                            else -> GoldScreenHeader(if(section==FinanceSection.TOOLS) requestedMoneyTool else section.title,onBack={back()},trailing=if(section==FinanceSection.REPORTS || section==FinanceSection.REPORT_DETAILS) Icons.Default.BarChart else null)
                         }
                     } },
                     bottomBar={if(section!=FinanceSection.VOICE) GoldFinanceBottomBar((if(section in roots) section else returnRoot).title) { label ->
@@ -309,7 +309,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
+                                GoldFormButton(onClick = {
                                     val normalized = normalizeFinanceAmount(editAmount).replace('٫', '.').replace(',', '.').trim()
                                     val amountMinor = runCatching {
                                         normalized.toBigDecimalOrNull()?.movePointRight(2)?.longValueExact()
@@ -1171,7 +1171,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         }
                         if (eligibleDebts.isEmpty()) Text("لا توجد ديون مفتوحة من النوع المطلوب. سجّل الدين أولاً.", color = FinanceColors.TextSecondary)
                         Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = ::confirmVoiceDebtPayment, modifier = Modifier.fillMaxWidth(), enabled = !isDebtPaymentSaving && eligibleDebts.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = FinanceColors.Primary)) { Text(if (isDebtPaymentSaving) "جارٍ تسجيل الدفعة..." else "مراجعة وتأكيد الدفعة") }
+                        GoldFormButton(onClick = ::confirmVoiceDebtPayment, modifier = Modifier.fillMaxWidth(), enabled = !isDebtPaymentSaving && eligibleDebts.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = FinanceColors.Primary)) { Text(if (isDebtPaymentSaving) "جارٍ تسجيل الدفعة..." else "مراجعة وتأكيد الدفعة") }
                         TextButton(onClick = ::cancelVoiceDraft, modifier = Modifier.fillMaxWidth(), enabled = !isDebtPaymentSaving) { Text("إلغاء الدفعة") }
                     }
                 }
@@ -1261,7 +1261,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             }
                         }
                         Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Button(
+                        GoldFormButton(
                             onClick = ::confirmVoiceDebt,
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isDebtSaving && (!debtIsCreditPurchase || debtCreditConfirmed),
@@ -1321,7 +1321,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             enabled = !isTransferSaving
                         )
                         Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        Button(
+                        GoldFormButton(
                             onClick = ::confirmVoiceTransfer,
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isTransferSaving,
@@ -1392,7 +1392,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         }
                     }
                     Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    Button(
+                    GoldFormButton(
                         onClick = ::saveReviewedDraft,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !isSavingDraft,
@@ -1484,7 +1484,7 @@ private fun DebtManagementSection(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true
             )
-            Button(
+            GoldFormButton(
                 onClick = {
                     val cleanName = person.trim()
                     val cleanDescription = description.trim()
@@ -1560,7 +1560,7 @@ private fun DebtManagementSection(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true
                             )
-                            Button(
+                            GoldFormButton(
                                 onClick = {
                                     val normalized = normalizeFinanceAmount(paymentInputs[debt.id].orEmpty()).replace('٫', '.').replace(',', '.').trim()
                                     val amountMinor = runCatching { normalized.toBigDecimalOrNull()?.movePointRight(2)?.longValueExact() }.getOrNull()
@@ -1775,7 +1775,7 @@ private fun ReportsLandingScreen(
                     Text("كلمتا المرور غير متطابقتين.", color = FinanceColors.Warning)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { backupLauncher.launch("malek-finance-backup.mfb") }, enabled = !backupBusy && backupPassword.length >= 8 && backupPassword == backupPasswordConfirm) {
+                    GoldFormButton(onClick = { backupLauncher.launch("malek-finance-backup.mfb") }, enabled = !backupBusy && backupPassword.length >= 8 && backupPassword == backupPasswordConfirm) {
                         Text(if (backupBusy) "جارٍ العمل..." else "إنشاء نسخة")
                     }
                     OutlinedButton(onClick = { showRestoreConfirmation = true }, enabled = !backupBusy && backupPassword.length >= 8) {
@@ -1893,7 +1893,7 @@ private fun ReportsLandingScreen(
                         singleLine = true,
                         label = { Text("إلى تاريخ YYYY-MM-DD") }
                     )
-                    Button(onClick = {
+                    GoldFormButton(onClick = {
                         val start = com.malekfinance.FinanceBillPolicy.parseLocalDate(customStartText)
                         val end = com.malekfinance.FinanceBillPolicy.parseLocalDate(customEndText)
                         if (start == null || end == null || end < start) {
@@ -2124,7 +2124,7 @@ private fun MoneyLandingScreen(
                         FilterChip(selected = categoryKind == "INCOME", onClick = { categoryKind = "INCOME" }, label = { Text("دخل") })
                         FilterChip(selected = categoryKind == "BOTH", onClick = { categoryKind = "BOTH" }, label = { Text("كلاهما") })
                     }
-                    Button(
+                    GoldFormButton(
                         onClick = {
                             val name = com.malekfinance.FinanceCategoryPolicy.normalizedName(categoryName)
                             when {
@@ -2205,7 +2205,7 @@ private fun MoneyLandingScreen(
                             FilterChip(selected = walletType == code, onClick = { walletType = code }, label = { Text(label) })
                         }
                     }
-                    Button(
+                    GoldFormButton(
                         onClick = {
                             val name = walletName.trim()
                             val normalized = normalizeFinanceAmount(openingBalance).replace('٫', '.').replace(',', '.').trim()
@@ -2259,7 +2259,7 @@ private fun MoneyLandingScreen(
                     if (fromWallet != null && toWallet != null && fromWallet.currencyCode != toWallet.currencyCode) {
                         Text("لا يمكن تحويل " + fromWallet.currencyCode + " إلى " + toWallet.currencyCode + " قبل تحديد سعر صرف موثوق.", color = FinanceColors.Expense, style = MaterialTheme.typography.bodySmall)
                     }
-                    Button(
+                    GoldFormButton(
                         onClick = {
                             val normalized = normalizeFinanceAmount(transferAmount).replace('٫', '.').replace(',', '.').trim()
                             val amountMinor = runCatching { normalized.toBigDecimalOrNull()?.movePointRight(2)?.longValueExact() }.getOrNull()
@@ -2336,7 +2336,7 @@ private fun MoneyLandingScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true
                         )
-                        Button(
+                        GoldFormButton(
                             onClick = {
                                 val normalized = normalizeFinanceAmount(budgetLimit).replace('٫', '.').replace(',', '.').trim()
                                 val limitMinor = runCatching { normalized.toBigDecimalOrNull()?.movePointRight(2)?.longValueExact() }.getOrNull()

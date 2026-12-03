@@ -131,7 +131,7 @@ internal fun PersonCreditSection(
             }) { Text("تحديد يوم ووقت الشراء") }
             if (customAt != null) TextButton(onClick = { customAt = null }, enabled = !busy) { Text("الوقت الحالي") }
         }
-        Button(enabled = !busy && wallet != null, modifier = Modifier.fillMaxWidth(), onClick = {
+        GoldFormButton(enabled = !busy && wallet != null, modifier = Modifier.fillMaxWidth(), onClick = {
             val value = minor(amount)
             val selectedWallet = wallet
             val cleanPerson = FinancePersonStatements.normalizePerson(person)
@@ -203,7 +203,7 @@ internal fun PersonCreditSection(
             if (statementDebtType == "OWED_BY_ME") {
                 OutlinedTextField(repayment, { repayment = it }, label = { Text("مبلغ سداد لهذا الشخص (${account.third})") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true)
                 paymentWallets.forEach { w -> FilterChip(selected = paymentWallet?.id == w.id, onClick = { paymentWalletId = w.id }, enabled = !busy, label = { Text("السداد من: ${w.name}") }) }
-                Button(enabled = !busy && paymentWallet != null, onClick = {
+                GoldFormButton(enabled = !busy && paymentWallet != null, onClick = {
                     val value = minor(repayment)
                     if (value == null || value <= 0) status = "أدخل مبلغ سداد صحيحاً." else settlementRequest = value to paymentWallet!!.id
                 }) { Text("مراجعة سداد الحساب") }

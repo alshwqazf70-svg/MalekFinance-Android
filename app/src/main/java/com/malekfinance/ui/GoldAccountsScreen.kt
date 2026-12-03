@@ -82,7 +82,7 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(account.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                 Text(FinanceExportData.accountType(account)+" · $count عملية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodyMedium)
-                Text(FinanceMoney.format(position.net,account.currencyCode),color=if(position.net.signum()<0) FinanceColors.Expense else FinanceColors.Income,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+                Text(goldMoney(position.net,account.currencyCode),color=if(position.net.signum()<0) FinanceColors.Expense else FinanceColors.Income,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
                 Text(if(position.net.signum()<0) "مستحق للحساب" else if(position.net.signum()>0) "مستحق لي" else "لا مستحقات صافية",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
             }
             Icon(Icons.Default.ChevronLeft,null,tint=GoldTokens.Gold)
@@ -101,23 +101,23 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
         item { GoldGradientCard(prominent=true) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 GoldIcon(if(account.accountType=="PERSON") Icons.Default.Person else Icons.Default.Storefront)
-                Column {Text(account.name,fontWeight=FontWeight.Bold);Text("الرصيد الحالي · صافي المستحقات",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.net,account.currencyCode),style=MaterialTheme.typography.headlineMedium,color=GoldTokens.Bright)}
+                Column {Text(account.name,fontWeight=FontWeight.Bold);Text("الرصيد الحالي · صافي المستحقات",color=FinanceColors.TextSecondary);Text(goldMoney(position.net,account.currencyCode),style=MaterialTheme.typography.headlineMedium,color=GoldTokens.Bright)}
             }
         } }
         item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
         if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب") } }
         items(matching,key={it.key}) { event ->
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldTokens.Cream)) {
-                GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),FinanceMoney.format(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
+                GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
             }
         }
         item { GoldGradientCard {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
-                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(FinanceMoney.format(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("مجموع ما له",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedByMe,account.currencyCode),color=FinanceColors.Expense,fontWeight=FontWeight.Bold)}
+                Column(Modifier.weight(1f)) {Text("مجموع ما عليه",color=FinanceColors.TextSecondary);Text(goldMoney(position.owedToMe,account.currencyCode),color=FinanceColors.Income,fontWeight=FontWeight.Bold)}
             }
             HorizontalDivider(color=GoldTokens.Edge)
-            Text("الصافي: ${FinanceMoney.format(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)
+            Text("الصافي: ${goldMoney(position.net,account.currencyCode)}",fontWeight=FontWeight.Bold)
             Text("المجاميع هي المستحقات المتبقية بعد الدفعات. العمليات النقدية المسددة لا تنشئ ديناً جديداً.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
         item { GoldGlowButton("إدارة الحساب وتصحيح الروابط",Icons.Default.ManageAccounts,onClick=onManage) }

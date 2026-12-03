@@ -55,7 +55,6 @@ internal fun AtelierChapter(kicker: String, title: String, description: String, 
             }
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(kicker, color = primary, style = MaterialTheme.typography.labelSmall)
                     Icon(icon, null, tint = accent, modifier = Modifier.size(28.dp))
                 }
                 Text(title, style = MaterialTheme.typography.headlineMedium)

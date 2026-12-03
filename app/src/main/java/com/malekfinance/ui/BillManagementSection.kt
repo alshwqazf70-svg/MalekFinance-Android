@@ -237,7 +237,7 @@ internal fun BillManagementSection(
                     )
                 }
             }
-            Button(
+            GoldFormButton(
                 onClick = {
                     val amountMinor = parseBillAmount(amount)
                     val dueAt = FinanceBillPolicy.parseLocalDate(dueDate)
@@ -353,7 +353,7 @@ internal fun BillManagementSection(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (bill.isActive && due) {
-                                Button(
+                                GoldFormButton(
                                     onClick = {
                                         scope.launch {
                                             if (busyBills[bill.id] == true) return@launch

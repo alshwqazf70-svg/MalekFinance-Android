@@ -41,7 +41,7 @@ internal fun VoiceBillDraftCard(
                 Text("موعد الاستحقاق: " + FinanceBillPolicy.formatLocalDate(bill.nextDueAt))
             }
             Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onConfirm, enabled = !busy && selected != null,
+            GoldFormButton(onClick = onConfirm, enabled = !busy && selected != null,
                 modifier = Modifier.fillMaxWidth().testTag("confirm-voice-bill")) {
                 Text(if (busy) "جارٍ تسجيل الدفع..." else "تأكيد دفع الفاتورة")
             }
@@ -85,7 +85,7 @@ internal fun VoiceSavingsDraftCard(
                 label = { Text("مبلغ الادخار (" + (selected?.currencyCode ?: "اختر هدفاً") + ")") },
                 modifier = Modifier.fillMaxWidth().testTag("voice-savings-amount"))
             Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onConfirm, enabled = !busy && selected != null,
+            GoldFormButton(onClick = onConfirm, enabled = !busy && selected != null,
                 modifier = Modifier.fillMaxWidth().testTag("confirm-voice-savings")) {
                 Text(if (busy) "جارٍ التسجيل..." else if (withdrawal) "تأكيد السحب من الادخار" else "تأكيد مساهمة الادخار")
             }

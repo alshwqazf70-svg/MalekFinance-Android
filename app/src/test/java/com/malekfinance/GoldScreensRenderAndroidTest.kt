@@ -74,6 +74,8 @@ class GoldScreensRenderAndroidTest {
         compose.onNodeWithTag("gold-account-statement").assertIsDisplayed();capture("04-account-statement")
         compose.onNodeWithTag("gold-nav-التقارير").performClick()
         compose.onNodeWithTag("gold-reports").assertIsDisplayed();capture("05-reports")
+        compose.onNodeWithContentDescription("رجوع").performClick()
+        compose.onNodeWithTag("gold-home").assertIsDisplayed()
         compose.onNodeWithTag("gold-nav-المزيد").performClick()
         compose.onNodeWithTag("gold-services").assertIsDisplayed();capture("06-services")
         compose.onNodeWithText("إضافة عملية",substring=false).performClick()

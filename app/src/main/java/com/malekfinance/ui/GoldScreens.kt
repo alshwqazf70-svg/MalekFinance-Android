@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.malekfinance.*
 import java.math.BigInteger
 
@@ -56,7 +57,7 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
     LazyColumn(modifier.fillMaxSize().testTag("gold-home"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
         item { GoldBalanceCard(balance,currency,hidden,onPrivacy=onPrivacy) }
         item { GoldCurrencies(currency) { currency=it } }
-        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ عليك",atelierMoney(position.owedByMe,currency,hidden),false,Modifier.weight(1f)); GoldDebtTile("مبالغ لك",atelierMoney(position.owedToMe,currency,hidden),true,Modifier.weight(1f)) } }
+        item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { GoldDebtTile("مبالغ عليك",goldAmount(position.owedByMe,currency,hidden),false,Modifier.weight(1f)); GoldDebtTile("مبالغ لك",goldAmount(position.owedToMe,currency,hidden),true,Modifier.weight(1f)) } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             GoldGradientCard(Modifier.weight(1f).testTag("gold-service-add"),onClick=onAdd) { GoldIcon(Icons.Default.ShoppingCart); Text("إضافة عملية سريعة",fontWeight=FontWeight.Bold) }
             GoldGradientCard(Modifier.weight(1f),onClick=onAccounts) { GoldIcon(Icons.Default.Groups); Text("الحسابات",fontWeight=FontWeight.Bold); Text("أشخاص ومحلات",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
@@ -65,7 +66,7 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
         if(recent.isEmpty()) item { GoldGradientCard { Text("لا توجد عمليات بهذه العملة بعد"); Text("أضف عملية حقيقية لبدء سجلك المالي.",color=FinanceColors.TextSecondary) } }
         items(recent,key={it.event.key}) { activity ->
             val event=activity.event
-            GoldTransactionItem(activity.name,event.description,FinancePersonStatements.dateTime(event.timestamp),atelierMoney(BigInteger.valueOf(event.amountMinor),currency,hidden),event.credit)
+            GoldTransactionItem(activity.name,event.description,FinancePersonStatements.dateTime(event.timestamp),goldAmount(BigInteger.valueOf(event.amountMinor),currency,hidden),event.credit)
         }
     }
 }
@@ -81,8 +82,8 @@ internal fun GoldTransactionItem(title: String,description: String,date: String,
             if(title.isNotBlank()) Text(title,color=text,fontWeight=FontWeight.Bold)
             Text(description,color=text,style=MaterialTheme.typography.bodyMedium)
             Text(date,color=secondary,style=MaterialTheme.typography.labelMedium)
-            Text(amount,color=color,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
         }
+        Text(amount,Modifier.widthIn(max=118.dp),color=color,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -128,7 +129,7 @@ internal fun GoldDonutChart(mine: BigInteger,theirs: BigInteger,net: BigInteger,
     val fraction=atelierRatio(mine,total)
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min=205.dp),contentAlignment=Alignment.Center) {
         val diameter=minOf(maxWidth,218.dp)
-        Canvas(Modifier.size(diameter).semantics { contentDescription="مبالغ لك ${FinanceMoney.format(mine,currency)}، مبالغ عليك ${FinanceMoney.format(theirs,currency)}" }) {
+        Canvas(Modifier.size(diameter).semantics { contentDescription="مبالغ لك ${goldMoney(mine,currency)}، مبالغ عليك ${goldMoney(theirs,currency)}" }) {
             val stroke=25.dp.toPx(); val inset=stroke/2
             drawArc(Color(0xFF382B18),-90f,360f,false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
             if(total.signum()>0) {
@@ -136,7 +137,7 @@ internal fun GoldDonutChart(mine: BigInteger,theirs: BigInteger,net: BigInteger,
                 if(theirs.signum()>0) drawArc(FinanceColors.Expense,-90f+360f*fraction,360f*(1-fraction),false,Offset(inset,inset),Size(size.width-stroke,size.height-stroke),style=Stroke(stroke))
             }
         }
-        Column(Modifier.width(diameter * .66f),horizontalAlignment=Alignment.CenterHorizontally) { Text("صافي الرصيد",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge); Text(FinanceMoney.format(net,currency),color=GoldTokens.Cream,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
+        Column(Modifier.width(diameter * .66f),horizontalAlignment=Alignment.CenterHorizontally) { Text("صافي الرصيد",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelLarge); Text(goldNumber(net),color=GoldTokens.Cream,fontSize=if(diameter<170.dp) 17.sp else 21.sp,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium.copy(textDirection=androidx.compose.ui.text.style.TextDirection.Ltr)); Text(goldCurrency(currency),color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium) }
     }
 }
 
@@ -175,16 +176,16 @@ internal fun GoldReports(transactions: List<FinanceTransaction>,wallets: List<Fi
                 GoldDonutChart(pos.owedToMe,pos.owedByMe,balance,currency,Modifier.weight(1.2f))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     Text("● مبالغ لك",color=FinanceColors.Income,fontWeight=FontWeight.Bold)
-                    Text(FinanceMoney.format(pos.owedToMe,currency),style=MaterialTheme.typography.titleMedium)
+                    Text(goldMoney(pos.owedToMe,currency),style=MaterialTheme.typography.titleMedium)
                     Text("● مبالغ عليك",color=FinanceColors.Expense,fontWeight=FontWeight.Bold)
-                    Text(FinanceMoney.format(pos.owedByMe,currency),style=MaterialTheme.typography.titleMedium)
+                    Text(goldMoney(pos.owedByMe,currency),style=MaterialTheme.typography.titleMedium)
                 }
             }
             Text("الحلقة: المستحقات المتبقية حتى نهاية الفترة أو الآن. المركز: رصيد محافظ العملة، وهو مستقل عن المستحقات.",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.bodySmall)
         } }
         item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(FinanceMoney.format(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
-            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.TrendingUp); Text("الدخل"); Text(FinanceMoney.format(totals?.income ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
+            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.ShoppingBag); Text("المصروفات"); Text(goldMoney(totals?.expense ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
+            GoldGradientCard(Modifier.weight(1f)) { GoldIcon(Icons.Default.TrendingUp); Text("الدخل"); Text(goldMoney(totals?.income ?: BigInteger.ZERO,currency),style=MaterialTheme.typography.titleLarge) }
         } }
         item { GoldGlowButton("عرض التفاصيل",Icons.Default.Description,onClick={onDetails(currency,range.first,range.second)}) }
     }
