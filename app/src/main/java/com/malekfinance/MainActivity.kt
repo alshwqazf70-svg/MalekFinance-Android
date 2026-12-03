@@ -62,8 +62,11 @@ interface FinanceDao {
     suspend fun forWallet(walletId: Long): List<FinanceTransaction>
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): FinanceTransaction?
-    @Query("UPDATE transactions SET accountId = :accountId WHERE debtId = :debtId")
-    suspend fun updateDebtAccountLinks(debtId: Long, accountId: Long)
+    @Query("UPDATE transactions SET accountId = :accountId, note = CASE " +
+        "WHEN note LIKE 'سداد دين:%' THEN 'سداد دين: ' || :accountName " +
+        "WHEN note LIKE 'سداد حساب:%' THEN 'سداد حساب: ' || :accountName " +
+        "WHEN note LIKE 'تحصيل دين:%' THEN 'تحصيل دين: ' || :accountName ELSE note END WHERE debtId = :debtId")
+    suspend fun updateDebtAccountLinks(debtId: Long, accountId: Long, accountName: String)
     @Insert suspend fun insert(item: FinanceTransaction): Long
     @Update suspend fun update(item: FinanceTransaction)
     @Delete suspend fun delete(item: FinanceTransaction)
