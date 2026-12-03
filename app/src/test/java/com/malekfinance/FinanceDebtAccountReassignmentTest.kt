@@ -51,7 +51,7 @@ class FinanceDebtAccountReassignmentTest {
             FinanceDebt(
                 personName = "البقالة القديمة", description = "شراء قديم", debtType = "OWED_BY_ME",
                 principalMinor = 1_000, currencyCode = "YER", walletId = walletId,
-                accountId = personAccount, cashMovementRecorded = 1, createdAt = 1_000L
+                accountId = personAccount, cashMovementRecorded = true, createdAt = 1_000L
             )
         )
         db.dao().insert(
@@ -93,7 +93,7 @@ class FinanceDebtAccountReassignmentTest {
             FinanceDebt(
                 personName = "عبده", description = "سلفة", debtType = "OWED_BY_ME",
                 principalMinor = 1_000, currencyCode = "YER", walletId = walletId,
-                accountId = personAccount, cashMovementRecorded = 0, createdAt = 1_000L
+                accountId = personAccount, cashMovementRecorded = false, createdAt = 1_000L
             )
         )
 
