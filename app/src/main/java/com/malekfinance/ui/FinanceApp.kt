@@ -604,7 +604,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             kind = null
             hasDebtDraft = true
             debtPersonDraft = parsed.debtPersonName.orEmpty()
-            debtDescriptionDraft = parsed.description
+            debtDescriptionDraft = if (parsed.isCreditPurchase && parsed.description == "شراء آجل: قات") "شراء آجل: مشتريات" else parsed.description
             debtAmountDraft = parsed.amount.orEmpty()
             debtTypeDraft = parsed.debtType ?: "OWED_BY_ME"
             debtWalletDraftId = selectedWallet?.id
