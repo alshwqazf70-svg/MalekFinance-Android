@@ -55,4 +55,23 @@ class FinanceAccountStatementTest {
         val event=FinanceAccountStatement.events(account,emptyList(),debts,listOf(payment(amount=100))).first()
         assertTrue(event.payment); assertTrue(!event.credit)
     }
+
+    @Test fun sharedReportDoesNotTreatSettledCashExpenseAsUnpaidDebt() {
+        val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء نقدي",accountId=1,createdAt=300)
+        val events=FinanceAccountStatement.events(account,listOf(tx),emptyList(),emptyList())
+        val report=FinanceAccountShareReport.build(account,events,generatedAt=400)
+        assertTrue(report.contains("مصروف نقدي مسجل"))
+        assertTrue(report.contains("إجمالي المصروف النقدي المسجل: 100.00 YER"))
+        assertTrue(report.contains("إجمالي الحركات التي أضافت مستحقاً عليّ: 0.00 YER"))
+        assertTrue(report.contains("رصيد المستحقات بعد الحركة: 0.00 YER"))
+    }
+    @Test fun sharedReportKeepsDebtAndRepaymentBalanceSeparateFromCashMovements() {
+        val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء نقدي",accountId=1,createdAt=150)
+        val events=FinanceAccountStatement.events(account,listOf(tx),listOf(debt()),listOf(payment()))
+        val report=FinanceAccountShareReport.build(account,events,generatedAt=400)
+        assertTrue(report.contains("إجمالي المصروف النقدي المسجل: 100.00 YER"))
+        assertTrue(report.contains("إجمالي الحركات التي أضافت مستحقاً عليّ: 5000.00 YER"))
+        assertTrue(report.contains("الصافي: -5000.00 YER"))
+    }
+
 }
