@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FinanceDbMigrationInstrumentedTest {
     @Test
-    fun versionOneDatabaseMigratesThroughRoomToVersionTwelveWithoutLosingTransactions() = runBlocking {
+    fun versionOneDatabaseMigratesThroughRoomToVersionThirteenWithoutLosingTransactions() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "finance-migration-v1-test.db"
         context.deleteDatabase(databaseName)
@@ -48,7 +48,7 @@ class FinanceDbMigrationInstrumentedTest {
             val sqlite = migratedDb.openHelper.writableDatabase
             sqlite.query("PRAGMA user_version").use { cursor ->
                 assertTrue(cursor.moveToFirst())
-                assertEquals(12, cursor.getInt(0))
+                assertEquals(13, cursor.getInt(0))
             }
             val preserved = migratedDb.dao().forWallet(1).single()
             assertEquals(oldId, preserved.id)
@@ -58,9 +58,10 @@ class FinanceDbMigrationInstrumentedTest {
             assertEquals("عام", preserved.category)
             assertEquals(1L, preserved.walletId)
             assertEquals("YER", preserved.currencyCode)
+            assertEquals(null, preserved.accountId)
 
             val requiredTables = setOf(
-                "wallets", "transfers", "categories", "budgets", "debts",
+                "accounts", "wallets", "transfers", "categories", "budgets", "debts",
                 "debt_payments", "savings_goals", "savings_entries",
                 "recurring_income_rules", "recurring_income_entries",
                 "recurring_expense_rules", "recurring_expense_entries",
