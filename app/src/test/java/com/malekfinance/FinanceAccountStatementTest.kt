@@ -34,6 +34,40 @@ class FinanceAccountStatementTest {
         assertTrue(events.first().credit)
         assertTrue(events.last().purchase)
     }
+    @Test fun orphanedExplicitLoanTransactionsAreIncludedInAccountPositionAndTimeline() {
+        val legacyLoan = FinanceTransaction(
+            id = 21, amountMinor = 125000, kind = "DEBT_RECEIVED",
+            note = "استلام قرض من: مالك", accountId = 1, createdAt = 250
+        )
+        val ordinaryPurchase = FinanceTransaction(
+            id = 22, amountMinor = 100000, kind = "EXPENSE",
+            note = "شراء ماء", accountId = 1, createdAt = 260
+        )
+        val position = FinanceAccountStatement.position(
+            emptyList(), emptyList(), "YER", 1, transactions = listOf(legacyLoan, ordinaryPurchase)
+        )
+        assertEquals(BigInteger.valueOf(125000), position.owedByMe)
+        assertEquals(BigInteger.ZERO, position.owedToMe)
+        val events = FinanceAccountStatement.events(account, listOf(legacyLoan, ordinaryPurchase), emptyList(), emptyList())
+        val loanEvent = events.first { it.description.contains("قرض") }
+        val purchaseEvent = events.first { it.description.contains("ماء") }
+        assertTrue(!loanEvent.cashMovement)
+        assertTrue(!loanEvent.credit)
+        assertTrue(purchaseEvent.cashMovement)
+    }
+
+    @Test fun orphanedIssuedLoanIsCountedAsAmountOwedToMe() {
+        val legacyLoan = FinanceTransaction(
+            id = 23, amountMinor = 75000, kind = "DEBT_ISSUED",
+            note = "إقراض سلفة إلى: سامي", accountId = 1, createdAt = 250
+        )
+        val position = FinanceAccountStatement.position(
+            emptyList(), emptyList(), "YER", 1, transactions = listOf(legacyLoan)
+        )
+        assertEquals(BigInteger.valueOf(75000), position.owedToMe)
+        assertEquals(BigInteger.ZERO, position.owedByMe)
+    }
+
     @Test fun ordinaryCashPurchaseDoesNotInventUnpaidDebt() {
         val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء نقدي",accountId=1,createdAt=300)
         assertEquals(1,FinanceAccountStatement.events(account,listOf(tx),emptyList(),emptyList()).size)
