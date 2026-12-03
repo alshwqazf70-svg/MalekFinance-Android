@@ -141,7 +141,7 @@ class FinanceAccountStatementTest {
         assertTrue(entries.containsKey("[Content_Types].xml"))
         assertTrue(entries.containsKey("xl/workbook.xml"))
         val sheet = entries.getValue("xl/worksheets/sheet1.xml")
-        assertTrue(sheet.contains("rightToLeft=\\"1\\""))
+        assertTrue(sheet.contains("rightToLeft=\"1\""))
         assertTrue(sheet.contains("رقم العملية"))
         assertTrue(sheet.contains("اليوم"))
         assertTrue(sheet.contains("التاريخ"))
