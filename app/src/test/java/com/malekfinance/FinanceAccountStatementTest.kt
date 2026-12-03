@@ -68,6 +68,21 @@ class FinanceAccountStatementTest {
         assertEquals(BigInteger.ZERO, position.owedByMe)
     }
 
+    @Test fun legacyUnlinkedCashPrincipalIsNotCountedTwiceWhenDebtRowExists() {
+        val recordedDebt = debt().copy(cashMovementRecorded = true, createdAt = 250)
+        val origin = FinanceTransaction(
+            id = 24, amountMinor = 500000, kind = "DEBT_RECEIVED",
+            note = "استلام قرض من: البقالة", accountId = 1, createdAt = 250
+        )
+        val position = FinanceAccountStatement.position(
+            listOf(recordedDebt), emptyList(), "YER", 1, transactions = listOf(origin)
+        )
+        assertEquals(BigInteger.valueOf(500000), position.owedByMe)
+        val events = FinanceAccountStatement.events(account, listOf(origin), listOf(recordedDebt), emptyList())
+        assertEquals(1, events.size)
+        assertEquals("debt:1", events.single().key)
+    }
+
     @Test fun ordinaryCashPurchaseDoesNotInventUnpaidDebt() {
         val tx=FinanceTransaction(id=8,amountMinor=10000,kind="EXPENSE",note="شراء نقدي",accountId=1,createdAt=300)
         assertEquals(1,FinanceAccountStatement.events(account,listOf(tx),emptyList(),emptyList()).size)
