@@ -27,7 +27,7 @@ internal fun HorizonLaunchpad(onAssistant: () -> Unit, onTool: (String) -> Unit)
                 Icon(Icons.Default.AutoAwesome, null, tint = FinanceColors.PrimaryLight, modifier = Modifier.size(30.dp))
                 Text("استوديو المساعد", color = FinanceColors.TextPrimary, fontWeight = FontWeight.Bold)
                 Text("صوت · كتابة · أفكار", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF16463A))
+                Icon(Icons.Default.ArrowBack, null, tint = FinanceColors.PrimaryLight)
             }
         }
         Surface(onClick = { onTool("الادخار") }, color = FinanceColors.Surface, border = BorderStroke(1.dp, FinanceColors.Divider),
