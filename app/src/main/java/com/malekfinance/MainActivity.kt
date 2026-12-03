@@ -65,7 +65,9 @@ interface FinanceDao {
     @Query("UPDATE transactions SET accountId = :accountId, note = CASE " +
         "WHEN note LIKE 'سداد دين:%' THEN 'سداد دين: ' || :accountName " +
         "WHEN note LIKE 'سداد حساب:%' THEN 'سداد حساب: ' || :accountName " +
-        "WHEN note LIKE 'تحصيل دين:%' THEN 'تحصيل دين: ' || :accountName ELSE note END WHERE debtId = :debtId")
+        "WHEN note LIKE 'تحصيل دين:%' THEN 'تحصيل دين: ' || :accountName " +
+        "WHEN note LIKE 'استلام قرض من:%' THEN 'استلام قرض من: ' || :accountName " +
+        "WHEN note LIKE 'إقراض سلفة إلى:%' THEN 'إقراض سلفة إلى: ' || :accountName ELSE note END WHERE debtId = :debtId")
     suspend fun updateDebtAccountLinks(debtId: Long, accountId: Long, accountName: String)
     @Insert suspend fun insert(item: FinanceTransaction): Long
     @Update suspend fun update(item: FinanceTransaction)
