@@ -70,7 +70,7 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
         if(filter=="موردون") item { Text("يشمل الموردين والجهات المسجلة بنوع «أخرى / جهة»؛ لا نغيّر تصنيف بياناتك القديمة.",style=MaterialTheme.typography.bodySmall,color=FinanceColors.TextSecondary) }
         if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حسابات مطابقة"); Text("أضف حساباً أو غيّر البحث والفئة.",color=FinanceColors.TextSecondary) } }
         items(matching,key={it.id}) { account ->
-            val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
+            val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
             val count=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments).size }
             GoldAccountItem(account,position,count) { selectedId=account.id }
         }
@@ -97,7 +97,7 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
 private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,onAddTransaction: (Boolean) -> Unit,modifier: Modifier) {
     val context = LocalContext.current
     var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
-    val position=remember(account,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id) }
+    val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
     val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     val matching=events.filter { when(filter) {"مشتريات" -> it.purchase; "مدفوعات" -> it.payment; else -> true} }
     LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
