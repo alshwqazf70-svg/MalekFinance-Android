@@ -22,11 +22,11 @@ import java.util.Locale
 @Composable
 internal fun HorizonLaunchpad(onAssistant: () -> Unit, onTool: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Surface(onClick = onAssistant, color = Color(0xFFD6F58A), shape = RoundedCornerShape(26.dp), modifier = Modifier.weight(1f)) {
+        Surface(onClick = onAssistant, color = FinanceColors.PrimaryTint, shape = RoundedCornerShape(26.dp), modifier = Modifier.weight(1f)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF16463A), modifier = Modifier.size(30.dp))
-                Text("استوديو المساعد", color = Color(0xFF16463A), fontWeight = FontWeight.Bold)
-                Text("صوت · كتابة · أفكار", color = Color(0xFF31553F), style = MaterialTheme.typography.bodySmall)
+                Icon(Icons.Default.AutoAwesome, null, tint = FinanceColors.PrimaryLight, modifier = Modifier.size(30.dp))
+                Text("استوديو المساعد", color = FinanceColors.TextPrimary, fontWeight = FontWeight.Bold)
+                Text("صوت · كتابة · أفكار", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF16463A))
             }
         }
@@ -45,7 +45,7 @@ internal fun HorizonLaunchpad(onAssistant: () -> Unit, onTool: (String) -> Unit)
 @Composable
 internal fun HorizonRadar(radar: FinanceRadarSnapshot, hidden: Boolean, onRecords: () -> Unit) {
     AtelierCard(Modifier.testTag("horizon-radar")) {
-        AtelierHeading("YOUR WEEK, DECODED", "رادار الأسبوع", Icons.Default.Radar)
+        AtelierHeading("MK FINANCE / رادار الأسبوع", "رادار الأسبوع", Icons.Default.Radar)
         if (hidden) Text("تفاصيل الرادار مخفية", color = FinanceColors.TextSecondary)
         else if (radar.recordCount == 0) {
             AtelierEmpty("الوضوح يبدأ بسجل", "لا توجد سجلات بهذه العملة خلال آخر ٧ أيام. لن نملأ الرادار بأرقام تخمينية.")
