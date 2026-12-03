@@ -336,7 +336,7 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 item { FilterChip(selected = editAccountId == null, onClick = { editAccountId = null }, label = { Text("بدون حساب") }) }
                                 items(accounts.filter { it.currencyCode == row.currencyCode }, key = { it.id }) { account ->
-                                    FilterChip(selected = editAccountId == account.id, onClick = { editAccountId = account.id }, label = { Text(account.name) })
+                                    FilterChip(selected = editAccountId == account.id, onClick = { editAccountId = account.id }, label = { Text("${account.name} · ${com.malekfinance.FinanceExportData.accountType(account)} · ${account.currencyCode} #${account.id}") })
                                 }
                             }
                             Text("التصنيف", color = FinanceColors.TextSecondary)
@@ -1417,7 +1417,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         item { FilterChip(selected = selectedAccountId == null, onClick = { selectedAccountId = null }, label = { Text("بدون حساب") }) }
                         items(voiceAccounts.filter { it.currencyCode == selectedWallet?.currencyCode }, key = { it.id }) { account ->
-                            FilterChip(selected = selectedAccountId == account.id, onClick = { selectedAccountId = account.id }, label = { Text(account.name) })
+                            FilterChip(selected = selectedAccountId == account.id, onClick = { selectedAccountId = account.id }, label = { Text("${account.name} · ${com.malekfinance.FinanceExportData.accountType(account)} · ${account.currencyCode} #${account.id}") })
                         }
                     }
                     Text("التصنيف", color = FinanceColors.TextSecondary)
