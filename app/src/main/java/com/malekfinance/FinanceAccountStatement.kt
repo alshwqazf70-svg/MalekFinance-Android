@@ -149,18 +149,30 @@ object FinanceAccountStatement {
 
 /** Complete, account-scoped statement suitable for sending to the customer or supplier. */
 object FinanceAccountShareReport {
-    fun build(account: FinanceAccount, events: List<FinanceAccountEvent>, generatedAt: Long = System.currentTimeMillis()): String {
+    fun build(
+        account: FinanceAccount,
+        events: List<FinanceAccountEvent>,
+        generatedAt: Long = System.currentTimeMillis(),
+        balanceContext: List<FinanceAccountEvent> = events
+    ): String {
         val ordered = events.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
-        var balance = java.math.BigInteger.ZERO
+        val balancesAfterEvent = mutableMapOf<String, java.math.BigInteger>()
+        var runningBalance = java.math.BigInteger.ZERO
+        balanceContext.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key }).forEach { event ->
+            if (!event.cashMovement) {
+                val amount = java.math.BigInteger.valueOf(event.amountMinor)
+                runningBalance = if (event.credit) runningBalance + amount else runningBalance - amount
+            }
+            balancesAfterEvent[event.key] = runningBalance
+        }
+        val currentBalance = runningBalance
         var totalOwedToMe = java.math.BigInteger.ZERO
         var totalOwedByMe = java.math.BigInteger.ZERO
         var cashIncome = java.math.BigInteger.ZERO
         var cashExpense = java.math.BigInteger.ZERO
         val body = ordered.mapIndexed { index, event ->
             val amount = java.math.BigInteger.valueOf(event.amountMinor)
-            if (!event.cashMovement) {
-                if (event.credit) balance += amount else balance -= amount
-            }
+            val balanceAfterEvent = balancesAfterEvent[event.key] ?: java.math.BigInteger.ZERO
             val direction = when {
                 event.cashMovement && event.credit -> "دخل نقدي مسجل"
                 event.cashMovement -> "مصروف نقدي مسجل"
@@ -187,7 +199,7 @@ object FinanceAccountShareReport {
                 appendLine("نوع العملية: $direction")
                 appendLine("الوصف والتفاصيل: ${event.description}")
                 appendLine("المبلغ: ${java.math.BigDecimal(amount, 2).toPlainString()} ${account.currencyCode}")
-                append("رصيد المستحقات بعد الحركة: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
+                append("رصيد المستحقات بعد الحركة: ${java.math.BigDecimal(balanceAfterEvent, 2).toPlainString()} ${account.currencyCode}")
             }
         }
         return buildString {
@@ -221,7 +233,7 @@ object FinanceAccountShareReport {
             appendLine("إجمالي الحركات التي أضافت مستحقاً عليّ: ${java.math.BigDecimal(totalOwedByMe, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي الدخل النقدي المسجل: ${java.math.BigDecimal(cashIncome, 2).toPlainString()} ${account.currencyCode}")
             appendLine("إجمالي المصروف النقدي المسجل: ${java.math.BigDecimal(cashExpense, 2).toPlainString()} ${account.currencyCode}")
-            appendLine("صافي المستحقات الحالي بعد السداد: ${java.math.BigDecimal(balance, 2).toPlainString()} ${account.currencyCode}")
+            appendLine("صافي المستحقات الحالي بعد السداد: ${java.math.BigDecimal(currentBalance, 2).toPlainString()} ${account.currencyCode}")
             appendLine("هذا كشف بالسجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.")
         }
     }
