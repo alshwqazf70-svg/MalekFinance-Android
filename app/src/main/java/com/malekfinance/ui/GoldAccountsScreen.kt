@@ -191,8 +191,67 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             }
         }
         item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
-        if(matching.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب") } }
-        items(matching,key={it.key}) { event ->
+        item {
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("تحديد الفترة الزمنية",color=GoldTokens.Gold,fontWeight=FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick={chooseAccountDate(accountStartDay) { accountStartDay=it }},modifier=Modifier.weight(1f)) {
+                        Text("من: ${accountDateLabel(accountStartDay)}")
+                    }
+                    OutlinedButton(onClick={chooseAccountDate(accountEndDay ?: accountStartDay) { accountEndDay=it }},modifier=Modifier.weight(1f)) {
+                        Text("إلى: ${accountDateLabel(accountEndDay)}")
+                    }
+                }
+                if(accountStartDay!=null && accountEndDay!=null && accountEndDay!! < accountStartDay!!) {
+                    Text("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.",color=FinanceColors.Expense,style=MaterialTheme.typography.bodySmall)
+                }
+                if(accountStartDay!=null || accountEndDay!=null) {
+                    TextButton(onClick={accountStartDay=null;accountEndDay=null;selectedEventKeys=emptySet()}) { Text("مسح الفترة المحددة") }
+                }
+            }
+        }
+        if(filteredEvents.isNotEmpty()) item {
+            GoldGradientCard {
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("تحديد عمليات هذا الحساب",fontWeight=FontWeight.Bold)
+                        Text("${selectedEvents.size} / ${filteredEvents.size}",color=GoldTokens.Bright)
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick={
+                            selectedEventKeys=if(selectedEvents.size==filteredEvents.size) selectedEventKeys-filteredEvents.map { it.key }.toSet()
+                            else selectedEventKeys+filteredEvents.map { it.key }
+                        }) { Text(if(selectedEvents.size==filteredEvents.size) "إلغاء تحديد الكل" else "تحديد الكل") }
+                        TextButton(onClick={selectedEventKeys=emptySet()},enabled=selectedEvents.isNotEmpty()) { Text("مسح التحديد") }
+                    }
+                    if(selectedEvents.isNotEmpty()) {
+                        val total=selectedEvents.fold(java.math.BigInteger.ZERO) { sum,event -> sum+java.math.BigInteger.valueOf(event.amountMinor) }
+                        Text("تم تحديد ${selectedEvents.size} عملية · ${goldMoney(total,account.currencyCode)}",color=FinanceColors.TextSecondary)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            GoldGlowButton("مشاركة",Icons.Default.Share,onClick={
+                                val report=FinanceAccountShareReport.build(account,selectedEvents)
+                                val send=Intent(Intent.ACTION_SEND).apply {
+                                    type="text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT,"العمليات المحددة من حساب ${account.name}")
+                                    putExtra(Intent.EXTRA_TEXT,report)
+                                }
+                                context.startActivity(Intent.createChooser(send,"إرسال العمليات المحددة"))
+                            },modifier=Modifier.weight(1f))
+                            GoldGlowButton("PDF",Icons.Default.PictureAsPdf,enabled=!exportBusy,onClick={exportFile(true,selectedEvents)},modifier=Modifier.weight(1f))
+                            GoldGlowButton("Excel",Icons.Default.TableChart,enabled=!exportBusy,onClick={exportFile(false,selectedEvents)},modifier=Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        if(filteredEvents.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب أو الفترة المحددة") } }
+        items(filteredEvents,key={it.key}) { event ->
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Checkbox(checked=event.key in selectedEventKeys,onCheckedChange={checked ->
+                    selectedEventKeys=if(checked) selectedEventKeys+event.key else selectedEventKeys-event.key
+                })
+                Text("تحديد للإرسال",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
+            }
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldTokens.Cream)) {
                 GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
             }
