@@ -170,7 +170,7 @@ object FinancePersonSettlementOperations {
         val settledTotal = plan.fold(java.math.BigInteger.ZERO) { total, item ->
             total.add(java.math.BigInteger.valueOf(item.second))
         }
-        val excess = java.math.BigInteger.valueOf(amountMinor).subtract(settledTotal).longValue()
+        val excess = java.math.BigInteger.valueOf(amountMinor).subtract(settledTotal).toLong()
         val wallet = db.walletDao().findById(walletId) ?: error("Wallet not found")
         require(wallet.currencyCode == currencyCode)
         if (!FinanceLedger.hasSufficientFunds(wallet, amountMinor, db.dao().forWallet(wallet.id), db.transferDao().forWallet(wallet.id))) {
