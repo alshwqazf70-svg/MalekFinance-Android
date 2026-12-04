@@ -54,13 +54,13 @@ class FinanceDebtPolicyTest {
     fun walletCashEffectOfOverpaymentIsTheFullAmountExactlyOnce() {
         val wallet = FinanceWallet(id = 1, name = "نقدية", currencyCode = "YER", openingBalanceMinor = 5_000)
         val repaymentAndAdvance = listOf(
-            FinanceTransaction(amountMinor = 1_000, kind = "EXPENSE", walletId = 1, currencyCode = "YER"),
-            FinanceTransaction(amountMinor = 200, kind = "DEBT_ISSUED", walletId = 1, currencyCode = "YER")
+            FinanceTransaction(amountMinor = 1_000, kind = "EXPENSE", note = "سداد الدين", walletId = 1, currencyCode = "YER"),
+            FinanceTransaction(amountMinor = 200, kind = "DEBT_ISSUED", note = "سلفة إضافية", walletId = 1, currencyCode = "YER")
         )
         assertEquals(BigInteger.valueOf(3_800), FinanceLedger.calculateBalance(wallet, repaymentAndAdvance, emptyList()))
         val collectionAndBorrowing = listOf(
-            FinanceTransaction(amountMinor = 1_000, kind = "INCOME", walletId = 1, currencyCode = "YER"),
-            FinanceTransaction(amountMinor = 200, kind = "DEBT_RECEIVED", walletId = 1, currencyCode = "YER")
+            FinanceTransaction(amountMinor = 1_000, kind = "INCOME", note = "تحصيل الدين", walletId = 1, currencyCode = "YER"),
+            FinanceTransaction(amountMinor = 200, kind = "DEBT_RECEIVED", note = "قرض مستلم", walletId = 1, currencyCode = "YER")
         )
         assertEquals(BigInteger.valueOf(6_200), FinanceLedger.calculateBalance(wallet, collectionAndBorrowing, emptyList()))
     }
