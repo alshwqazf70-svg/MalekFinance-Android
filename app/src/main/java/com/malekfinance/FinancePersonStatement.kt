@@ -86,7 +86,7 @@ object FinancePersonStatements {
         require(amountMinor > 0) { "Payment must be positive" }
         val statement = build(person, currency, debts, payments, now, accountId = accountId)
         require(statement.outstanding.signum() > 0) { "Account has no outstanding debt" }
-        var left = minOf(amountMinor, statement.outstanding.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact())
+        var left = minOf(amountMinor, statement.outstanding.min(BigInteger.valueOf(Long.MAX_VALUE)).longValue())
         return buildList {
             matchingDebts.sortedWith(compareBy<FinanceDebt> { it.createdAt }.thenBy { it.id }).forEach { debt ->
                     if (left > 0) {
