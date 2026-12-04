@@ -362,6 +362,12 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                     colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = row.id in selectedTransactionIds, onCheckedChange = { checked ->
+                                selectedTransactionIds = if (checked) selectedTransactionIds + row.id else selectedTransactionIds - row.id
+                            })
+                            Text("تحديد للإرسال", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.labelMedium)
+                        }
                         if (editingId == row.id) {
                             Text("تعديل العملية", fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
