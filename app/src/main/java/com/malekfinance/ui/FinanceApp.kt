@@ -160,6 +160,21 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     var journalAccount by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalSummary by rememberSaveable { mutableStateOf(false) }
     val journalNow = rememberFinanceClock()
+    fun chooseJournalDate(initial: Long?, onPicked: (Long) -> Unit) {
+        val calendar = com.malekfinance.FinanceTime.calendar(initial ?: journalNow)
+        DatePickerDialog(context, { _, year, month, day ->
+            val picked = com.malekfinance.FinanceTime.calendar(journalNow).apply {
+                set(java.util.Calendar.YEAR, year); set(java.util.Calendar.MONTH, month); set(java.util.Calendar.DAY_OF_MONTH, day)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            onPicked(picked)
+            journalPeriod = "فترة مخصصة"
+        }, calendar.get(java.util.Calendar.YEAR), calendar.get(java.util.Calendar.MONTH), calendar.get(java.util.Calendar.DAY_OF_MONTH)).show()
+    }
+    fun journalDateLabel(day: Long?): String = day?.let {
+        java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("ar")).apply { timeZone = com.malekfinance.FinanceTime.timeZone() }.format(java.util.Date(it))
+    } ?: "اختر التاريخ"
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editAmount by rememberSaveable { mutableStateOf("") }
     var editNote by rememberSaveable { mutableStateOf("") }
