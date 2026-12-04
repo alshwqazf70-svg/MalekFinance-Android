@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
+import android.app.DatePickerDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.malekfinance.*
@@ -105,14 +106,14 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
     var exportBusy by remember { mutableStateOf(false) }
-    fun exportFile(pdf: Boolean) {
+    fun exportFile(pdf: Boolean, exportEvents: List<FinanceAccountEvent>) {
         if(exportBusy) return
         exportBusy=true
         exportScope.launch {
             try {
                 val file=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    if(pdf) FinanceAccountExportFiles.createPdf(context,account,FinanceAccountStatement.events(account,transactions,debts,payments))
-                    else FinanceAccountExportFiles.createExcel(context,account,FinanceAccountStatement.events(account,transactions,debts,payments))
+                    if(pdf) FinanceAccountExportFiles.createPdf(context,account,exportEvents)
+                    else FinanceAccountExportFiles.createExcel(context,account,exportEvents)
                 }
                 val mime=if(pdf) "application/pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 val send=FinanceAccountExportFiles.shareIntent(context,file,mime,"كشف حساب ${account.name} — MK Finance")
