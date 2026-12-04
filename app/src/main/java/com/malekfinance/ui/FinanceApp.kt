@@ -883,6 +883,8 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                 status = "اكتب اسم الشخص أو الجهة المرتبطة بالدين أو اختر حساباً موجوداً."
                 return
             }
+            val selectedDebtType = manualDebtType
+            val shouldRecordCashMovement = manualDebtRecordCashMovement
             isSavingDraft = true
             scope.launch {
                 runCatching {
@@ -890,10 +892,10 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         db = db,
                         personName = person,
                         description = resolvedDescription,
-                        debtType = manualDebtType,
+                        debtType = selectedDebtType,
                         principalMinor = minor,
                         walletId = wallet.id,
-                        recordCashMovement = manualDebtRecordCashMovement,
+                        recordCashMovement = shouldRecordCashMovement,
                         createdAt = saveTimestamp,
                         accountType = linkedAccount?.accountType
                     )
@@ -908,7 +910,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                     manualDebtRecordCashMovement = false
                     draftCreatedAt = System.currentTimeMillis()
                     hasDraft = false
-                    status = if (manualDebtRecordCashMovement) "تم تسجيل الدين وتحديث رصيد المحفظة وفق اتجاهه." else "تم تسجيل الدين كمستحق دون حركة نقدية في المحفظة."
+                    status = if (shouldRecordCashMovement) "تم تسجيل الدين وتحديث رصيد المحفظة وفق اتجاهه." else "تم تسجيل الدين كمستحق دون حركة نقدية في المحفظة."
                     purchaseOnCredit = null
                 }.onFailure {
                     status = if (it is com.malekfinance.InsufficientWalletFundsException) {
