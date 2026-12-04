@@ -80,7 +80,7 @@ object FinanceDebtPolicy {
         val total = BigInteger.valueOf(amountMinor)
         val settled = total.min(remaining)
         val excess = total.subtract(settled)
-        return FinanceDebtPaymentSplit(settled.longValue(), excess.longValue())
+        return FinanceDebtPaymentSplit(settled.toLong(), excess.toLong())
     }
 
     fun oppositeDirection(debtType: String): String = when (debtType) {
