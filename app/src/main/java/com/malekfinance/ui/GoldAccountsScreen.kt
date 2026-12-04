@@ -109,6 +109,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     var accountStartDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
     var accountEndDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
     var selectedEventKeys by rememberSaveable(account.id) { mutableStateOf(setOf<String>()) }
+    val events = remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     fun chooseAccountDate(initial: Long?, onPicked: (Long) -> Unit) {
         val now = System.currentTimeMillis()
         val calendar = FinanceTime.calendar(initial ?: now)
@@ -165,7 +166,6 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         dismissButton={TextButton(enabled=!correcting,onClick={correction=null}) {Text("إلغاء")}})
     var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
     val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
-    val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     val matching=events.filter { when(filter) {"مشتريات" -> it.purchase; "مدفوعات" -> it.payment; else -> true} }
     val accountEndExclusive = accountEndDay?.let { FinanceTime.calendar(it).apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis }
     val filteredEvents = matching.filter { event ->
