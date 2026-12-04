@@ -292,9 +292,9 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                     }
                 }, modifier = Modifier.weight(1f))
                 GoldGlowButton("PDF", Icons.Default.PictureAsPdf, enabled=!exportBusy,
-                    onClick={exportFile(true)}, modifier=Modifier.weight(1f))
+                    onClick={exportFile(true,events)}, modifier=Modifier.weight(1f))
                 GoldGlowButton("Excel", Icons.Default.TableChart, enabled=!exportBusy,
-                    onClick={exportFile(false)}, modifier=Modifier.weight(1f))
+                    onClick={exportFile(false,events)}, modifier=Modifier.weight(1f))
             }
         }
         item { GoldGlowButton("إدارة الحساب وتصحيح الروابط",Icons.Default.ManageAccounts,onClick=onManage) }
