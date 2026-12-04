@@ -1,5 +1,7 @@
 package com.malekfinance.ui
 
+import android.content.Intent
+import android.app.DatePickerDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -150,6 +152,10 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
     var categoryFilter by rememberSaveable { mutableStateOf("الكل") }
     var journalCurrency by rememberSaveable { mutableStateOf("الكل") }
     var journalPeriod by rememberSaveable { mutableStateOf("الكل") }
+    var customStartDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customEndDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedTransactionIds by rememberSaveable { mutableStateOf(setOf<Long>()) }
+    val context = LocalContext.current
     var journalSort by rememberSaveable { mutableStateOf(FinanceTransactionSort.NEWEST) }
     var journalAccount by rememberSaveable { mutableStateOf<Long?>(null) }
     var journalSummary by rememberSaveable { mutableStateOf(false) }
