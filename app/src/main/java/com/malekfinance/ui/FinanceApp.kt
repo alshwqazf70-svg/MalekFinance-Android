@@ -216,14 +216,21 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
         "هذا الشهر" -> com.malekfinance.FinanceBudgetPolicy.monthWindow(journalNow).startMillis
+        "فترة مخصصة" -> customStartDay
         else -> null
     }
-    val filteredRows = remember(rows, kindFilter, categoryFilter, search, journalCurrency, journalStart, journalSort, journalAccount, journalNow, journalPeriod) {
+    val journalEndExclusive = when (journalPeriod) {
+        "فترة مخصصة" -> customEndDay?.let { com.malekfinance.FinanceTime.calendar(it).apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis }
+        "الكل" -> null
+        else -> journalNow + 1
+    }
+    val filteredRows = remember(rows, kindFilter, categoryFilter, search, journalCurrency, journalStart, journalEndExclusive, journalSort, journalAccount, journalNow, journalPeriod, customStartDay, customEndDay) {
         com.malekfinance.FinanceJournal.filter(rows, com.malekfinance.FinanceJournalQuery(
             text = search, kind = kindFilter.takeUnless { it == "ALL" }, category = categoryFilter.takeUnless { it == "الكل" },
             currency = journalCurrency.takeUnless { it == "الكل" }, startInclusive = journalStart,
-            endExclusive = if (journalPeriod != "الكل") journalNow + 1 else null, sort = journalSort, accountId = journalAccount?.takeIf { it > 0 }, unlinkedOnly = journalAccount == -1L))
+            endExclusive = journalEndExclusive, sort = journalSort, accountId = journalAccount?.takeIf { it > 0 }, unlinkedOnly = journalAccount == -1L))
     }
+    val selectedRows = filteredRows.filter { it.id in selectedTransactionIds }
 
     LazyColumn(modifier.fillMaxSize().testTag("atlas-journal"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
