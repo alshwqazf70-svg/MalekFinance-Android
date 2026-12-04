@@ -1091,7 +1091,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         when {
             debt == null -> status = "اختر ديناً قائماً من القائمة قبل التأكيد."
             minor == null || minor <= 0L -> status = "أدخل مبلغ دفعة صحيحاً أكبر من صفر."
-            outstanding == null || java.math.BigInteger.valueOf(minor) > outstanding -> status = "مبلغ الدفعة أكبر من المتبقي من الدين."
+            outstanding == null || outstanding.signum() <= 0 -> status = "هذا الدين مسدد بالكامل؛ سجّل المبلغ الجديد كدين مستقل."
             else -> {
                 isDebtPaymentSaving = true
                 scope.launch {
@@ -1101,7 +1101,14 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             debtPaymentAmountDraft = ""
                             debtPaymentDebtId = null
                             transcript = ""
-                            status = if (debtPaymentDirection == "OWED_BY_ME") "تم تسجيل سداد الدفعة وربطها بالمحفظة والدين." else "تم تسجيل تحصيل الدفعة وربطها بالمحفظة والدين."
+                            val excess = java.math.BigInteger.valueOf(minor).subtract(outstanding).max(java.math.BigInteger.ZERO)
+                            status = if (excess.signum() > 0) {
+                                "تمت تسوية الدين، وسُجل الفرق (${formatCurrencyMoney(excess, debt.currencyCode)}) كرصيد جديد بالاتجاه المعاكس."
+                            } else if (debtPaymentDirection == "OWED_BY_ME") {
+                                "تم تسجيل سداد الدفعة وربطها بالمحفظة والدين."
+                            } else {
+                                "تم تسجيل تحصيل الدفعة وربطها بالمحفظة والدين."
+                            }
                         }
                         .onFailure {
                             status = if (it is com.malekfinance.InsufficientWalletFundsException) "رصيد المحفظة لا يكفي لإتمام سداد الدين." else "تعذر تسجيل الدفعة؛ لم يُحفظ أي جزء منها. تحقق من المتبقي وحاول مجدداً."
@@ -1715,9 +1722,14 @@ private fun DebtManagementSection(
                                 value = paymentInputs[debt.id].orEmpty(),
                                 onValueChange = { value -> paymentInputs = paymentInputs + (debt.id to value) },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text(if (iOwe) "مبلغ السداد الجزئي" else "مبلغ التحصيل الجزئي") },
+                                label = { Text(if (iOwe) "مبلغ السداد" else "مبلغ التحصيل") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true
+                            )
+                            Text(
+                                "يمكن إدخال مبلغ أكبر من المتبقي؛ سيُسدد الدين أولاً ويُسجل الفرق تلقائياً كدين جديد بالاتجاه المعاكس.",
+                                color = FinanceColors.TextSecondary,
+                                style = MaterialTheme.typography.bodySmall
                             )
                             GoldFormButton(
                                 onClick = {
@@ -1725,14 +1737,19 @@ private fun DebtManagementSection(
                                     val amountMinor = runCatching { normalized.toBigDecimalOrNull()?.movePointRight(2)?.longValueExact() }.getOrNull()
                                     when {
                                         amountMinor == null || amountMinor <= 0L -> status = "أدخل مبلغ دفعة صحيحاً أكبر من صفر."
-                                        java.math.BigInteger.valueOf(amountMinor) > outstanding -> status = "مبلغ الدفعة أكبر من المتبقي."
+                                        outstanding.signum() <= 0 -> status = "هذا الدين مسدد بالكامل؛ سجّل المبلغ الجديد كدين مستقل."
                                         else -> scope.launch {
                                             if (busy) return@launch
                                             busy = true
                                             try {
                                                 com.malekfinance.FinanceDebtPaymentOperations.applyPayment(db, debt.id, amountMinor)
                                                 paymentInputs = paymentInputs - debt.id
-                                                status = "تم تسجيل الدفعة وربطها بالعملية المالية."
+                                                val excess = java.math.BigInteger.valueOf(amountMinor).subtract(outstanding).max(java.math.BigInteger.ZERO)
+                                                status = if (excess.signum() > 0) {
+                                                    "تمت تسوية الدين، وسُجل الفرق (${formatCurrencyMoney(excess, debt.currencyCode)}) كرصيد جديد بالاتجاه المعاكس."
+                                                } else {
+                                                    "تم تسجيل الدفعة وربطها بالعملية المالية."
+                                                }
                                             } catch (_: com.malekfinance.InsufficientWalletFundsException) {
                                                 status = "رصيد المحفظة لا يكفي لإتمام السداد."
                                             } catch (_: Exception) {
