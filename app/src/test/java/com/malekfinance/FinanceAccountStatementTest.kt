@@ -277,7 +277,7 @@ class FinanceAccountStatementTest {
         }
         assertTrue(sheet.contains("دين ثانٍ"))
         assertTrue(sheet.contains("-4000.00"))
-        assertTrue(sheet.contains("صافي المستحقات بعد السداد"))
+        assertTrue(sheet.contains("صافي المستحقات الحالي بعد السداد"))
     }
 
 }
