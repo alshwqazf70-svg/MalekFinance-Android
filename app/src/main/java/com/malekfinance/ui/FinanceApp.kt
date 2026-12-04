@@ -438,20 +438,23 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     // Account-linked expenses require an explicit settlement choice; never guess that a
     // purchase is cash just because the recognizer returned an ordinary expense draft.
     var purchaseOnCredit by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var manualDebtPerson by rememberSaveable { mutableStateOf("") }
+    var manualDebtType by rememberSaveable { mutableStateOf("OWED_BY_ME") }
+    var manualDebtRecordCashMovement by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(selectedAccountId,kind) { purchaseOnCredit=null }
     val selectedWallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
     val compatibleCategories = activeCategories.filter {
-        kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
+        kind == null || kind == "DEBT" || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
     }
 
     LaunchedEffect(activeCategories, kind) {
         if (activeCategories.isNotEmpty() && activeCategories.none {
-                it.name == category && (kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!))
+                it.name == category && (kind == null || kind == "DEBT" || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!))
             }) {
             category = activeCategories.firstOrNull {
-                it.name == "عام" && (kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!))
+                it.name == "عام" && (kind == null || kind == "DEBT" || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!))
             }?.name ?: activeCategories.firstOrNull {
-                kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
+                kind == null || kind == "DEBT" || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
             }?.name ?: "عام"
         }
     }
@@ -795,9 +798,9 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             }?.name ?: "عام"
             hasDraft = true
             status = when {
-                parsed.amount == null && parsed.kind == null -> "لم أتعرف على المبلغ أو نوع العملية. أكمل البيانات وحدد دخل أو مصروف."
+                parsed.amount == null && parsed.kind == null -> "لم أتعرف على المبلغ أو نوع العملية. أكمل البيانات وحدد صرف أو دخل أو دين."
                 parsed.amount == null -> "حدد المبلغ قبل الحفظ."
-                parsed.kind == null -> "لم يتضح هل هي عملية دخل أم مصروف. اختر النوع بنفسك."
+                parsed.kind == null -> "لم يتضح هل هي عملية صرف أم دخل. اختر النوع بنفسك."
                 else -> "راجع المبلغ والنوع والوصف والتصنيف. لن تُحفظ العملية قبل تأكيدك."
             }
         }
@@ -811,6 +814,9 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         description = ""
         kind = null
         category = "عام"
+        manualDebtPerson = ""
+        manualDebtType = "OWED_BY_ME"
+        manualDebtRecordCashMovement = false
         draftCreatedAt = System.currentTimeMillis()
         hasDraft = false
         hasTransferDraft = false
@@ -846,7 +852,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             status = "اختر نوع العملية: دخل أو مصروف."
             return
         }
-        val resolvedCategory = activeCategories.firstOrNull {
+        val resolvedCategory = if (selectedKind == "DEBT") "دين" else activeCategories.firstOrNull {
             it.name == category && com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, selectedKind)
         }?.name ?: activeCategories.firstOrNull {
             it.name == "عام" && com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, selectedKind)
@@ -865,6 +871,50 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         }
         if (linkedAccount != null && linkedAccount.currencyCode != wallet.currencyCode) {
             status = "اختر محفظة بعملة ${linkedAccount.currencyCode} حتى تُسجّل العملية في حساب ${linkedAccount.name}."
+            return
+        }
+        if (selectedKind == "DEBT") {
+            val person = linkedAccount?.name ?: manualDebtPerson.trim()
+            if (person.isBlank()) {
+                status = "اكتب اسم الشخص أو الجهة المرتبطة بالدين أو اختر حساباً موجوداً."
+                return
+            }
+            isSavingDraft = true
+            scope.launch {
+                runCatching {
+                    com.malekfinance.FinanceDebtOperations.create(
+                        db = db,
+                        personName = person,
+                        description = resolvedDescription,
+                        debtType = manualDebtType,
+                        principalMinor = minor,
+                        walletId = wallet.id,
+                        recordCashMovement = manualDebtRecordCashMovement,
+                        createdAt = saveTimestamp,
+                        accountType = linkedAccount?.accountType
+                    )
+                }.onSuccess {
+                    transcript = ""
+                    amount = ""
+                    description = ""
+                    kind = null
+                    category = "عام"
+                    manualDebtPerson = ""
+                    manualDebtType = "OWED_BY_ME"
+                    manualDebtRecordCashMovement = false
+                    draftCreatedAt = System.currentTimeMillis()
+                    hasDraft = false
+                    status = if (manualDebtRecordCashMovement) "تم تسجيل الدين وتحديث رصيد المحفظة وفق اتجاهه." else "تم تسجيل الدين كمستحق دون حركة نقدية في المحفظة."
+                    purchaseOnCredit = null
+                }.onFailure {
+                    status = if (it is com.malekfinance.InsufficientWalletFundsException) {
+                        "رصيد المحفظة لا يكفي لإقراض هذا المبلغ."
+                    } else {
+                        "تعذر تسجيل الدين؛ لم يتم حفظ أي جزء من العملية."
+                    }
+                }
+                isSavingDraft = false
+            }
             return
         }
         if (selectedKind == "EXPENSE" && linkedAccount != null && purchaseOnCredit == null) {
@@ -1406,8 +1456,33 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                     Text(if (hasDraft) "راجع وعدّل قبل الحفظ" else "إدخال يدوي بديل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("نوع العملية", color = FinanceColors.TextSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = kind == "EXPENSE", onClick = { kind = "EXPENSE" }, label = { Text("مصروف") })
+                        FilterChip(selected = kind == "EXPENSE", onClick = { kind = "EXPENSE" }, label = { Text("صرف") })
                         FilterChip(selected = kind == "INCOME", onClick = { kind = "INCOME" }, label = { Text("دخل") })
+                        FilterChip(selected = kind == "DEBT", onClick = { kind = "DEBT"; purchaseOnCredit = null }, label = { Text("دين") })
+                    }
+                    if(kind=="DEBT") {
+                        Text("اتجاه الدين", color = FinanceColors.TextSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = manualDebtType == "OWED_BY_ME", onClick = { manualDebtType = "OWED_BY_ME" }, label = { Text("أنا مدين") })
+                            FilterChip(selected = manualDebtType == "OWED_TO_ME", onClick = { manualDebtType = "OWED_TO_ME" }, label = { Text("لي عنده") })
+                        }
+                        if (initialAccountId == null) {
+                            OutlinedTextField(
+                                value = manualDebtPerson,
+                                onValueChange = { manualDebtPerson = it.take(120) },
+                                modifier = Modifier.fillMaxWidth().testTag("manual-debt-person"),
+                                label = { Text("اسم الشخص أو الجهة") },
+                                singleLine = true
+                            )
+                        }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = manualDebtRecordCashMovement, onCheckedChange = { manualDebtRecordCashMovement = it })
+                            Text(
+                                if (manualDebtType == "OWED_BY_ME") "استلمت مبلغ الدين نقداً في المحفظة" else "أعطيت الشخص المبلغ نقداً من المحفظة",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text("اترك الخيار غير محدد إذا كان شراءً آجلاً أو ديناً سابقاً لا يغيّر المحفظة الآن.", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                     if(kind=="EXPENSE") {
                         Text("طريقة السداد — ربط اسم الحساب لا يحدد هل دفعت أم لا",color=FinanceColors.TextSecondary)
@@ -1461,14 +1536,16 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                             }
                         }
                     }
-                    Text("التصنيف", color = FinanceColors.TextSecondary)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(compatibleCategories, key = { it.id }) { item ->
-                            FilterChip(
-                                selected = category == item.name,
-                                onClick = { category = item.name },
-                                label = { Text(item.name) }
-                            )
+                    if (kind != "DEBT") {
+                        Text("التصنيف", color = FinanceColors.TextSecondary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(compatibleCategories, key = { it.id }) { item ->
+                                FilterChip(
+                                    selected = category == item.name,
+                                    onClick = { category = item.name },
+                                    label = { Text(item.name) }
+                                )
+                            }
                         }
                     }
                     Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
