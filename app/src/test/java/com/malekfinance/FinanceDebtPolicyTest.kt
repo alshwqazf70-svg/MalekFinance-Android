@@ -18,7 +18,7 @@ class FinanceDebtPolicyTest {
     }
 
     @Test
-    fun exactSettlementIsAllowedButOverpaymentIsRejected() {
+    fun strictPaymentPredicateRejectsAmountsBeyondTheSelectedDebtBalance() {
         val payments = listOf(FinanceDebtPayment(debtId = 1, transactionId = 11, amountMinor = 7_000))
         assertTrue(FinanceDebtPolicy.canApplyPayment(10_000, payments, 3_000))
         assertFalse(FinanceDebtPolicy.canApplyPayment(10_000, payments, 3_001))
@@ -31,6 +31,38 @@ class FinanceDebtPolicyTest {
         val payments = listOf(FinanceDebtPayment(debtId = 1, transactionId = 11, amountMinor = 10_000))
         assertEquals(BigInteger.ZERO, FinanceDebtPolicy.outstanding(10_000, payments))
         assertFalse(FinanceDebtPolicy.canApplyPayment(10_000, payments, 1))
+    }
+
+    @Test
+    fun overpaymentSplitsIntoSettledDebtAndOppositeAdvanceWithoutOverflow() {
+        val existing = listOf(FinanceDebtPayment(debtId = 1, transactionId = 11, amountMinor = 700))
+        val split = FinanceDebtPolicy.splitPayment(1_000, existing, 500)
+        assertEquals(300L, split.settledMinor)
+        assertEquals(200L, split.excessMinor)
+        val fullOverpayment = FinanceDebtPolicy.splitPayment(1_000, emptyList(), 1_200)
+        assertEquals(1_000L, fullOverpayment.settledMinor)
+        assertEquals(200L, fullOverpayment.excessMinor)
+    }
+
+    @Test
+    fun oppositeDebtDirectionIsCorrectForRepaymentAndCollectionOverpayments() {
+        assertEquals("OWED_TO_ME", FinanceDebtPolicy.oppositeDirection("OWED_BY_ME"))
+        assertEquals("OWED_BY_ME", FinanceDebtPolicy.oppositeDirection("OWED_TO_ME"))
+    }
+
+    @Test
+    fun walletCashEffectOfOverpaymentIsTheFullAmountExactlyOnce() {
+        val wallet = FinanceWallet(id = 1, name = "نقدية", currencyCode = "YER", openingBalanceMinor = 5_000)
+        val repaymentAndAdvance = listOf(
+            FinanceTransaction(amountMinor = 1_000, kind = "EXPENSE", walletId = 1, currencyCode = "YER"),
+            FinanceTransaction(amountMinor = 200, kind = "DEBT_ISSUED", walletId = 1, currencyCode = "YER")
+        )
+        assertEquals(BigInteger.valueOf(3_800), FinanceLedger.calculateBalance(wallet, repaymentAndAdvance, emptyList()))
+        val collectionAndBorrowing = listOf(
+            FinanceTransaction(amountMinor = 1_000, kind = "INCOME", walletId = 1, currencyCode = "YER"),
+            FinanceTransaction(amountMinor = 200, kind = "DEBT_RECEIVED", walletId = 1, currencyCode = "YER")
+        )
+        assertEquals(BigInteger.valueOf(6_200), FinanceLedger.calculateBalance(wallet, collectionAndBorrowing, emptyList()))
     }
 
     @Test
