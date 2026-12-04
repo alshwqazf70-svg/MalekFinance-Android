@@ -29,6 +29,8 @@ object FinanceCreditPurchaseOperations {
     suspend fun convertExpense(db: FinanceDb, expected: FinanceTransaction): Long = db.withTransaction {
         val current=db.dao().findById(expected.id) ?: error("Transaction no longer exists")
         require(current==expected && canConvert(current)) { "Linked, changed or ineligible transaction" }
+        require(db.walletDao().findById(current.walletId)?.currencyCode==current.currencyCode &&
+            db.accountDao().findById(current.accountId!!)?.currencyCode==current.currencyCode) { "Original currency mismatch" }
         // Also protect imported legacy rows whose reverse links were not populated.
         require(db.debtPaymentDao().observeAll().first().none { it.transactionId==current.id })
         require(db.savingsEntryDao().observeAll().first().none { it.transactionId==current.id })

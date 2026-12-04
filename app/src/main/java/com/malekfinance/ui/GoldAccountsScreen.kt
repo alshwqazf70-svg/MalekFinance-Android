@@ -51,7 +51,7 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
         finally {busy=false}
     }}) {Text(if(busy) "جارٍ الحفظ…" else "إنشاء الحساب")}},dismissButton={TextButton(enabled=!busy,onClick={creating=false}) {Text("إلغاء")}})
     if(selected!=null) {
-        GoldAccountDetail(selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,onAddTransaction={manual -> onAddTransaction(selected.id,manual)},modifier=modifier)
+        GoldAccountDetail(db,selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,onAddTransaction={manual -> onAddTransaction(selected.id,manual)},modifier=modifier)
         return
     }
     val matching=remember(accounts,filter,query) { accounts.filter { account ->
@@ -101,7 +101,7 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
 }
 
 @Composable
-private fun GoldAccountDetail(account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,onAddTransaction: (Boolean) -> Unit,modifier: Modifier) {
+private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,onAddTransaction: (Boolean) -> Unit,modifier: Modifier) {
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
     var exportBusy by remember { mutableStateOf(false) }

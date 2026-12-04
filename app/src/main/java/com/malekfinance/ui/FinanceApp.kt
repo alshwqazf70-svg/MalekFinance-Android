@@ -859,6 +859,10 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             return
         }
         val linkedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId }
+        if (selectedAccountId != null && linkedAccount == null) {
+            status = "انتظر تحميل الحساب المحدد أو اختر حساباً صالحاً؛ لن تُحفظ العملية دون رابط الحساب."
+            return
+        }
         if (linkedAccount != null && linkedAccount.currencyCode != wallet.currencyCode) {
             status = "اختر محفظة بعملة ${linkedAccount.currencyCode} حتى تُسجّل العملية في حساب ${linkedAccount.name}."
             return
@@ -874,13 +878,14 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
         val resolvedDescription = description.trim().ifBlank {
             transcript.trim().ifBlank { resolvedCategory }
         }
+        val saveTimestamp = draftCreatedAt
         val saveOnCredit = selectedKind == "EXPENSE" && purchaseOnCredit == true
         isSavingDraft = true
         scope.launch {
             runCatching {
                 if (saveOnCredit) {
                     com.malekfinance.FinanceCreditPurchaseOperations.create(db,linkedAccount!!.id,wallet.id,minor,
-                        resolvedDescription,resolvedCategory,draftCreatedAt)
+                        resolvedDescription,resolvedCategory,saveTimestamp)
                 } else db.dao().insert(
                     FinanceTransaction(
                         amountMinor = minor,
@@ -889,8 +894,8 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         category = resolvedCategory,
                         walletId = wallet.id,
                         currencyCode = wallet.currencyCode,
-                        accountId = selectedAccountId?.takeIf { id -> voiceAccounts.any { it.id == id && it.currencyCode == wallet.currencyCode } },
-                        createdAt = draftCreatedAt
+                        accountId = linkedAccount?.id,
+                        createdAt = saveTimestamp
                     )
                 )
             }.onSuccess {

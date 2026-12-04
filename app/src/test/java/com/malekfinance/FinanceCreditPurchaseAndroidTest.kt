@@ -89,4 +89,26 @@ class FinanceCreditPurchaseAndroidTest {
         assertTrue(runCatching { FinanceCreditPurchaseOperations.create(db,foreign,wallet,150000,"مشتريات","عام",1000) }.isFailure)
         assertTrue(debts().isEmpty()); assertEquals(BigInteger.ZERO,balance())
     } }
+
+    @Test fun inconsistentLegacyCurrencyCannotBeReclassified() { runBlocking {
+        val original=expense(); val changed=original.copy(currencyCode="USD")
+        db.dao().update(changed)
+        assertTrue(runCatching { FinanceCreditPurchaseOperations.convertExpense(db,changed) }.isFailure)
+        assertEquals(changed,db.dao().findById(original.id)); assertTrue(debts().isEmpty())
+    } }
+    @Test fun correctedPurchaseSupportsPartialThenFullRepaymentWithoutDoubleCounting() { runBlocking {
+        db.walletDao().update(db.walletDao().findById(wallet)!!.copy(openingBalanceMinor=200000))
+        val original=expense()
+        val id=FinanceCreditPurchaseOperations.convertExpense(db,original)
+        assertEquals(BigInteger.valueOf(200000),balance())
+        FinanceDebtPaymentOperations.applyPayment(db,id,50000)
+        assertEquals(BigInteger.valueOf(150000),balance())
+        assertEquals(BigInteger.valueOf(100000),FinanceAccountStatement.position(debts(),db.debtPaymentDao().forDebt(id),"YER",account).owedByMe)
+        FinanceDebtPaymentOperations.applyPayment(db,id,100000)
+        assertEquals(BigInteger.valueOf(50000),balance())
+        assertEquals(BigInteger.ZERO,FinanceAccountStatement.position(debts(),db.debtPaymentDao().forDebt(id),"YER",account).owedByMe)
+        assertEquals(2,db.dao().forWallet(wallet).size)
+        assertTrue(runCatching { FinanceDebtPaymentOperations.applyPayment(db,id,1) }.isFailure)
+        assertEquals(2,db.dao().forWallet(wallet).size)
+    } }
 }
