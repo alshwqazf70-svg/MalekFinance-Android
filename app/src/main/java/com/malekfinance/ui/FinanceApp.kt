@@ -435,6 +435,10 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     val initialAccount = voiceAccounts.firstOrNull { it.id == initialAccountId }
     var selectedWalletId by rememberSaveable { mutableStateOf<Long?>(wallets.firstOrNull { it.currencyCode == initialAccount?.currencyCode }?.id) }
     var selectedAccountId by rememberSaveable { mutableStateOf<Long?>(initialAccountId) }
+    // Account-linked expenses require an explicit settlement choice; never guess that a
+    // purchase is cash just because the recognizer returned an ordinary expense draft.
+    var purchaseOnCredit by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(selectedAccountId,kind) { purchaseOnCredit=null }
     val selectedWallet = wallets.firstOrNull { it.id == selectedWalletId } ?: wallets.firstOrNull()
     val compatibleCategories = activeCategories.filter {
         kind == null || com.malekfinance.FinanceCategoryPolicy.isCompatible(it.kind, kind!!)
@@ -465,6 +469,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
     // A new mutation replaces the previous draft; read-only queries and amount
     // correction intentionally preserve it. Keep the reset shared by every route.
     fun clearDraftSelection() {
+        purchaseOnCredit=null
         hasDraft = false
         hasTransferDraft = false
         hasDebtDraft = false
@@ -858,13 +863,25 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             status = "اختر محفظة بعملة ${linkedAccount.currencyCode} حتى تُسجّل العملية في حساب ${linkedAccount.name}."
             return
         }
+        if (selectedKind == "EXPENSE" && linkedAccount != null && purchaseOnCredit == null) {
+            status = "هل دفعت نقداً أم اشتريت على الحساب؟ اختر طريقة السداد قبل التأكيد."
+            return
+        }
+        if (selectedKind == "EXPENSE" && purchaseOnCredit == true && linkedAccount == null) {
+            status = "اختر حساب البائع أو أنشئه من الحسابات أولاً حتى يُسجل المستحق على هويته الصحيحة."
+            return
+        }
         val resolvedDescription = description.trim().ifBlank {
             transcript.trim().ifBlank { resolvedCategory }
         }
+        val saveOnCredit = selectedKind == "EXPENSE" && purchaseOnCredit == true
         isSavingDraft = true
         scope.launch {
             runCatching {
-                db.dao().insert(
+                if (saveOnCredit) {
+                    com.malekfinance.FinanceCreditPurchaseOperations.create(db,linkedAccount!!.id,wallet.id,minor,
+                        resolvedDescription,resolvedCategory,draftCreatedAt)
+                } else db.dao().insert(
                     FinanceTransaction(
                         amountMinor = minor,
                         kind = selectedKind,
@@ -884,7 +901,10 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                 category = "عام"
                 draftCreatedAt = System.currentTimeMillis()
                 hasDraft = false
-                status = "تم حفظ العملية في ${wallet.name}."
+                if (saveOnCredit) {
+                    status = "تم تسجيل الشراء على الحساب؛ لم تُخصم أموال من المحفظة."
+                } else status = "تم حفظ العملية في ${wallet.name}."
+                purchaseOnCredit=null
             }.onFailure {
                 status = "تعذر حفظ العملية. بيانات المسودة ما زالت موجودة؛ حاول مجدداً."
             }
@@ -1384,6 +1404,17 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                         FilterChip(selected = kind == "EXPENSE", onClick = { kind = "EXPENSE" }, label = { Text("مصروف") })
                         FilterChip(selected = kind == "INCOME", onClick = { kind = "INCOME" }, label = { Text("دخل") })
                     }
+                    if(kind=="EXPENSE") {
+                        Text("طريقة السداد — ربط اسم الحساب لا يحدد هل دفعت أم لا",color=FinanceColors.TextSecondary)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected=purchaseOnCredit==false,onClick={purchaseOnCredit=false},
+                                modifier=Modifier.testTag("purchase-paid-cash"),label={Text("دفعت نقداً")})
+                            FilterChip(selected=purchaseOnCredit==true,onClick={purchaseOnCredit=true},
+                                modifier=Modifier.testTag("purchase-unpaid-credit"),label={Text("على الحساب · لم أسدد")})
+                        }
+                        if(purchaseOnCredit==true) Text("سيُسجّل مستحق عليك للبائع دون خصم من المحفظة. السداد يُسجّل لاحقاً كدفعة مستقلة.",color=FinanceColors.Primary)
+                        else if(purchaseOnCredit==false) Text("سيُخصم المبلغ من المحفظة، ولن يُنشأ دين على الحساب.",color=FinanceColors.TextSecondary)
+                    }
                     Text("المحفظة التي ستُسجّل فيها العملية", color = FinanceColors.TextSecondary)
                     if (wallets.isEmpty()) {
                         Text("لا توجد محفظة. أنشئ محفظة من قسم «مالي» أولاً.", color = FinanceColors.Expense)
@@ -1409,7 +1440,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("manual-description"),
                         label = { Text("وصف العملية") },
                         singleLine = true
                     )
@@ -1438,7 +1469,7 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
                     Text(status, color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                     GoldFormButton(
                         onClick = ::saveReviewedDraft,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("confirm-reviewed-transaction"),
                         enabled = !isSavingDraft,
                         colors = ButtonDefaults.buttonColors(containerColor = FinanceColors.Primary)
                     ) {

@@ -123,12 +123,34 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
             } finally { exportBusy=false }
         }
     }
+    var correction by remember(account.id) { mutableStateOf<FinanceTransaction?>(null) }
+    var correcting by remember { mutableStateOf(false) }
+    var correctionStatus by remember(account.id) { mutableStateOf("") }
+    val pending=correction
+    if(pending!=null) AlertDialog(
+        onDismissRequest={if(!correcting) correction=null},
+        title={Text("تصحيح شراء غير مسدد")},
+        text={Text("${pending.note}\n${goldMoney(java.math.BigInteger.valueOf(pending.amountMinor),account.currencyCode)}\nسيُلغى تصنيف المصروف النقدي وتُعكس خصمته من المحفظة، ويُسجّل بدلاً منه شراء آجل على حساب ${account.name} بنفس المبلغ والتاريخ. لا تستخدم هذا الخيار إن كنت دفعت نقداً أو سجلت الدين مسبقاً.")},
+        confirmButton={TextButton(enabled=!correcting,onClick={
+            correcting=true
+            exportScope.launch {
+                try {
+                    FinanceCreditPurchaseOperations.convertExpense(db,pending)
+                    correction=null
+                    correctionStatus="تم تصحيح العملية إلى شراء آجل غير مسدد، دون دين مكرر أو خصم نقدي."
+                } catch(cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch(_: Exception) { correctionStatus="تعذر التصحيح؛ ربما تغير السجل أو كان مرتبطاً بسداد أو عملية أخرى. لم يُحفظ أي جزء من التصحيح."; correction=null }
+                finally { correcting=false }
+            }
+        },modifier=Modifier.testTag("confirm-credit-correction")) {Text(if(correcting) "جارٍ التصحيح…" else "تأكيد: لم أسدد هذه المشتريات")}},
+        dismissButton={TextButton(enabled=!correcting,onClick={correction=null}) {Text("إلغاء")}})
     var filter by rememberSaveable(account.id) { mutableStateOf("جميع العمليات") }
     val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
     val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     val matching=events.filter { when(filter) {"مشتريات" -> it.purchase; "مدفوعات" -> it.payment; else -> true} }
     LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
+        if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
         item { GoldGradientCard(prominent=true) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 GoldIcon(if(account.accountType=="PERSON") Icons.Default.Person else Icons.Default.Storefront)
@@ -148,6 +170,15 @@ private fun GoldAccountDetail(account: FinanceAccount,transactions: List<Finance
         items(matching,key={it.key}) { event ->
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldTokens.Cream)) {
                 GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
+            }
+            if(event.cashMovement && !event.credit) {
+                Text("مصروف نقدي مسدد · لا يدخل في المستحقات",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
+                val original=transactions.firstOrNull { "transaction:${it.id}"==event.key && it.accountId==account.id && it.currencyCode==account.currencyCode }
+                if(original!=null && FinanceCreditPurchaseOperations.canConvert(original)) {
+                    TextButton(enabled=!correcting,onClick={correction=original},modifier=Modifier.testTag("correct-credit-${original.id}")) {
+                        Text("تصحيح: أخذتها على الحساب ولم أسددها")
+                    }
+                }
             }
         }
         item { GoldGradientCard {

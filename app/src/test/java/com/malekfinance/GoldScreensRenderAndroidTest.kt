@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.malekfinance.ui.FinanceApp
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -102,5 +103,51 @@ class GoldScreensRenderAndroidTest {
         compose.onNodeWithTag("gold-services").performScrollToNode(hasText("المحافظ"))
         compose.onNodeWithText("المحافظ").assertIsDisplayed()
         capture("09-narrow-services-320dp")
+    }
+
+    @Test(timeout=120000) fun correctingCashExpenseNeedsConfirmationAndFixesAccount() {
+        val ids=runBlocking {
+            val account=db.accountDao().insert(FinanceAccount(name="حساب تصحيح اختبار",normalizedName="حساب تصحيح اختبار",currencyCode="YER"))
+            val tx=db.dao().insert(FinanceTransaction(amountMinor=150000,kind="EXPENSE",note="مشتريات غير مسددة للاختبار",walletId=1,currencyCode="YER",accountId=account,createdAt=1000))
+            account to tx
+        }
+        compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
+        compose.onNodeWithTag("gold-nav-الحسابات").performClick()
+        compose.onNodeWithTag("gold-accounts").performScrollToNode(hasTestTag("gold-account-${ids.first}"))
+        compose.onNodeWithTag("gold-account-${ids.first}").performClick()
+        compose.onNodeWithTag("gold-account-statement").performScrollToNode(hasTestTag("correct-credit-${ids.second}"))
+        compose.onNodeWithTag("correct-credit-${ids.second}").performClick()
+        org.junit.Assert.assertNotNull(runBlocking {db.dao().findById(ids.second)})
+        compose.onNodeWithText("إلغاء",substring=false).performClick()
+        org.junit.Assert.assertNotNull(runBlocking {db.dao().findById(ids.second)})
+        compose.onNodeWithTag("correct-credit-${ids.second}").performClick()
+        compose.onNodeWithTag("confirm-credit-correction").performClick()
+        compose.waitUntil(10000) {runBlocking {db.dao().findById(ids.second)==null}}
+        val position=runBlocking {FinanceAccountStatement.position(db.debtDao().observeAll().first(),emptyList(),"YER",ids.first)}
+        org.junit.Assert.assertEquals(java.math.BigInteger.valueOf(150000),position.owedByMe)
+    }
+
+    @Test(timeout=120000) fun manualAccountPurchaseRequiresPaymentChoiceAndCreditDoesNotDeductWallet() {
+        compose.setContent {CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {FinanceApp(db)}}
+        compose.onNodeWithTag("gold-nav-الحسابات").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithTag("gold-account-1").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("gold-account-1").performClick()
+        compose.onNodeWithText("إضافة يدوية",substring=false).performClick()
+        val workspace=compose.onNodeWithTag("voice-workspace")
+        workspace.performScrollToNode(hasText("مصروف",substring=false))
+        compose.onNodeWithText("مصروف",substring=false).performClick()
+        workspace.performScrollToNode(hasTestTag("manual-amount"))
+        compose.onNodeWithTag("manual-amount").performTextInput("1500")
+        workspace.performScrollToNode(hasTestTag("manual-description"))
+        compose.onNodeWithTag("manual-description").performTextInput("شراء غير مسدد للاختبار")
+        workspace.performScrollToNode(hasTestTag("confirm-reviewed-transaction"))
+        compose.onNodeWithTag("confirm-reviewed-transaction").performClick()
+        org.junit.Assert.assertEquals(1,runBlocking {db.dao().forWallet(1).size})
+        workspace.performScrollToNode(hasTestTag("purchase-unpaid-credit"))
+        compose.onNodeWithTag("purchase-unpaid-credit").performClick()
+        workspace.performScrollToNode(hasTestTag("confirm-reviewed-transaction"))
+        compose.onNodeWithTag("confirm-reviewed-transaction").performClick()
+        compose.waitUntil(10000) {runBlocking {db.debtDao().observeAll().first().any {it.description.contains("شراء غير مسدد للاختبار")}}}
+        org.junit.Assert.assertEquals(1,runBlocking {db.dao().forWallet(1).size})
     }
 }
