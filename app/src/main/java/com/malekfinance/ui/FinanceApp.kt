@@ -873,6 +873,10 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             status = "اختر محفظة بعملة ${linkedAccount.currencyCode} حتى تُسجّل العملية في حساب ${linkedAccount.name}."
             return
         }
+        val resolvedDescription = description.trim().ifBlank {
+            transcript.trim().ifBlank { resolvedCategory }
+        }
+        val saveTimestamp = draftCreatedAt
         if (selectedKind == "DEBT") {
             val person = linkedAccount?.name ?: manualDebtPerson.trim()
             if (person.isBlank()) {
@@ -925,10 +929,6 @@ private fun VoiceLandingScreen(db: FinanceDb, wallets: List<FinanceWallet>, acti
             status = "اختر حساب البائع أو أنشئه من الحسابات أولاً حتى يُسجل المستحق على هويته الصحيحة."
             return
         }
-        val resolvedDescription = description.trim().ifBlank {
-            transcript.trim().ifBlank { resolvedCategory }
-        }
-        val saveTimestamp = draftCreatedAt
         val saveOnCredit = selectedKind == "EXPENSE" && purchaseOnCredit == true
         isSavingDraft = true
         scope.launch {
