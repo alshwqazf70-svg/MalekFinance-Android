@@ -87,9 +87,8 @@ object FinanceDebtPaymentOperations {
             "Invalid debt direction"
         }
         val payments = db.debtPaymentDao().forDebt(debt.id)
-        check(FinanceDebtPolicy.canApplyPayment(debt.principalMinor, payments, amountMinor)) {
-            "Payment exceeds the outstanding debt"
-        }
+        val split = FinanceDebtPolicy.splitPayment(debt.principalMinor, payments, amountMinor)
+        check(split.settledMinor > 0L) { "Debt has no outstanding balance" }
         val wallet = db.walletDao().findById(debt.walletId) ?: error("Wallet not found")
         check(wallet.currencyCode == debt.currencyCode) { "Debt wallet currency mismatch" }
 
@@ -105,7 +104,7 @@ object FinanceDebtPaymentOperations {
         require(now >= debt.createdAt) { "Payment precedes debt" }
         val transactionId = db.dao().insert(
             FinanceTransaction(
-                amountMinor = amountMinor,
+                amountMinor = split.settledMinor,
                 kind = if (debt.debtType == "OWED_BY_ME") "EXPENSE" else "INCOME",
                 note = (if (debt.debtType == "OWED_BY_ME") "سداد دين: " else "تحصيل دين: ") + debt.personName,
                 category = if (debt.debtType == "OWED_BY_ME") "سداد دين" else "تحصيل دين",
@@ -120,10 +119,39 @@ object FinanceDebtPaymentOperations {
             FinanceDebtPayment(
                 debtId = debt.id,
                 transactionId = transactionId,
-                amountMinor = amountMinor,
+                amountMinor = split.settledMinor,
                 createdAt = now
             )
         )
+        if (split.excessMinor > 0L) {
+            val oppositeType = FinanceDebtPolicy.oppositeDirection(debt.debtType)
+            val advanceDebtId = db.debtDao().insert(
+                FinanceDebt(
+                    personName = debt.personName,
+                    description = "مبلغ زائد بعد تسوية الدين #${debt.id}",
+                    debtType = oppositeType,
+                    principalMinor = split.excessMinor,
+                    currencyCode = debt.currencyCode,
+                    walletId = wallet.id,
+                    accountId = debt.accountId,
+                    cashMovementRecorded = true,
+                    createdAt = now
+                )
+            )
+            db.dao().insert(
+                FinanceTransaction(
+                    amountMinor = split.excessMinor,
+                    kind = if (oppositeType == "OWED_BY_ME") "DEBT_RECEIVED" else "DEBT_ISSUED",
+                    note = if (oppositeType == "OWED_BY_ME") "مبلغ زائد مستلم من: ${debt.personName}" else "سلفة إضافية مقدمة إلى: ${debt.personName}",
+                    category = if (oppositeType == "OWED_BY_ME") "قرض مستلم" else "سلفة ممنوحة",
+                    walletId = wallet.id,
+                    currencyCode = wallet.currencyCode,
+                    accountId = debt.accountId,
+                    debtId = advanceDebtId,
+                    createdAt = now
+                )
+            )
+        }
         transactionId
     }
 }
@@ -138,6 +166,11 @@ object FinancePersonSettlementOperations {
         val debts = db.debtDao().observeAll().first()
         val payments = db.debtPaymentDao().observeAll().first()
         val plan = FinancePersonStatements.settlementPlan(personName, currencyCode, debts, payments, amountMinor, now, accountId)
+        check(plan.isNotEmpty()) { "Account has no outstanding debt" }
+        val settledTotal = plan.fold(java.math.BigInteger.ZERO) { total, item ->
+            total.add(java.math.BigInteger.valueOf(item.second))
+        }
+        val excess = java.math.BigInteger.valueOf(amountMinor).subtract(settledTotal).longValueExact()
         val wallet = db.walletDao().findById(walletId) ?: error("Wallet not found")
         require(wallet.currencyCode == currencyCode)
         if (!FinanceLedger.hasSufficientFunds(wallet, amountMinor, db.dao().forWallet(wallet.id), db.transferDao().forWallet(wallet.id))) {
@@ -152,6 +185,33 @@ object FinancePersonSettlementOperations {
             ))
             db.debtPaymentDao().insert(FinanceDebtPayment(
                 debtId = debtId, transactionId = transactionId, amountMinor = amount, createdAt = now
+            ))
+        }
+        if (excess > 0L) {
+            val normalizedPerson = FinancePersonStatements.normalizePerson(personName)
+            val advanceDebtId = db.debtDao().insert(
+                FinanceDebt(
+                    personName = normalizedPerson,
+                    description = "مبلغ زائد بعد تسوية الحساب",
+                    debtType = "OWED_TO_ME",
+                    principalMinor = excess,
+                    currencyCode = currencyCode,
+                    walletId = wallet.id,
+                    accountId = accountId,
+                    cashMovementRecorded = true,
+                    createdAt = now
+                )
+            )
+            db.dao().insert(FinanceTransaction(
+                amountMinor = excess,
+                kind = "DEBT_ISSUED",
+                note = "سلفة إضافية مقدمة إلى: $normalizedPerson",
+                category = "سلفة ممنوحة",
+                walletId = wallet.id,
+                currencyCode = currencyCode,
+                accountId = accountId,
+                debtId = advanceDebtId,
+                createdAt = now
             ))
         }
     }
