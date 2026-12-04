@@ -167,6 +167,12 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
     val events=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     val matching=events.filter { when(filter) {"مشتريات" -> it.purchase; "مدفوعات" -> it.payment; else -> true} }
+    val accountEndExclusive = accountEndDay?.let { FinanceTime.calendar(it).apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis }
+    val filteredEvents = matching.filter { event ->
+        (accountStartDay == null || event.timestamp >= accountStartDay!!) &&
+            (accountEndExclusive == null || event.timestamp < accountEndExclusive)
+    }
+    val selectedEvents = filteredEvents.filter { it.key in selectedEventKeys }
     LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
         if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
