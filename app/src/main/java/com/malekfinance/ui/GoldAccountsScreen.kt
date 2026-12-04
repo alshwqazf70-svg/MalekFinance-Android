@@ -130,8 +130,8 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         exportScope.launch {
             try {
                 val file=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    if(pdf) FinanceAccountExportFiles.createPdf(context,account,exportEvents)
-                    else FinanceAccountExportFiles.createExcel(context,account,exportEvents)
+                    if(pdf) FinanceAccountExportFiles.createPdf(context,account,exportEvents,events)
+                    else FinanceAccountExportFiles.createExcel(context,account,exportEvents,events)
                 }
                 val mime=if(pdf) "application/pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 val send=FinanceAccountExportFiles.shareIntent(context,file,mime,"كشف حساب ${account.name} — MK Finance")
@@ -229,7 +229,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                         Text("تم تحديد ${selectedEvents.size} عملية · ${goldMoney(total,account.currencyCode)}",color=FinanceColors.TextSecondary)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             GoldGlowButton("مشاركة",Icons.Default.Share,onClick={
-                                val report=FinanceAccountShareReport.build(account,selectedEvents)
+                                val report=FinanceAccountShareReport.build(account,selectedEvents,balanceContext=events)
                                 val send=Intent(Intent.ACTION_SEND).apply {
                                     type="text/plain"
                                     putExtra(Intent.EXTRA_SUBJECT,"العمليات المحددة من حساب ${account.name}")
