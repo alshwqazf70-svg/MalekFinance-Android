@@ -178,7 +178,7 @@ class FinanceDebtAccountReassignmentTest {
         )
         db.dao().insert(
             FinanceTransaction(
-                amountMinor = 4_500, kind = "EXPENSE", note = "مصروف سابق",
+                amountMinor = 450_000, kind = "EXPENSE", note = "مصروف سابق",
                 walletId = walletId, currencyCode = "YER", createdAt = 2_000L
             )
         )
