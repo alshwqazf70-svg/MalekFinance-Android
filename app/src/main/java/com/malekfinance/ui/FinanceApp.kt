@@ -231,6 +231,10 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             endExclusive = journalEndExclusive, sort = journalSort, accountId = journalAccount?.takeIf { it > 0 }, unlinkedOnly = journalAccount == -1L))
     }
     val selectedRows = filteredRows.filter { it.id in selectedTransactionIds }
+    LaunchedEffect(filteredRows.map { it.id }) {
+        val visibleIds = filteredRows.map { it.id }.toSet()
+        selectedTransactionIds = selectedTransactionIds.intersect(visibleIds)
+    }
 
     LazyColumn(modifier.fillMaxSize().testTag("atlas-journal"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
