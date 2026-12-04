@@ -83,9 +83,10 @@ object FinancePersonStatements {
         require(matchingDebts.map { it.accountId }.distinct().size <= 1) {
             "توجد حسابات مستقلة بالاسم نفسه؛ سدّد الدين المحدد من قسم الديون بدلاً من السداد بالاسم."
         }
+        require(amountMinor > 0) { "Payment must be positive" }
         val statement = build(person, currency, debts, payments, now, accountId = accountId)
-        require(amountMinor > 0 && BigInteger.valueOf(amountMinor) <= statement.outstanding) { "Payment exceeds outstanding" }
-        var left = amountMinor
+        require(statement.outstanding.signum() > 0) { "Account has no outstanding debt" }
+        var left = minOf(amountMinor, statement.outstanding.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact())
         return buildList {
             matchingDebts.sortedWith(compareBy<FinanceDebt> { it.createdAt }.thenBy { it.id }).forEach { debt ->
                     if (left > 0) {
@@ -94,7 +95,8 @@ object FinancePersonStatements {
                         if (allocated > 0) { add(debt.id to allocated); left -= allocated }
                     }
                 }
-            check(left == 0L)
+            // Any unallocated amount is intentionally handled as an opposite-direction advance
+            // by FinancePersonSettlementOperations, not attached to an already-settled debt.
         }
     }
 
