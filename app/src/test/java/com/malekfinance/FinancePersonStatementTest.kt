@@ -109,8 +109,11 @@ class FinancePersonStatementTest {
             "AbDu", "YER", listOf(upper, lower), emptyList(), 125000, now, 77
         ))
     }
-    @Test(expected = IllegalArgumentException::class) fun rejectsOverpaymentPlan() {
-        FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt()), emptyList(), 100001, now)
+    @Test fun overpaymentPlanAllocatesOnlyOutstandingAndLeavesExcessForOppositeDebt() {
+        val plan = FinancePersonStatements.settlementPlan("عبده مهدي", "YER", listOf(debt()), emptyList(), 120000, now)
+        assertEquals(listOf(1L to 100000L), plan)
+        val allocated = plan.fold(0L) { total, item -> total + item.second }
+        assertEquals(20000L, 120000L - allocated)
     }
     @Test(expected = IllegalArgumentException::class) fun rejectsCorruptPaymentBeforePurchaseInsteadOfSharingMisleadingReport() {
         FinancePersonStatements.build("عبده مهدي", "YER", listOf(debt(at = now)), listOf(payment(at = now - 1)), now)
