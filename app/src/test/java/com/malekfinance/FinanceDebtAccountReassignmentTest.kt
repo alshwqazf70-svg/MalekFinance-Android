@@ -103,4 +103,91 @@ class FinanceDebtAccountReassignmentTest {
         assertEquals(personAccount, db.debtDao().findById(debtId)?.accountId)
         assertTrue(db.dao().forWallet(walletId).isEmpty())
     }
+
+    @Test(timeout = 20_000)
+    fun repaymentOverpaymentClosesOriginalDebtAndCreatesReceivableForExcess() = runBlocking {
+        val accountId = account("مالك", "YER", "PERSON")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "مالك", description = "دين سابق", debtType = "OWED_BY_ME",
+                principalMinor = 100_000, currencyCode = "YER", walletId = walletId,
+                accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L
+            )
+        )
+
+        FinanceDebtPaymentOperations.applyPayment(db, debtId, 120_000)
+
+        val allDebts = db.debtDao().observeAll().first()
+        val original = db.debtDao().findById(debtId)!!
+        val excessDebt = allDebts.single { it.id != debtId }
+        val payments = db.debtPaymentDao().forDebt(debtId)
+        val transactions = db.dao().forWallet(walletId)
+        val wallet = db.walletDao().findById(walletId)!!
+
+        assertEquals(100_000L, payments.single().amountMinor)
+        assertEquals(java.math.BigInteger.ZERO, FinanceDebtPolicy.outstanding(original.principalMinor, payments))
+        assertEquals("OWED_TO_ME", excessDebt.debtType)
+        assertEquals(20_000L, excessDebt.principalMinor)
+        assertEquals(accountId, excessDebt.accountId)
+        assertEquals(walletId, excessDebt.walletId)
+        assertTrue(excessDebt.cashMovementRecorded)
+        assertTrue(transactions.any { it.debtId == debtId && it.kind == "EXPENSE" && it.amountMinor == 100_000L })
+        assertTrue(transactions.any { it.debtId == excessDebt.id && it.kind == "DEBT_ISSUED" && it.amountMinor == 20_000L })
+        assertEquals(java.math.BigInteger.valueOf(3_800), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
+    }
+
+    @Test(timeout = 20_000)
+    fun collectionOverpaymentCreatesPayableForExcessAndAddsFullCashAmount() = runBlocking {
+        val accountId = account("مالك", "YER", "PERSON")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "مالك", description = "مبلغ لي عنده", debtType = "OWED_TO_ME",
+                principalMinor = 100_000, currencyCode = "YER", walletId = walletId,
+                accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L
+            )
+        )
+
+        FinanceDebtPaymentOperations.applyPayment(db, debtId, 120_000)
+
+        val allDebts = db.debtDao().observeAll().first()
+        val excessDebt = allDebts.single { it.id != debtId }
+        val payments = db.debtPaymentDao().forDebt(debtId)
+        val transactions = db.dao().forWallet(walletId)
+        val wallet = db.walletDao().findById(walletId)!!
+
+        assertEquals(100_000L, payments.single().amountMinor)
+        assertEquals("OWED_BY_ME", excessDebt.debtType)
+        assertEquals(20_000L, excessDebt.principalMinor)
+        assertEquals(accountId, excessDebt.accountId)
+        assertEquals(walletId, excessDebt.walletId)
+        assertTrue(transactions.any { it.debtId == debtId && it.kind == "INCOME" && it.amountMinor == 100_000L })
+        assertTrue(transactions.any { it.debtId == excessDebt.id && it.kind == "DEBT_RECEIVED" && it.amountMinor == 20_000L })
+        assertEquals(java.math.BigInteger.valueOf(6_200), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
+    }
+
+    @Test(timeout = 20_000)
+    fun insufficientFundsRejectFullOverpaymentWithoutWritingAnyPart() = runBlocking {
+        val accountId = account("مالك", "YER", "PERSON")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "مالك", description = "دين سابق", debtType = "OWED_BY_ME",
+                principalMinor = 100_000, currencyCode = "YER", walletId = walletId,
+                accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L
+            )
+        )
+        db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 4_500, kind = "EXPENSE", note = "مصروف سابق",
+                walletId = walletId, currencyCode = "YER", createdAt = 2_000L
+            )
+        )
+
+        val result = runCatching { FinanceDebtPaymentOperations.applyPayment(db, debtId, 120_000) }
+
+        assertTrue(result.exceptionOrNull() is InsufficientWalletFundsException)
+        assertTrue(db.debtPaymentDao().forDebt(debtId).isEmpty())
+        assertEquals(1, db.debtDao().observeAll().first().size)
+        assertEquals(1, db.dao().forWallet(walletId).size)
+    }
+
 }
