@@ -124,7 +124,7 @@ object FinanceAccountStatement {
             val excess = excessDebtsByOriginalId[payment.debtId].orEmpty()
                 .filter { it.createdAt == payment.createdAt && it.debtType != debt.debtType }
                 .fold(BigInteger.ZERO) { total, extra -> total.add(BigInteger.valueOf(extra.principalMinor)) }
-            val visibleAmount = BigInteger.valueOf(payment.amountMinor).add(excess).longValueExact()
+            val visibleAmount = BigInteger.valueOf(payment.amountMinor).add(excess).longValue()
             events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",visibleAmount,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
         val legacyDebtTransactions = orphanedLegacyDebtTransactions(
