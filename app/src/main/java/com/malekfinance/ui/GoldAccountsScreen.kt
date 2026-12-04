@@ -106,6 +106,24 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
     var exportBusy by remember { mutableStateOf(false) }
+    var accountStartDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
+    var accountEndDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
+    var selectedEventKeys by rememberSaveable(account.id) { mutableStateOf(setOf<String>()) }
+    fun chooseAccountDate(initial: Long?, onPicked: (Long) -> Unit) {
+        val now = System.currentTimeMillis()
+        val calendar = FinanceTime.calendar(initial ?: now)
+        DatePickerDialog(context, { _, year, month, day ->
+            val picked = FinanceTime.calendar(now).apply {
+                set(java.util.Calendar.YEAR, year); set(java.util.Calendar.MONTH, month); set(java.util.Calendar.DAY_OF_MONTH, day)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            onPicked(picked)
+        }, calendar.get(java.util.Calendar.YEAR), calendar.get(java.util.Calendar.MONTH), calendar.get(java.util.Calendar.DAY_OF_MONTH)).show()
+    }
+    fun accountDateLabel(day: Long?): String = day?.let {
+        java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("ar")).apply { timeZone = FinanceTime.timeZone() }.format(java.util.Date(it))
+    } ?: "اختر التاريخ"
     fun exportFile(pdf: Boolean, exportEvents: List<FinanceAccountEvent>) {
         if(exportBusy) return
         exportBusy=true
