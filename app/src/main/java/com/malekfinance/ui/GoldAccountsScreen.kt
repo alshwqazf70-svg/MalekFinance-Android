@@ -173,6 +173,10 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             (accountEndExclusive == null || event.timestamp < accountEndExclusive)
     }
     val selectedEvents = filteredEvents.filter { it.key in selectedEventKeys }
+    LaunchedEffect(filteredEvents.map { it.key }) {
+        val visibleKeys = filteredEvents.map { it.key }.toSet()
+        selectedEventKeys = selectedEventKeys.intersect(visibleKeys)
+    }
     LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
         if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
