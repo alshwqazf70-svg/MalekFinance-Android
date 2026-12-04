@@ -249,4 +249,35 @@ class FinanceAccountStatementTest {
         assertEquals(BigInteger.valueOf(-20000), position.net)
     }
 
+    @Test fun selectedAccountShareUsesFullHistoryForRunningAndCurrentBalances() {
+        val firstDebt = FinanceAccountEvent("debt:1", 100, "دين أول", 500000, false, false, false)
+        val firstPayment = FinanceAccountEvent("payment:1", 200, "سداد جزئي", 200000, true, false, true)
+        val selectedDebt = FinanceAccountEvent("debt:2", 300, "دين ثانٍ", 100000, false, false, false)
+        val allEvents = listOf(firstDebt, firstPayment, selectedDebt)
+        val report = FinanceAccountShareReport.build(
+            account, listOf(selectedDebt), generatedAt = 400, balanceContext = allEvents
+        )
+        assertTrue(report.contains("عدد العمليات: 1"))
+        assertTrue(report.contains("رصيد المستحقات بعد الحركة: -4000.00 YER"))
+        assertTrue(report.contains("صافي المستحقات الحالي بعد السداد: -4000.00 YER"))
+    }
+
+    @Test fun selectedAccountExcelUsesFullHistoryForActualRunningBalance() {
+        val firstDebt = FinanceAccountEvent("debt:1", 100, "دين أول", 500000, false, false, false)
+        val firstPayment = FinanceAccountEvent("payment:1", 200, "سداد جزئي", 200000, true, false, true)
+        val selectedDebt = FinanceAccountEvent("debt:2", 300, "دين ثانٍ", 100000, false, false, false)
+        val output = java.io.ByteArrayOutputStream()
+        FinanceAccountExportFiles.writeExcel(output, account, listOf(selectedDebt), listOf(firstDebt, firstPayment, selectedDebt))
+        var sheet = ""
+        java.util.zip.ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "xl/worksheets/sheet1.xml") sheet = zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        assertTrue(sheet.contains("دين ثانٍ"))
+        assertTrue(sheet.contains("-4000.00"))
+        assertTrue(sheet.contains("صافي المستحقات بعد السداد"))
+    }
+
 }
