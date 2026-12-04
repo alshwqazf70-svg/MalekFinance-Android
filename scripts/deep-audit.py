@@ -43,7 +43,28 @@ print('PASS shared draft reset covers all mutation/cancellation commands but not
 assert 'parsed.debtPaymentDirection.orEmpty()' in ui
 assert 'FinanceVoiceDraftPolicy.transferParties(spoken, wallets)' in ui
 assert 'FinanceMoney.format(balance, wallet.currencyCode)' in ui
-assert 'accountId = selectedAccountId?.takeIf' in ui
+review = ui[ui.index('    fun saveReviewedDraft()'):ui.index('    fun confirmVoiceTransfer()')]
+# Identity is now validated and captured BEFORE launching the coroutine, rather
+# than looking up a mutable selection again after launch. Do not allow unlinking
+# a missing account or guessing that an account-linked expense was paid in cash.
+for contract in [
+    'val linkedAccount = voiceAccounts.firstOrNull { it.id == selectedAccountId }',
+    'selectedAccountId != null && linkedAccount == null',
+    'linkedAccount.currencyCode != wallet.currencyCode',
+    'linkedAccount != null && purchaseOnCredit == null',
+    'val saveOnCredit = selectedKind == "EXPENSE" && purchaseOnCredit == true',
+    'accountId = linkedAccount?.id',
+    'FinanceCreditPurchaseOperations.create(db,linkedAccount!!.id',
+]:
+    assert contract in review, contract
+credit = (MAIN / 'FinanceCreditPurchaseOperations.kt').read_text()
+for contract in ['db.withTransaction', 'current==expected && canConvert(current)',
+                 'cashMovementRecorded=false', 'accountId=account.id',
+                 '"Original currency mismatch"', 'db.dao().delete(current)']:
+    assert contract in credit, contract
+for reverse_link in ['debtPaymentDao', 'savingsEntryDao', 'billPaymentDao', 'recurringIncomeEntryDao', 'recurringExpenseEntryDao']:
+    assert reverse_link + '().observeAll().first().none { it.transactionId==current.id }' in credit
+print('PASS explicit cash/credit choice, captured account identity and atomic correction guards')
 assert 'FinanceTransactionOperations.update(db, row, amountMinor, editKind, editNote, editCategory.trim(), editAccountId)' in ui
 assert 'FinanceAccountsSection(db, accounts, transactions, debts, debtPayments)' in ui
 assert 'AtelierTool("الحسابات", "كل جهة في دفترها"' in (MAIN / 'ui/AtelierWorkspace.kt').read_text()
