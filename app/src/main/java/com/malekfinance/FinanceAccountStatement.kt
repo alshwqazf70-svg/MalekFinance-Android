@@ -107,12 +107,25 @@ object FinanceAccountStatement {
         val ownPayments = payments.filter { it.debtId in ownDebts }
         val paymentTransactionIds = ownPayments.map { it.transactionId }.toSet()
         val events = mutableListOf<FinanceAccountEvent>()
-        ownDebts.values.forEach { debt ->
+        // Excess amounts are stored as opposite-direction debt rows for correct balances,
+        // but their value is already included in the single full-amount payment row below.
+        // Hide only these technical counterpart rows from the visible account timeline.
+        val excessDebtPattern = Regex("^مبلغ زائد بعد تسوية الدين #(\\d+)$")
+        val excessDebtsByOriginalId = ownDebts.values.mapNotNull { excessDebt ->
+            val originalId = excessDebtPattern.matchEntire(excessDebt.description)?.groupValues?.getOrNull(1)?.toLongOrNull()
+            if (originalId == null) null else originalId to excessDebt
+        }.groupBy({ it.first }, { it.second })
+        val hiddenExcessDebtIds = excessDebtsByOriginalId.values.flatten().map { it.id }.toSet()
+        ownDebts.values.filterNot { it.id in hiddenExcessDebtIds }.forEach { debt ->
             events += FinanceAccountEvent("debt:${debt.id}",debt.createdAt,debt.description.ifBlank { if(debt.debtType=="OWED_BY_ME") "دين مستحق للحساب" else "دين مستحق لي" },debt.principalMinor,debt.debtType=="OWED_TO_ME",!debt.cashMovementRecorded && debt.debtType=="OWED_BY_ME" && debt.description.startsWith("شراء آجل:"),false,debt.id)
         }
         ownPayments.forEach { payment ->
             val debt = ownDebts.getValue(payment.debtId)
-            events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",payment.amountMinor,debt.debtType=="OWED_BY_ME",false,true,debt.id)
+            val excess = excessDebtsByOriginalId[payment.debtId].orEmpty()
+                .filter { it.createdAt == payment.createdAt && it.debtType != debt.debtType }
+                .fold(BigInteger.ZERO) { total, extra -> total.add(BigInteger.valueOf(extra.principalMinor)) }
+            val visibleAmount = BigInteger.valueOf(payment.amountMinor).add(excess).longValueExact()
+            events += FinanceAccountEvent("payment:${payment.id}",payment.createdAt,if(debt.debtType=="OWED_BY_ME") "سداد دين" else "تحصيل دين",visibleAmount,debt.debtType=="OWED_BY_ME",false,true,debt.id)
         }
         val legacyDebtTransactions = orphanedLegacyDebtTransactions(
             transactions, ownDebts.values.toList(), account.currencyCode, account.id
