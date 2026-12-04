@@ -204,4 +204,49 @@ class FinanceAccountStatementTest {
             javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
         }
     }
+
+    @Test fun overpaymentAppearsAsOneFullRepaymentAndNetCreditInAccountTimeline() {
+        val original = debt(amount = 100000)
+        val excess = FinanceDebt(
+            id = 2, personName = "البقالة", description = "مبلغ زائد بعد تسوية الدين #1",
+            debtType = "OWED_TO_ME", principalMinor = 20000, currencyCode = "YER",
+            walletId = 1, accountId = 1, cashMovementRecorded = true, createdAt = 200
+        )
+        val events = FinanceAccountStatement.events(
+            account, emptyList(), listOf(original, excess), listOf(payment(amount = 100000))
+        )
+        assertEquals("Only the original debt and one full payment are visible", 2, events.size)
+        val paymentEvent = events.single { it.payment }
+        assertEquals(120000L, paymentEvent.amountMinor)
+        assertEquals("سداد دين", paymentEvent.description)
+        val position = FinanceAccountStatement.position(
+            listOf(original, excess), listOf(payment(amount = 100000)), "YER", 1
+        )
+        assertEquals(BigInteger.valueOf(20000), position.owedToMe)
+        assertEquals(BigInteger.ZERO, position.owedByMe)
+        assertEquals(BigInteger.valueOf(20000), position.net)
+    }
+
+    @Test fun collectionOverpaymentAppearsAsOneFullCollectionAndNetPayableInAccountTimeline() {
+        val original = debt(direction = "OWED_TO_ME", amount = 100000)
+        val excess = FinanceDebt(
+            id = 2, personName = "البقالة", description = "مبلغ زائد بعد تسوية الدين #1",
+            debtType = "OWED_BY_ME", principalMinor = 20000, currencyCode = "YER",
+            walletId = 1, accountId = 1, cashMovementRecorded = true, createdAt = 200
+        )
+        val events = FinanceAccountStatement.events(
+            account, emptyList(), listOf(original, excess), listOf(payment(amount = 100000))
+        )
+        assertEquals("Only the original receivable and one full collection are visible", 2, events.size)
+        val paymentEvent = events.single { it.payment }
+        assertEquals(120000L, paymentEvent.amountMinor)
+        assertEquals("تحصيل دين", paymentEvent.description)
+        val position = FinanceAccountStatement.position(
+            listOf(original, excess), listOf(payment(amount = 100000)), "YER", 1
+        )
+        assertEquals(BigInteger.ZERO, position.owedToMe)
+        assertEquals(BigInteger.valueOf(20000), position.owedByMe)
+        assertEquals(BigInteger.valueOf(-20000), position.net)
+    }
+
 }
