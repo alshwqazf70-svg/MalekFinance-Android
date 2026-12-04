@@ -69,7 +69,26 @@ interface FinanceDebtPaymentDao {
     suspend fun insert(payment: FinanceDebtPayment): Long
 }
 
+data class FinanceDebtPaymentSplit(val settledMinor: Long, val excessMinor: Long)
+
 object FinanceDebtPolicy {
+    /** Splits a real payment into the amount that closes this debt and any opposite-direction advance. */
+    fun splitPayment(principalMinor: Long, payments: List<FinanceDebtPayment>, amountMinor: Long): FinanceDebtPaymentSplit {
+        require(amountMinor > 0L) { "Debt payment must be positive" }
+        val remaining = outstanding(principalMinor, payments)
+        require(remaining.signum() > 0) { "Debt has no outstanding balance" }
+        val total = BigInteger.valueOf(amountMinor)
+        val settled = total.min(remaining)
+        val excess = total.subtract(settled)
+        return FinanceDebtPaymentSplit(settled.longValueExact(), excess.longValueExact())
+    }
+
+    fun oppositeDirection(debtType: String): String = when (debtType) {
+        "OWED_BY_ME" -> "OWED_TO_ME"
+        "OWED_TO_ME" -> "OWED_BY_ME"
+        else -> error("Invalid debt direction")
+    }
+
     fun paidAmount(payments: List<FinanceDebtPayment>): BigInteger =
         payments.fold(BigInteger.ZERO) { total, payment ->
             if (payment.amountMinor <= 0L) total
