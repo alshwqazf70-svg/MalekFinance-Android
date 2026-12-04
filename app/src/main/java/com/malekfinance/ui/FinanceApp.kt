@@ -245,6 +245,17 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
                     FilterChip(selected = journalPeriod == value, onClick = { journalPeriod = value }, label = { Text(value) })
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { chooseJournalDate(customStartDay) { customStartDay = it } }, modifier = Modifier.weight(1f)) {
+                    Text("من: ${journalDateLabel(customStartDay)}")
+                }
+                OutlinedButton(onClick = { chooseJournalDate(customEndDay ?: customStartDay) { customEndDay = it } }, modifier = Modifier.weight(1f)) {
+                    Text("إلى: ${journalDateLabel(customEndDay)}")
+                }
+            }
+            if (journalPeriod == "فترة مخصصة" && customStartDay != null && customEndDay != null && customEndDay!! < customStartDay!!) {
+                Text("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.", color = FinanceColors.Expense, style = MaterialTheme.typography.bodySmall)
+            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("الكل") + rows.map { it.currencyCode }.distinct().sorted()) { value ->
                     FilterChip(selected = journalCurrency == value, onClick = { journalCurrency = value }, label = { Text(if (value == "الكل") "كل العملات" else value) })
