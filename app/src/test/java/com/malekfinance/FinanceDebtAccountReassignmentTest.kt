@@ -24,7 +24,7 @@ class FinanceDebtAccountReassignmentTest {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), FinanceDb::class.java)
             .allowMainThreadQueries().build()
         walletId = db.walletDao().insert(
-            FinanceWallet(name = "النقد", currencyCode = "YER", openingBalanceMinor = 5_000)
+            FinanceWallet(name = "النقد", currencyCode = "YER", openingBalanceMinor = 500_000)
         )
     }
 
@@ -134,7 +134,7 @@ class FinanceDebtAccountReassignmentTest {
         assertTrue(excessDebt.cashMovementRecorded)
         assertTrue(transactions.any { it.debtId == debtId && it.kind == "EXPENSE" && it.amountMinor == 100_000L })
         assertTrue(transactions.any { it.debtId == excessDebt.id && it.kind == "DEBT_ISSUED" && it.amountMinor == 20_000L })
-        assertEquals(java.math.BigInteger.valueOf(3_800), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
+        assertEquals(java.math.BigInteger.valueOf(380_000), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
     }
 
     @Test(timeout = 20_000)
@@ -163,7 +163,7 @@ class FinanceDebtAccountReassignmentTest {
         assertEquals(walletId, excessDebt.walletId)
         assertTrue(transactions.any { it.debtId == debtId && it.kind == "INCOME" && it.amountMinor == 100_000L })
         assertTrue(transactions.any { it.debtId == excessDebt.id && it.kind == "DEBT_RECEIVED" && it.amountMinor == 20_000L })
-        assertEquals(java.math.BigInteger.valueOf(6_200), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
+        assertEquals(java.math.BigInteger.valueOf(620_000), FinanceLedger.calculateBalance(wallet, transactions, emptyList()))
     }
 
     @Test(timeout = 20_000)
