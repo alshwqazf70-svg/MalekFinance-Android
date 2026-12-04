@@ -266,8 +266,8 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { journalSummary = !journalSummary }) { Text(if (journalSummary) "إغلاق الحصيلة" else "حصيلة النتائج") }
             }
-            if (search.isNotBlank() || kindFilter != "ALL" || categoryFilter != "الكل" || journalCurrency != "الكل" || journalPeriod != "الكل" || journalAccount != null) {
-                TextButton(onClick = { search = ""; kindFilter = "ALL"; categoryFilter = "الكل"; journalCurrency = "الكل"; journalPeriod = "الكل"; journalAccount = null }) {
+            if (search.isNotBlank() || kindFilter != "ALL" || categoryFilter != "الكل" || journalCurrency != "الكل" || journalPeriod != "الكل" || journalAccount != null || customStartDay != null || customEndDay != null) {
+                TextButton(onClick = { search = ""; kindFilter = "ALL"; categoryFilter = "الكل"; journalCurrency = "الكل"; journalPeriod = "الكل"; journalAccount = null; customStartDay = null; customEndDay = null }) {
                     Icon(Icons.Default.Close, null); Text("مسح جميع الفلاتر")
                 }
             }
