@@ -2,6 +2,7 @@ package com.malekfinance
 
 import androidx.room.Room
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
