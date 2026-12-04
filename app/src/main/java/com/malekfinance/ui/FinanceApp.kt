@@ -273,6 +273,52 @@ private fun TransactionListScreen(db: FinanceDb, rows: List<FinanceTransaction>,
             }
         }
         if (journalSummary) item { AtelierJournalTotals(filteredRows) }
+        if (filteredRows.isNotEmpty()) item {
+            GoldFormCard(colors = CardDefaults.cardColors(containerColor = FinanceColors.Surface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("تحديد العمليات للإرسال", fontWeight = FontWeight.Bold)
+                        Text("${selectedRows.size} / ${filteredRows.size}", color = FinanceColors.PrimaryLight)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            selectedTransactionIds = if (selectedRows.size == filteredRows.size) selectedTransactionIds - filteredRows.map { it.id }.toSet()
+                            else selectedTransactionIds + filteredRows.map { it.id }
+                        }) { Text(if (selectedRows.size == filteredRows.size) "إلغاء تحديد النتائج" else "تحديد كل النتائج") }
+                        TextButton(onClick = { selectedTransactionIds = emptySet() }, enabled = selectedRows.isNotEmpty()) { Text("مسح التحديد") }
+                    }
+                    if (selectedRows.isNotEmpty()) {
+                        val totals = selectedRows.groupBy { it.currencyCode }.entries.joinToString(" · ") { (currency, items) ->
+                            val total = items.fold(java.math.BigInteger.ZERO) { acc, row -> acc + java.math.BigInteger.valueOf(row.amountMinor) }
+                            formatCurrencyMoney(total, currency)
+                        }
+                        Text("المحدد: ${selectedRows.size} عملية · $totals", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        GoldFormButton(onClick = {
+                            val report = buildString {
+                                appendLine("العمليات المحددة — MK Finance")
+                                appendLine("عدد العمليات: ${selectedRows.size}")
+                                appendLine("════════════════════════")
+                                selectedRows.forEachIndexed { index, row ->
+                                    appendLine("${index + 1}. ${row.note}")
+                                    appendLine("التاريخ: " + java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale("ar")).apply { timeZone = com.malekfinance.FinanceTime.timeZone() }.format(java.util.Date(row.createdAt)))
+                                    appendLine("النوع: ${com.malekfinance.FinanceTransactionLabels.arabic(row.kind)} · التصنيف: ${row.category}")
+                                    appendLine("المبلغ: ${formatCurrencyMoney(row.amountMinor, row.currencyCode)}")
+                                    val accountName = row.accountId?.let { id -> accounts.firstOrNull { it.id == id }?.name } ?: "بدون حساب"
+                                    appendLine("الحساب: $accountName")
+                                    if (index != selectedRows.lastIndex) appendLine("────────────────────────")
+                                }
+                            }
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "العمليات المحددة — MK Finance")
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            context.startActivity(Intent.createChooser(send, "إرسال العمليات المحددة"))
+                        }, modifier = Modifier.fillMaxWidth()) { Text("مشاركة العمليات المحددة") }
+                    }
+                }
+            }
+        }
         item {
             Text("ابحث بالوصف أو التصنيف أو المبلغ", color = FinanceColors.TextSecondary)
             OutlinedTextField(
