@@ -30,18 +30,23 @@ object FinanceAccountExportFiles {
         val balance: BigInteger
     )
 
-    private fun rows(events: List<FinanceAccountEvent>): Pair<List<ExportRow>, ExportTotals> {
+    private fun rows(events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events): Pair<List<ExportRow>, ExportTotals> {
         val ordered = events.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key })
-        var balance = BigInteger.ZERO
+        val balancesAfterEvent = mutableMapOf<String, BigInteger>()
+        var currentBalance = BigInteger.ZERO
+        balanceContext.sortedWith(compareBy<FinanceAccountEvent> { it.timestamp }.thenBy { it.key }).forEach { event ->
+            if (!event.cashMovement) {
+                val amount = BigInteger.valueOf(event.amountMinor)
+                currentBalance = if (event.credit) currentBalance + amount else currentBalance - amount
+            }
+            balancesAfterEvent[event.key] = currentBalance
+        }
         var owedToMe = BigInteger.ZERO
         var owedByMe = BigInteger.ZERO
         var cashIncome = BigInteger.ZERO
         var cashExpense = BigInteger.ZERO
         val result = ordered.mapIndexed { index, event ->
             val amount = BigInteger.valueOf(event.amountMinor)
-            if (!event.cashMovement) {
-                if (event.credit) balance += amount else balance -= amount
-            }
             if (event.cashMovement && event.credit) cashIncome += amount
             if (event.cashMovement && !event.credit) cashExpense += amount
             if (!event.cashMovement && event.credit && !event.payment) owedToMe += amount
@@ -60,28 +65,28 @@ object FinanceAccountExportFiles {
             ExportRow(
                 index + 1, stamp.substringBefore("|").trim(),
                 dateTime.substringBefore(" "), dateTime.substringAfter(" ", ""),
-                direction, event.description, event.amountMinor, balance
+                direction, event.description, event.amountMinor, balancesAfterEvent[event.key] ?: BigInteger.ZERO
             )
         }
-        return result to ExportTotals(owedToMe, owedByMe, cashIncome, cashExpense, balance)
+        return result to ExportTotals(owedToMe, owedByMe, cashIncome, cashExpense, currentBalance)
     }
 
-    fun createPdf(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
+    fun createPdf(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events): File {
         val file = exportFile(context, account, "pdf")
-        try { file.outputStream().use { writePdf(it, account, events) } }
+        try { file.outputStream().use { writePdf(it, account, events, balanceContext) } }
         catch (failure: Exception) { file.delete(); throw failure }
         return file
     }
 
     /** Same chronological running balances as Excel/text; cash does not create debt. */
-    fun writePdf(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>): Int =
-        renderPdf(account,events) { title,metadata,columns,rows,summary,footer ->
+    fun writePdf(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events): Int =
+        renderPdf(account,events,balanceContext) { title,metadata,columns,rows,summary,footer ->
             FinanceLandscapeTable.write(output,title,metadata,columns,rows,summary,footer)
         }
 
-    internal fun renderPdf(account: FinanceAccount, events: List<FinanceAccountEvent>,
+    internal fun renderPdf(account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events,
         render: (String,List<String>,List<FinanceLandscapeTable.Column>,List<List<String>>,List<String>,String) -> Int): Int {
-        val (records, totals) = rows(events)
+        val (records, totals) = rows(events,balanceContext)
         fun money(value: BigInteger) = "\u2066${BigDecimal(value, 2).toPlainString()} ${account.currencyCode}\u2069"
         return render(
              "MK Finance — كشف حساب ${account.name}",
@@ -104,14 +109,14 @@ object FinanceAccountExportFiles {
             "MK Finance · ${FinancePersonStatements.dateTime(System.currentTimeMillis())}")
     }
 
-    fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>): File {
+    fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events): File {
         val file = exportFile(context, account, "xlsx")
-        FileOutputStream(file).use { output -> writeExcel(output, account, events) }
+        FileOutputStream(file).use { output -> writeExcel(output, account, events, balanceContext) }
         return file
     }
 
-    fun writeExcel(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>) {
-        val (rows, totals) = rows(events)
+    fun writeExcel(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events) {
+        val (rows, totals) = rows(events,balanceContext)
         ZipOutputStream(output).use { zip ->
             zip.writeEntry("[Content_Types].xml", contentTypes)
             zip.writeEntry("_rels/.rels", packageRels)
