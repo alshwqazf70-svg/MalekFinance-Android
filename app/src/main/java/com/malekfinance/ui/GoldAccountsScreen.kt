@@ -279,7 +279,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     }
     Box(modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(bottom = if (deleteSelectionMode) 76.dp else 0.dp).testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
+        item { GoldScreenHeader("كشف حساب ${account.name}",{ if (deleteSelectionMode) { deleteSelectionMode=false; selectedDeleteTransactionIds=emptySet() } else onBack() },trailing=Icons.Default.Storefront) }
         if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
         if(deleteTransactionStatus.isNotBlank()) item { Text(deleteTransactionStatus, color = GoldTokens.Bright) }
         item { GoldGradientCard(prominent=true) {
@@ -290,14 +290,14 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             GoldBalanceValue(position.net,account.currencyCode,large=true,
                 color=if(position.net.signum()<0) FinanceColors.Expense else GoldTokens.Bright)
         } }
-        item {
+        if (!deleteSelectionMode) item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 GoldGlowButton("إضافة بالصوت", Icons.Default.Mic, onClick = { onAddTransaction(false) }, modifier = Modifier.weight(1f))
                 GoldGlowButton("إضافة يدوية", Icons.Default.Edit, onClick = { onAddTransaction(true) }, modifier = Modifier.weight(1f))
             }
         }
-        item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
-        item {
+        if (!deleteSelectionMode) item { LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {items(listOf("جميع العمليات","مشتريات","مدفوعات")) {label -> GoldFilterChip(label,filter==label) {filter=label}}} }
+        if (!deleteSelectionMode) item {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("تحديد الفترة الزمنية",color=GoldTokens.Gold,fontWeight=FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
