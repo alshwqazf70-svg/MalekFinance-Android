@@ -331,10 +331,19 @@ class FinanceAccountStatementTest {
     }
 
     @Test fun accountExcelEscapesXmlAndDropsForbiddenControlsAndLoneSurrogates() {
+        val unsafeDescription = buildString {
+            append("عربي & <تفاصيل> 😀 ")
+            append(0.toChar())
+            append(11.toChar())
+            append(0xFFFE.toChar())
+            append('\uD800')
+            append(" نهاية")
+        }
         val event = FinanceAccountEvent(
             key = "xml", timestamp = 1700000000000L,
-            description = "عربي & <تفاصيل> 😀 \\u0000 \\u000B \\uFFFE \\uD800 نهاية",
-            amountMinor = 12345, cashMovement = false, credit = true, purchase = false
+            description = unsafeDescription,
+            amountMinor = 12345, cashMovement = false, credit = true, purchase = false,
+            payment = false
         )
         val output = java.io.ByteArrayOutputStream()
         FinanceAccountExportFiles.writeExcel(output, account, listOf(event))
@@ -350,7 +359,7 @@ class FinanceAccountStatementTest {
         val sheet = entries.getValue("xl/worksheets/sheet1.xml")
         assertTrue(sheet.contains("عربي &amp; &lt;تفاصيل&gt; 😀"))
         assertTrue(sheet.contains("نهاية"))
-        assertTrue(!sheet.contains("\\u0000") && !sheet.contains("\\u000B") && !sheet.contains("\\uFFFE"))
+        assertTrue(!sheet.contains(0.toChar()) && !sheet.contains(11.toChar()) && !sheet.contains(0xFFFE.toChar()))
         entries.values.forEach {
             javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
         }
