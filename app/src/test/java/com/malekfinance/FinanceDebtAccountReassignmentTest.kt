@@ -191,4 +191,65 @@ class FinanceDebtAccountReassignmentTest {
         assertEquals(1, db.dao().forWallet(walletId).size)
     }
 
+
+    @Test(timeout = 20_000)
+    fun deletingAccountMovesItsEntireHistoryToSameCurrencyAccountWithoutLosingRecords() = runBlocking {
+        val sourceId = account("المحل القديم", "YER", "BUSINESS")
+        val targetId = account("المحل الجديد", "YER", "BUSINESS")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(
+                personName = "المحل القديم", description = "شراء آجل", debtType = "OWED_BY_ME",
+                principalMinor = 50_000, currencyCode = "YER", walletId = walletId,
+                accountId = sourceId, cashMovementRecorded = false, createdAt = 1_000L
+            )
+        )
+        val ordinaryId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 12_000, kind = "EXPENSE", note = "شراء نقدي",
+                walletId = walletId, currencyCode = "YER", accountId = sourceId, createdAt = 2_000L
+            )
+        )
+
+        FinanceAccountOperations.delete(db, sourceId, targetId)
+
+        assertTrue(db.accountDao().findById(sourceId) == null)
+        assertEquals(targetId, db.debtDao().findById(debtId)?.accountId)
+        assertEquals("المحل الجديد", db.debtDao().findById(debtId)?.personName)
+        assertEquals(targetId, db.dao().findById(ordinaryId)?.accountId)
+    }
+
+    @Test(timeout = 20_000)
+    fun deletingAccountWithHistoryWithoutDestinationIsRejectedAndLeavesAllDataIntact() = runBlocking {
+        val sourceId = account("حساب لا يحذف", "YER", "PERSON")
+        val transactionId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 3_000, kind = "EXPENSE", note = "عملية محفوظة",
+                walletId = walletId, currencyCode = "YER", accountId = sourceId, createdAt = 2_000L
+            )
+        )
+
+        val result = runCatching { FinanceAccountOperations.delete(db, sourceId) }
+
+        assertTrue(result.isFailure)
+        assertTrue(db.accountDao().findById(sourceId) != null)
+        assertEquals(sourceId, db.dao().findById(transactionId)?.accountId)
+    }
+
+    @Test(timeout = 20_000)
+    fun deletingOrdinaryTransactionFromAccountRemovesOnlyThatTransaction() = runBlocking {
+        val accountId = account("حساب العمليات", "YER", "PERSON")
+        val transactionId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 4_500, kind = "EXPENSE", note = "مصروف قابل للحذف",
+                walletId = walletId, currencyCode = "YER", accountId = accountId, createdAt = 2_000L
+            )
+        )
+        val expected = db.dao().findById(transactionId)!!
+
+        FinanceTransactionOperations.delete(db, expected)
+
+        assertTrue(db.dao().findById(transactionId) == null)
+        assertTrue(db.accountDao().findById(accountId) != null)
+    }
+
 }
