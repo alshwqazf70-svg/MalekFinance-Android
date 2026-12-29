@@ -286,4 +286,43 @@ class FinanceAccountStatementTest {
         assertTrue(sheet.contains("صافي المستحقات الحالي بعد السداد"))
     }
 
+
+    @Test fun accountExcelReviewWorkbookIsWrittenAsARealXlsxArtifact() {
+        val events = (1..8).map { index ->
+            FinanceAccountEvent(
+                key = "review:$index",
+                timestamp = 1700000000000L + index * 86400000L,
+                description = when (index) {
+                    2 -> "شراء مواد غذائية وزيوت وسكر وأرز مع تفاصيل إضافية لاختبار التفاف النص داخل الخلية"
+                    4 -> "سداد جزئي من المبلغ المستحق"
+                    6 -> "مصروف نقدي — أجور نقل وتحميل"
+                    else -> "عملية تجريبية رقم $index"
+                },
+                amountMinor = 125000L * index,
+                cashMovement = index == 6 || index == 8,
+                credit = index % 2 == 0,
+                payment = index == 4,
+                accountId = account.id
+            )
+        }
+        val folder = java.io.File("build/outputs/account-export-review").apply { mkdirs() }
+        val workbook = java.io.File(folder, "account-statement-review.xlsx")
+        workbook.outputStream().use { FinanceAccountExportFiles.writeExcel(it, account, events) }
+        assertTrue("Review workbook was not created", workbook.isFile && workbook.length() > 0)
+        val entries = linkedMapOf<String, String>()
+        java.util.zip.ZipInputStream(workbook.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name.endsWith(".xml") || entry.name.endsWith(".rels")) {
+                    entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                }
+            }
+        }
+        assertTrue(entries.containsKey("xl/worksheets/sheet1.xml"))
+        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("شراء مواد غذائية"))
+        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("rightToLeft=\\"1\\""))
+        entries.values.forEach {
+            javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
+        }
+    }
 }
