@@ -202,11 +202,18 @@ class FinanceDebtAccountReassignmentTest {
                 accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L
             )
         )
-        val debtTransactionId = db.dao().insert(
+        db.dao().insert(
             FinanceTransaction(
                 amountMinor = 50_000, kind = "DEBT_RECEIVED", note = "شراء آجل",
                 walletId = walletId, currencyCode = "YER", debtId = debtId, accountId = accountId,
                 createdAt = 1_000L
+            )
+        )
+        val repaymentTransactionId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 5_000, kind = "EXPENSE", note = "سداد دين: حساب للحذف الكامل",
+                walletId = walletId, currencyCode = "YER", debtId = debtId, accountId = accountId,
+                createdAt = 2_000L
             )
         )
         val ordinaryTransactionId = db.dao().insert(
@@ -217,7 +224,7 @@ class FinanceDebtAccountReassignmentTest {
         )
         db.debtPaymentDao().insert(
             FinanceDebtPayment(
-                debtId = debtId, transactionId = debtTransactionId, amountMinor = 5_000, createdAt = 3_000L
+                debtId = debtId, transactionId = repaymentTransactionId, amountMinor = 5_000, createdAt = 3_000L
             )
         )
 
@@ -255,7 +262,7 @@ class FinanceDebtAccountReassignmentTest {
         assertTrue(db.debtDao().forAccount(accountId).isEmpty())
         assertTrue(db.debtDao().findById(debtId) == null)
         assertTrue(db.dao().forWallet(walletId).isEmpty())
-        assertTrue(db.dao().findById(debtTransactionId) == null)
+        assertTrue(db.dao().findById(repaymentTransactionId) == null)
         assertTrue(db.dao().findById(ordinaryTransactionId) == null)
         assertTrue(db.debtPaymentDao().observeAll().first().isEmpty())
         assertTrue(db.savingsEntryDao().observeAll().first().isEmpty())
