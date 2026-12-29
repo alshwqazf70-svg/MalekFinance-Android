@@ -320,8 +320,11 @@ class FinanceAccountStatementTest {
             }
         }
         assertTrue(entries.containsKey("xl/worksheets/sheet1.xml"))
-        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("شراء مواد غذائية"))
-        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("""rightToLeft="1""""))
+        val reviewSheet = entries.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(reviewSheet.contains("شراء مواد غذائية"))
+        assertTrue(reviewSheet.contains("الملخص النهائي — كشف من السجلات المدخلة للمراجعة بين الطرفين"))
+        assertTrue(!reviewSheet.contains("كشف من السجلات المدخلة في التطبيق للمراجعة"))
+        assertTrue(reviewSheet.contains("""rightToLeft="1""""))
         entries.values.forEach {
             javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
         }
