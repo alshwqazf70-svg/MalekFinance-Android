@@ -64,6 +64,18 @@ interface FinanceDao {
     suspend fun findById(id: Long): FinanceTransaction?
     @Query("SELECT * FROM transactions WHERE accountId = :accountId")
     suspend fun forAccount(accountId: Long): List<FinanceTransaction>
+    @Query("DELETE FROM debt_payments WHERE debtId IN (SELECT id FROM debts WHERE accountId = :accountId) OR transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
+    suspend fun deleteDebtPaymentsForAccount(accountId: Long)
+    @Query("DELETE FROM savings_entries WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
+    suspend fun deleteSavingsEntriesForAccount(accountId: Long)
+    @Query("DELETE FROM recurring_income_entries WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
+    suspend fun deleteRecurringIncomeEntriesForAccount(accountId: Long)
+    @Query("DELETE FROM recurring_expense_entries WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
+    suspend fun deleteRecurringExpenseEntriesForAccount(accountId: Long)
+    @Query("DELETE FROM bill_payments WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
+    suspend fun deleteBillPaymentsForAccount(accountId: Long)
+    @Query("DELETE FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId)")
+    suspend fun deleteAccountTransactions(accountId: Long)
     @Query("UPDATE transactions SET accountId = :accountId, note = CASE " +
         "WHEN note LIKE 'سداد دين:%' THEN 'سداد دين: ' || :accountName " +
         "WHEN note LIKE 'سداد حساب:%' THEN 'سداد حساب: ' || :accountName " +
