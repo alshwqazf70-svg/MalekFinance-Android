@@ -86,6 +86,13 @@ internal object FinanceLandscapeTable {
             fill.color = Color.rgb(242, 230, 203)
             canvas.drawRect(LEFT.toFloat(), headerTop.toFloat(), RIGHT.toFloat(), bodyTop.toFloat(), fill)
             headingLayouts.forEachIndexed { i, item -> draw(item, rightEdges[i] - columns[i].width + 5, headerTop + 7) }
+            // A fully ruled header makes the column structure visible in print and on mobile PDF viewers.
+            canvas.drawLine(LEFT.toFloat(), headerTop.toFloat(), RIGHT.toFloat(), headerTop.toFloat(), rule)
+            canvas.drawLine(LEFT.toFloat(), bodyTop.toFloat(), RIGHT.toFloat(), bodyTop.toFloat(), rule)
+            canvas.drawLine(LEFT.toFloat(), headerTop.toFloat(), LEFT.toFloat(), bodyTop.toFloat(), rule)
+            rightEdges.forEach { edge ->
+                canvas.drawLine(edge.toFloat(), headerTop.toFloat(), edge.toFloat(), bodyTop.toFloat(), rule)
+            }
             draw(layout("صفحة $pageNumber · $footer", 782, size = 8f), LEFT, 570)
             y = bodyTop
         }
