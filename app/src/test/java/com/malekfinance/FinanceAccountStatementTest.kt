@@ -167,7 +167,13 @@ class FinanceAccountStatementTest {
         assertTrue(sheet.contains("سداد دين"))
         assertTrue(sheet.contains("شراء نقدي"))
         assertTrue(sheet.contains("الملخص النهائي"))
+        val styles = entries.getValue("xl/styles.xml")
+        assertTrue(styles.contains("<fills count=\\"3\\">"))
+        assertTrue(styles.contains("<borders count=\\"2\\">"))
+        assertTrue(styles.contains("style=\\"thin\\""))
+        assertTrue(styles.contains("fillId=\\"2\\""))
         javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(sheet.byteInputStream())
+        javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(styles.byteInputStream())
     }
 
     @Test fun accountExcelExportPreservesLargeMoneyAmountsWithoutExcelRounding() {
