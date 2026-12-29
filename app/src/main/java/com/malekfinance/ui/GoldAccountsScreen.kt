@@ -200,7 +200,31 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     var correction by remember(account.id) { mutableStateOf<FinanceTransaction?>(null) }
     var correcting by remember { mutableStateOf(false) }
     var correctionStatus by remember(account.id) { mutableStateOf("") }
+    var pendingDeleteTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
+    var deletingTransaction by remember { mutableStateOf(false) }
+    var deleteTransactionStatus by remember { mutableStateOf("") }
     val pending=correction
+
+    val pendingDelete = pendingDeleteTransaction
+    if (pendingDelete != null) AlertDialog(
+        onDismissRequest = { if (!deletingTransaction) pendingDeleteTransaction = null },
+        title = { Text("تأكيد حذف العملية") },
+        text = { Text("حذف «${pendingDelete.note}» بقيمة ${goldMoney(java.math.BigInteger.valueOf(pendingDelete.amountMinor), account.currencyCode)}؟ سيُعاد احتساب كشف الحساب ورصيد المحفظة. لا يمكن التراجع عن الحذف.") },
+        confirmButton = {
+            TextButton(enabled = !deletingTransaction, onClick = {
+                deletingTransaction = true
+                exportScope.launch {
+                    try {
+                        FinanceTransactionOperations.delete(db, pendingDelete)
+                        deleteTransactionStatus = "تم حذف العملية وإعادة احتساب الأرصدة."
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { deleteTransactionStatus = "تعذر الحذف؛ قد تكون العملية مرتبطة بدين أو سداد أو تغيرت منذ فتح الكشف." }
+                    finally { deletingTransaction = false; pendingDeleteTransaction = null }
+                }
+            }) { Text(if (deletingTransaction) "جارٍ الحذف…" else "تأكيد الحذف") }
+        },
+        dismissButton = { TextButton(enabled = !deletingTransaction, onClick = { pendingDeleteTransaction = null }) { Text("إلغاء") } }
+    )
     if(pending!=null) AlertDialog(
         onDismissRequest={if(!correcting) correction=null},
         title={Text("تصحيح شراء غير مسدد")},
@@ -234,6 +258,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     LazyColumn(modifier.fillMaxSize().testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
         if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
+        if(deleteTransactionStatus.isNotBlank()) item { Text(deleteTransactionStatus, color = GoldTokens.Bright) }
         item { GoldGradientCard(prominent=true) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 GoldIcon(if(account.accountType=="PERSON") Icons.Default.Person else Icons.Default.Storefront)
@@ -313,11 +338,24 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldTokens.Cream)) {
                 GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
             }
+            val originalTransaction = transactions.firstOrNull {
+                "transaction:${it.id}" == event.key && it.accountId == account.id && it.currencyCode == account.currencyCode
+            }
+            if (originalTransaction != null && FinanceTransactionOperations.isOrdinary(originalTransaction)) {
+                TextButton(
+                    enabled = !deletingTransaction && !correcting,
+                    onClick = { pendingDeleteTransaction = originalTransaction },
+                    modifier = Modifier.testTag("delete-account-transaction-${originalTransaction.id}")
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("حذف العملية")
+                }
+            }
             if(event.cashMovement && !event.credit) {
                 Text("مصروف نقدي مسدد · لا يدخل في المستحقات",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
-                val original=transactions.firstOrNull { "transaction:${it.id}"==event.key && it.accountId==account.id && it.currencyCode==account.currencyCode }
-                if(original!=null && FinanceCreditPurchaseOperations.canConvert(original)) {
-                    TextButton(enabled=!correcting,onClick={correction=original},modifier=Modifier.testTag("correct-credit-${original.id}")) {
+                if(originalTransaction!=null && FinanceCreditPurchaseOperations.canConvert(originalTransaction)) {
+                    TextButton(enabled=!correcting,onClick={correction=originalTransaction},modifier=Modifier.testTag("correct-credit-${originalTransaction.id}")) {
                         Text("تصحيح: أخذتها على الحساب ولم أسددها")
                     }
                 }
