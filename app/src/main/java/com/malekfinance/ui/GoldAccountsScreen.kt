@@ -35,7 +35,6 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
     var name by rememberSaveable { mutableStateOf("") }; var currency by rememberSaveable { mutableStateOf("YER") }; var type by rememberSaveable { mutableStateOf("PERSON") }
     var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
     var pendingDeleteAccount by remember { mutableStateOf<FinanceAccount?>(null) }
-    var deleteTargetId by remember { mutableStateOf<Long?>(null) }
     var deleteStatus by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     val selected=accounts.firstOrNull { it.id==selectedId }
@@ -44,43 +43,36 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
     if (pendingAccount != null) {
         val linkedTransactions = transactions.count { it.accountId == pendingAccount.id }
         val linkedDebts = debts.count { it.accountId == pendingAccount.id }
-        val targets = accounts.filter { it.id != pendingAccount.id && it.currencyCode == pendingAccount.currencyCode }
         AlertDialog(
-            onDismissRequest = { if (!busy) { pendingDeleteAccount = null; deleteTargetId = null } },
-            title = { Text("حذف الحساب") },
+            onDismissRequest = { if (!busy) pendingDeleteAccount = null },
+            title = { Text("حذف الحساب نهائياً") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("العمليات المرتبطة: $linkedTransactions · الديون: $linkedDebts")
-                    if (linkedTransactions + linkedDebts > 0) {
-                        Text("لن نحذف السجلات المالية. اختر حساباً آخر بنفس العملة لنقل كامل السجل إليه أولاً:")
-                        targets.forEach { target ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = deleteTargetId == target.id, onClick = { deleteTargetId = target.id }, enabled = !busy)
-                                Text(target.name + " · " + FinanceExportData.accountType(target))
-                            }
-                        }
-                        if (targets.isEmpty()) Text("لا يوجد حساب آخر بنفس العملة. أنشئ حساباً بديلاً أولاً.", color = FinanceColors.Expense)
-                    } else Text("هذا الحساب فارغ. سيتم حذفه نهائياً.")
+                    Text("الحساب: ${pendingAccount.name}")
+                    Text("العمليات: $linkedTransactions · سجلات الديون: $linkedDebts")
+                    Text(
+                        "سيتم حذف الحساب وجميع بياناته المالية نهائياً، بما فيها العمليات والديون والدفعات وسجلات السداد والقيود المرتبطة. لن يتم نقل أي بيانات إلى حساب آخر، ولا يمكن التراجع عن الحذف.",
+                        color = FinanceColors.Expense
+                    )
                     if (deleteStatus.isNotBlank()) Text(deleteStatus, color = FinanceColors.Expense)
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && (linkedTransactions + linkedDebts == 0 || deleteTargetId != null), onClick = {
+                TextButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
-                            FinanceAccountOperations.delete(db, pendingAccount.id, deleteTargetId)
+                            FinanceAccountOperations.delete(db, pendingAccount.id)
                             if (selectedId == pendingAccount.id) selectedId = null
                             pendingDeleteAccount = null
-                            deleteTargetId = null
                             deleteStatus = ""
                         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (failure: Exception) { deleteStatus = failure.message ?: "تعذر حذف الحساب." }
+                        catch (failure: Exception) { deleteStatus = failure.message ?: "تعذر حذف الحساب وجميع سجلاته." }
                         finally { busy = false }
                     }
-                }) { Text(if (busy) "جارٍ الحذف…" else "نقل السجل وحذف الحساب") }
+                }) { Text(if (busy) "جارٍ الحذف…" else "حذف الحساب وكل سجلاته") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { pendingDeleteAccount = null; deleteTargetId = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(enabled = !busy, onClick = { pendingDeleteAccount = null }) { Text("إلغاء") } }
         )
     }
     BackHandler(selectedId!=null) { selectedId=null }
@@ -99,7 +91,7 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
         finally {busy=false}
     }}) {Text(if(busy) "جارٍ الحفظ…" else "إنشاء الحساب")}},dismissButton={TextButton(enabled=!busy,onClick={creating=false}) {Text("إلغاء")}})
     if(selected!=null) {
-        GoldAccountDetail(db,selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,onDeleteAccount={ pendingDeleteAccount = selected; deleteTargetId = null; deleteStatus = "" },onAddTransaction={manual -> onAddTransaction(selected.id,manual)},modifier=modifier)
+        GoldAccountDetail(db,selected,transactions,debts,payments,onBack={selectedId=null},onManage=onManage,onDeleteAccount={ pendingDeleteAccount = selected; deleteStatus = "" },onAddTransaction={manual -> onAddTransaction(selected.id,manual)},modifier=modifier)
         return
     }
     val matching=remember(accounts,filter,query) { accounts.filter { account ->
