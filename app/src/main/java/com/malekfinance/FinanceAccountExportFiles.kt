@@ -218,13 +218,12 @@ object FinanceAccountExportFiles {
         }
         row++
         val summaryStart = row
-        add(cell(row, 0, "الملخص النهائي", 1))
+        add(cell(row, 0, "الملخص النهائي — كشف من السجلات المدخلة للمراجعة بين الطرفين، وليس إثباتاً مصرفياً.", 1), height = 44)
         add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً لي"), moneyCell(row, 6, BigDecimal(totals.owedToMe, 2)))
         add(cell(row, 0, "إجمالي الحركات التي أضافت مستحقاً عليّ"), moneyCell(row, 6, BigDecimal(totals.owedByMe, 2)))
         add(cell(row, 0, "إجمالي الدخل النقدي المسجل"), moneyCell(row, 6, BigDecimal(totals.cashIncome, 2)))
         add(cell(row, 0, "إجمالي المصروف النقدي المسجل"), moneyCell(row, 6, BigDecimal(totals.cashExpense, 2)))
         add(cell(row, 0, "صافي المستحقات الحالي بعد السداد"), moneyCell(row, 6, BigDecimal(totals.balance, 2)))
-        add(cell(row, 0, "كشف من السجلات المدخلة في التطبيق للمراجعة بين الطرفين، وليس إثباتاً مصرفياً."))
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
@@ -236,7 +235,7 @@ object FinanceAccountExportFiles {
 <col min="7" max="8" width="23" customWidth="1"/>
 </cols><sheetData>$output</sheetData>
 <autoFilter ref="A$headerRow:H${headerRow+rows.size}"/>
-<mergeCells count="18">${(1..6).joinToString("") { "<mergeCell ref=\"A$it:H$it\"/>" }}<mergeCell ref="A$summaryStart:H$summaryStart"/>${(summaryStart+1..summaryStart+5).joinToString("") { "<mergeCell ref=\"A$it:F$it\"/><mergeCell ref=\"G$it:H$it\"/>" }}<mergeCell ref="A${summaryStart+6}:H${summaryStart+6}"/></mergeCells>
+<mergeCells count="17">${(1..6).joinToString("") { "<mergeCell ref=\"A$it:H$it\"/>" }}<mergeCell ref="A$summaryStart:H$summaryStart"/>${(summaryStart+1..summaryStart+5).joinToString("") { "<mergeCell ref=\"A$it:F$it\"/><mergeCell ref=\"G$it:H$it\"/>" }}</mergeCells>
 <printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.15" footer="0.15"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>"""
