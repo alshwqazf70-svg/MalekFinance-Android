@@ -302,8 +302,7 @@ class FinanceAccountStatementTest {
                 cashMovement = index == 6 || index == 8,
                 credit = index % 2 == 0,
                 payment = index == 4,
-                debtId = null,
-                cashMovement = index == 6 || index == 8
+                debtId = null
             )
         }
         val folder = java.io.File("build/outputs/account-export-review").apply { mkdirs() }
