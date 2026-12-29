@@ -50,6 +50,9 @@ interface FinanceDebtDao {
     @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
     suspend fun findById(debtId: Long): FinanceDebt?
 
+    @Query("SELECT * FROM debts WHERE accountId = :accountId")
+    suspend fun forAccount(accountId: Long): List<FinanceDebt>
+
     @Update
     suspend fun update(debt: FinanceDebt)
 
