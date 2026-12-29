@@ -11,7 +11,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 
 @Entity(
     tableName = "accounts",
@@ -54,8 +53,8 @@ object FinanceAccountOperations {
     suspend fun delete(db: FinanceDb, accountId: Long, moveToAccountId: Long? = null) =
         db.withTransaction {
             val source = db.accountDao().findById(accountId) ?: error("Account not found")
-            val linkedTransactions = db.dao().observe().first().filter { it.accountId == accountId }
-            val linkedDebts = db.debtDao().observeAll().first().filter { it.accountId == accountId }
+            val linkedTransactions = db.dao().forAccount(accountId)
+            val linkedDebts = db.debtDao().forAccount(accountId)
             if (linkedTransactions.isNotEmpty() || linkedDebts.isNotEmpty()) {
                 val targetId = moveToAccountId ?: error("Account has financial history; choose a destination account")
                 require(targetId != accountId) { "Cannot move account history to itself" }
