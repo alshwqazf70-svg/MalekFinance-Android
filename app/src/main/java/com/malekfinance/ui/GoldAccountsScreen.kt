@@ -34,8 +34,55 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
     var creating by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }; var currency by rememberSaveable { mutableStateOf("YER") }; var type by rememberSaveable { mutableStateOf("PERSON") }
     var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
+    var pendingDeleteAccount by remember { mutableStateOf<FinanceAccount?>(null) }
+    var deleteTargetId by remember { mutableStateOf<Long?>(null) }
+    var deleteStatus by remember { mutableStateOf("") }
     val scope=rememberCoroutineScope()
     val selected=accounts.firstOrNull { it.id==selectedId }
+
+    val pendingAccount = pendingDeleteAccount
+    if (pendingAccount != null) {
+        val linkedTransactions = transactions.count { it.accountId == pendingAccount.id }
+        val linkedDebts = debts.count { it.accountId == pendingAccount.id }
+        val targets = accounts.filter { it.id != pendingAccount.id && it.currencyCode == pendingAccount.currencyCode }
+        AlertDialog(
+            onDismissRequest = { if (!busy) { pendingDeleteAccount = null; deleteTargetId = null } },
+            title = { Text("حذف الحساب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("العمليات المرتبطة: $linkedTransactions · الديون: $linkedDebts")
+                    if (linkedTransactions + linkedDebts > 0) {
+                        Text("لن نحذف السجلات المالية. اختر حساباً آخر بنفس العملة لنقل كامل السجل إليه أولاً:")
+                        targets.forEach { target ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = deleteTargetId == target.id, onClick = { deleteTargetId = target.id }, enabled = !busy)
+                                Text(target.name + " · " + FinanceExportData.accountType(target))
+                            }
+                        }
+                        if (targets.isEmpty()) Text("لا يوجد حساب آخر بنفس العملة. أنشئ حساباً بديلاً أولاً.", color = FinanceColors.Expense)
+                    } else Text("هذا الحساب فارغ. سيتم حذفه نهائياً.")
+                    if (deleteStatus.isNotBlank()) Text(deleteStatus, color = FinanceColors.Expense)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && (linkedTransactions + linkedDebts == 0 || deleteTargetId != null), onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            FinanceAccountOperations.delete(db, pendingAccount.id, deleteTargetId)
+                            if (selectedId == pendingAccount.id) selectedId = null
+                            pendingDeleteAccount = null
+                            deleteTargetId = null
+                            deleteStatus = ""
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (failure: Exception) { deleteStatus = failure.message ?: "تعذر حذف الحساب." }
+                        finally { busy = false }
+                    }
+                }) { Text(if (busy) "جارٍ الحذف…" else "نقل السجل وحذف الحساب") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { pendingDeleteAccount = null; deleteTargetId = null }) { Text("إلغاء") } }
+        )
+    }
     BackHandler(selectedId!=null) { selectedId=null }
     if(creating) AlertDialog(onDismissRequest={if(!busy) creating=false},title={Text("إنشاء حساب مستقل")},text={
         Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -73,7 +120,14 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
         items(matching,key={it.id}) { account ->
             val position=remember(account,transactions,debts,payments) { FinanceAccountStatement.position(debts,payments,account.currencyCode,account.id,transactions=transactions) }
             val count=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments).size }
-            GoldAccountItem(account,position,count) { selectedId=account.id }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GoldAccountItem(account,position,count) { selectedId=account.id }
+                TextButton(onClick = { pendingDeleteAccount = account; deleteTargetId = null; deleteStatus = "" }, modifier = Modifier.align(Alignment.End).testTag("delete-account-${account.id}")) {
+                    Icon(Icons.Default.Delete, contentDescription = null)
+                    Spacer(Modifier.width(5.dp))
+                    Text("حذف الحساب")
+                }
+            }
         }
     }
 }
