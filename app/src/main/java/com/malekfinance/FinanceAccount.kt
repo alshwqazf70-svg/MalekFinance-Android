@@ -52,6 +52,9 @@ object FinanceAccountOperations {
      */
     suspend fun delete(db: FinanceDb, accountId: Long) = db.withTransaction {
         val source = db.accountDao().findById(accountId) ?: error("Account not found")
+        check(db.dao().countMismatchedDebtLinksForAccount(accountId) == 0) {
+            "Account history contains a debt linked to a different account; resolve the inconsistent link before deleting."
+        }
         db.dao().deleteDebtPaymentsForAccount(accountId)
         db.dao().deleteSavingsEntriesForAccount(accountId)
         db.dao().deleteRecurringIncomeEntriesForAccount(accountId)
