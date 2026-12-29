@@ -46,30 +46,21 @@ interface FinanceAccountDao {
 object FinanceAccountOperations {
 
     /**
-     * Deletes an account without silently discarding its financial history.
-     * Linked records must be reassigned to another account with the same currency.
-     * Reassignment and deletion are performed atomically.
+     * Permanently deletes an account and every financial record owned by it.
+     * All dependent rows are removed in one Room transaction so no partial
+     * deletion or orphaned payment/statement records can remain.
      */
-    suspend fun delete(db: FinanceDb, accountId: Long, moveToAccountId: Long? = null) =
-        db.withTransaction {
-            val source = db.accountDao().findById(accountId) ?: error("Account not found")
-            val linkedTransactions = db.dao().forAccount(accountId)
-            val linkedDebts = db.debtDao().forAccount(accountId)
-            if (linkedTransactions.isNotEmpty() || linkedDebts.isNotEmpty()) {
-                val targetId = moveToAccountId ?: error("Account has financial history; choose a destination account")
-                require(targetId != accountId) { "Cannot move account history to itself" }
-                val target = db.accountDao().findById(targetId) ?: error("Destination account not found")
-                require(target.currencyCode == source.currencyCode) { "Account currencies do not match" }
-                linkedDebts.forEach { debt ->
-                    db.debtDao().update(debt.copy(accountId = target.id, personName = target.name))
-                    db.dao().updateDebtAccountLinks(debt.id, target.id, target.name)
-                }
-                db.dao().moveAccountTransactions(source.id, target.id)
-            } else {
-                require(moveToAccountId == null || moveToAccountId != accountId)
-            }
-            check(db.accountDao().delete(source) == 1) { "Account could not be deleted" }
-        }
+    suspend fun delete(db: FinanceDb, accountId: Long) = db.withTransaction {
+        val source = db.accountDao().findById(accountId) ?: error("Account not found")
+        db.dao().deleteDebtPaymentsForAccount(accountId)
+        db.dao().deleteSavingsEntriesForAccount(accountId)
+        db.dao().deleteRecurringIncomeEntriesForAccount(accountId)
+        db.dao().deleteRecurringExpenseEntriesForAccount(accountId)
+        db.dao().deleteBillPaymentsForAccount(accountId)
+        db.dao().deleteAccountTransactions(accountId)
+        db.debtDao().deleteForAccount(accountId)
+        check(db.accountDao().delete(source) == 1) { "Account could not be deleted" }
+    }
 
     fun normalizeName(value: String): String =
         value.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
