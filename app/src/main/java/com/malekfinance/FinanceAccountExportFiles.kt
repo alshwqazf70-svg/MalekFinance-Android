@@ -111,8 +111,14 @@ object FinanceAccountExportFiles {
 
     fun createExcel(context: Context, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events): File {
         val file = exportFile(context, account, "xlsx")
-        FileOutputStream(file).use { output -> writeExcel(output, account, events, balanceContext) }
-        return file
+        try {
+            FileOutputStream(file).use { output -> writeExcel(output, account, events, balanceContext) }
+            return file
+        } catch (failure: Exception) {
+            // Never leave a truncated .xlsx that another app may mistake for a valid export.
+            file.delete()
+            throw failure
+        }
     }
 
     fun writeExcel(output: java.io.OutputStream, account: FinanceAccount, events: List<FinanceAccountEvent>, balanceContext: List<FinanceAccountEvent> = events) {
@@ -144,16 +150,41 @@ object FinanceAccountExportFiles {
         return File(directory, "MK_Finance_${safeName}_${System.currentTimeMillis()}.$extension")
     }
 
+    /** Escapes text and removes code points forbidden by XML 1.0 (including lone surrogates). */
     private fun xml(value: String): String = buildString {
-        value.forEach { ch ->
-            when (ch) {
-                '&' -> append("&amp;")
-                '<' -> append("&lt;")
-                '>' -> append("&gt;")
-                '"' -> append("&quot;")
-                '\'' -> append("&apos;")
-                else -> if (ch == '\n' || ch == '\r' || ch == '\t' || ch.code >= 0x20) append(ch)
+        var index = 0
+        while (index < value.length) {
+            val first = value[index]
+            val codePoint: Int
+            val width: Int
+            when {
+                first.isHighSurrogate() && index + 1 < value.length && value[index + 1].isLowSurrogate() -> {
+                    codePoint = Character.toCodePoint(first, value[index + 1])
+                    width = 2
+                }
+                first.isSurrogate() -> {
+                    index++
+                    continue
+                }
+                else -> {
+                    codePoint = first.code
+                    width = 1
+                }
             }
+            val validXml10 = codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
+                codePoint in 0x20..0xD7FF || codePoint in 0xE000..0xFFFD ||
+                codePoint in 0x10000..0x10FFFF
+            if (validXml10) {
+                when (codePoint) {
+                    '&'.code -> append("&amp;")
+                    '<'.code -> append("&lt;")
+                    '>'.code -> append("&gt;")
+                    '"'.code -> append("&quot;")
+                    '\''.code -> append("&apos;")
+                    else -> appendCodePoint(codePoint)
+                }
+            }
+            index += width
         }
     }
 
