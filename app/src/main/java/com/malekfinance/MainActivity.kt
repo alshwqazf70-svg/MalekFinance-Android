@@ -64,6 +64,8 @@ interface FinanceDao {
     suspend fun findById(id: Long): FinanceTransaction?
     @Query("SELECT * FROM transactions WHERE accountId = :accountId")
     suspend fun forAccount(accountId: Long): List<FinanceTransaction>
+    @Query("SELECT COUNT(*) FROM transactions t INNER JOIN debts d ON d.id = t.debtId WHERE (t.accountId = :accountId AND d.accountId != :accountId) OR (d.accountId = :accountId AND t.accountId IS NOT NULL AND t.accountId != :accountId)")
+    suspend fun countMismatchedDebtLinksForAccount(accountId: Long): Int
     @Query("DELETE FROM debt_payments WHERE debtId IN (SELECT id FROM debts WHERE accountId = :accountId) OR transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
     suspend fun deleteDebtPaymentsForAccount(accountId: Long)
     @Query("DELETE FROM savings_entries WHERE transactionId IN (SELECT id FROM transactions WHERE accountId = :accountId OR debtId IN (SELECT id FROM debts WHERE accountId = :accountId))")
