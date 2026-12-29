@@ -114,7 +114,7 @@ internal fun GoldAccountsScreen(db: FinanceDb,accounts: List<FinanceAccount>,tra
             val count=remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments).size }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GoldAccountItem(account,position,count) { selectedId=account.id }
-                TextButton(onClick = { pendingDeleteAccount = account; deleteTargetId = null; deleteStatus = "" }, modifier = Modifier.align(Alignment.End).testTag("delete-account-${account.id}")) {
+                TextButton(onClick = { pendingDeleteAccount = account; deleteStatus = "" }, modifier = Modifier.align(Alignment.End).testTag("delete-account-${account.id}")) {
                     Icon(Icons.Default.Delete, contentDescription = null)
                     Spacer(Modifier.width(5.dp))
                     Text("حذف الحساب")
