@@ -336,7 +336,7 @@ class FinanceAccountStatementTest {
             append(0.toChar())
             append(11.toChar())
             append(0xFFFE.toChar())
-            append('\uD800')
+            append(0xD800.toChar())
             append(" نهاية")
         }
         val event = FinanceAccountEvent(
