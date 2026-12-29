@@ -52,6 +52,8 @@ interface FinanceDebtDao {
 
     @Query("SELECT * FROM debts WHERE accountId = :accountId")
     suspend fun forAccount(accountId: Long): List<FinanceDebt>
+    @Query("DELETE FROM debts WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: Long): Int
 
     @Update
     suspend fun update(debt: FinanceDebt)
