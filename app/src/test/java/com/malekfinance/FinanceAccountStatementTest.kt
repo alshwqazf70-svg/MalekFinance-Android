@@ -301,6 +301,7 @@ class FinanceAccountStatementTest {
                 amountMinor = 125000L * index,
                 cashMovement = index == 6 || index == 8,
                 credit = index % 2 == 0,
+                purchase = false,
                 payment = index == 4,
                 debtId = null
             )
@@ -320,7 +321,7 @@ class FinanceAccountStatementTest {
         }
         assertTrue(entries.containsKey("xl/worksheets/sheet1.xml"))
         assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("شراء مواد غذائية"))
-        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("rightToLeft=\\"1\\""))
+        assertTrue(entries.getValue("xl/worksheets/sheet1.xml").contains("""rightToLeft="1""""))
         entries.values.forEach {
             javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it.byteInputStream())
         }
