@@ -193,14 +193,16 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     var correction by remember(account.id) { mutableStateOf<FinanceTransaction?>(null) }
     var correcting by remember { mutableStateOf(false) }
     var correctionStatus by remember(account.id) { mutableStateOf("") }
-    var pendingDeleteTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
-    var deletingTransaction by remember { mutableStateOf(false) }
     var deleteTransactionStatus by remember { mutableStateOf("") }
     var deleteSelectionMode by rememberSaveable(account.id) { mutableStateOf(false) }
     var selectedDeleteTransactionIds by rememberSaveable(account.id) { mutableStateOf(setOf<Long>()) }
     var pendingDeleteTransactions by remember { mutableStateOf<List<FinanceTransaction>?>(null) }
     var deletingSelectedTransactions by remember { mutableStateOf(false) }
     val pending=correction
+    BackHandler(deleteSelectionMode) {
+        deleteSelectionMode = false
+        selectedDeleteTransactionIds = emptySet()
+    }
     if(pending!=null) AlertDialog(
         onDismissRequest={if(!correcting) correction=null},
         title={Text("تصحيح شراء غير مسدد")},
@@ -314,7 +316,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                 }
             }
         }
-        if(filteredEvents.isNotEmpty()) item {
+        if(filteredEvents.isNotEmpty() && !deleteSelectionMode) item {
             GoldGradientCard {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
