@@ -383,6 +383,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                     event.credit,warm=true,
                     modifier = Modifier.combinedClickable(
                         enabled = canDelete && !deletingSelectedTransactions && !correcting,
+                        onLongClickLabel = "تحديد العملية للحذف",
                         onClick = {
                             if (deleteSelectionMode && originalTransaction != null) {
                                 selectedDeleteTransactionIds = if (isDeleteSelected) selectedDeleteTransactionIds - originalTransaction.id
