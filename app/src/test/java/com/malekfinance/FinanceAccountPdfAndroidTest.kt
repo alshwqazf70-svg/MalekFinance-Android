@@ -31,12 +31,11 @@ class FinanceAccountPdfAndroidTest {
                 return android.graphics.Canvas(bitmap!!)
             }
             override fun finish() {
-                if(finished==0) {
-                    File(folder,"$name.png").outputStream().use { bitmap!!.compress(Bitmap.CompressFormat.PNG,100,it) }
-                    val preview=Bitmap.createScaledBitmap(bitmap!!,500,353,true)
-                    File(folder,"$name.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG,50,it) }
-                    preview.recycle()
-                }
+                val pageName = "$name-page-${(finished + 1).toString().padStart(2, '0')}"
+                File(folder,"$pageName.png").outputStream().use { bitmap!!.compress(Bitmap.CompressFormat.PNG,100,it) }
+                val preview=Bitmap.createScaledBitmap(bitmap!!,500,353,true)
+                File(folder,"$pageName.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG,75,it) }
+                preview.recycle()
                 bitmap?.recycle(); bitmap=null; finished++
             }
         }
@@ -46,6 +45,9 @@ class FinanceAccountPdfAndroidTest {
         assertEquals(started,finished)
         assertEquals(started,count)
         assertTrue("Expected compact pagination but got $count pages",count in expectedPages)
+        File(folder, "$name-pagination.txt").writeText(
+            "pages=$count\nstarted=$started\nfinished=$finished\npage_size=842x595\n"
+        )
     }
 
     @Test fun eightNormalRecordsAndSummaryFitOneLandscapePage() = inspect((1..8).map { event(it) },"eight-operations",1..1)
