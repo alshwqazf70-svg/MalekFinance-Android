@@ -98,16 +98,16 @@ internal object FinanceLandscapeTable {
         }
         // A record that fits on a fresh page is kept together. Only genuinely oversized
         // records are split, always at complete text-line boundaries in every column.
-        fun render(layouts: List<StaticLayout>, widths: List<Int>, edges: List<Int>, alternate: Boolean) {
+        fun render(layouts: List<StaticLayout>, widths: List<Int>, edges: List<Int>, alternate: Boolean, bottomLimit: Int = BOTTOM) {
             val fullHeight = layouts.maxOf { it.height } + 10
-            if (fullHeight <= BOTTOM - bodyTop && y + fullHeight > BOTTOM) newPage()
+            if (fullHeight <= bottomLimit - bodyTop && y + fullHeight > bottomLimit) newPage()
             val lines = IntArray(layouts.size)
             while (layouts.indices.any { lines[it] < layouts[it].lineCount }) {
                 val minimum = layouts.indices.maxOf { i ->
                     if (lines[i] < layouts[i].lineCount) layouts[i].getLineBottom(lines[i]) - layouts[i].getLineTop(lines[i]) else 0
                 } + 10
-                if (BOTTOM - y < minimum) newPage()
-                val available = BOTTOM - y - 10
+                if (bottomLimit - y < minimum) newPage()
+                val available = bottomLimit - y - 10
                 val ends = layouts.mapIndexed { i, item ->
                     var end = lines[i]
                     if (end < item.lineCount) {
@@ -144,12 +144,20 @@ internal object FinanceLandscapeTable {
         }
         try {
             newPage()
-            if (rows.isEmpty()) render(listOf(layout("لا توجد عمليات مطابقة", 772)), listOf(782), listOf(RIGHT), false)
-            rows.forEachIndexed { index, row ->
-                render(row.mapIndexed { i, text -> layout(text, columns[i].width - 10, columns[i].numeric) },
-                    columns.map { it.width }, rightEdges, index % 2 == 1)
+            val summaryLayouts = summary.map { layout(it, 772, bold = true, size = 9f) }
+            val summaryHeight = summaryLayouts.sumOf { it.height + 10 }
+            if (rows.isEmpty()) {
+                render(listOf(layout("لا توجد عمليات مطابقة", 772)), listOf(782), listOf(RIGHT), false)
             }
-            summary.forEach { text -> render(listOf(layout(text, 772, bold = true, size = 9f)), listOf(782), listOf(RIGHT), true) }
+            rows.forEachIndexed { index, row ->
+                val isLastRecord = index == rows.lastIndex
+                val reservedBottom = if (isLastRecord && summaryHeight < BOTTOM - bodyTop) BOTTOM - summaryHeight else BOTTOM
+                render(row.mapIndexed { i, text -> layout(text, columns[i].width - 10, columns[i].numeric) },
+                    columns.map { it.width }, rightEdges, index % 2 == 1, reservedBottom)
+            }
+            summaryLayouts.forEach { item ->
+                render(listOf(item), listOf(782), listOf(RIGHT), true)
+            }
             return pageNumber
         } finally { if(canvas!=null) sink.finish() }
     }
