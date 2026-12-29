@@ -73,11 +73,11 @@ internal fun GoldHome(transactions: List<FinanceTransaction>,wallets: List<Finan
 }
 
 @Composable
-internal fun GoldTransactionItem(title: String,description: String,date: String,amount: String,credit: Boolean,warm: Boolean=false) {
+internal fun GoldTransactionItem(title: String,description: String,date: String,amount: String,credit: Boolean,warm: Boolean=false,modifier: Modifier=Modifier) {
     val text=if(warm) GoldTokens.Ink else FinanceColors.TextPrimary
     val secondary=if(warm) Color(0xFF766248) else FinanceColors.TextSecondary
     val color=if(credit) (if(warm) Color(0xFF157B37) else FinanceColors.Income) else (if(warm) Color(0xFFBE2929) else FinanceColors.Expense)
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=if(warm) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(11.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(vertical=12.dp,horizontal=if(warm) 14.dp else 0.dp),horizontalArrangement=Arrangement.spacedBy(11.dp),verticalAlignment=Alignment.CenterVertically) {
         GoldIcon(if(credit) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,tint=if(warm) color else GoldTokens.Gold)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             if(title.isNotBlank()) Text(title,color=text,fontWeight=FontWeight.Bold)
