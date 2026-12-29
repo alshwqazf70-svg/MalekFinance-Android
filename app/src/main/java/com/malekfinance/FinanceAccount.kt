@@ -2,6 +2,7 @@ package com.malekfinance
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -36,9 +37,39 @@ interface FinanceAccountDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(account: FinanceAccount): Long
+
+    @Delete
+    suspend fun delete(account: FinanceAccount): Int
 }
 
 object FinanceAccountOperations {
+
+    /**
+     * Deletes an account without silently discarding its financial history.
+     * Linked records must be reassigned to another account with the same currency.
+     * Reassignment and deletion are performed atomically.
+     */
+    suspend fun delete(db: FinanceDb, accountId: Long, moveToAccountId: Long? = null) =
+        db.withTransaction {
+            val source = db.accountDao().findById(accountId) ?: error("Account not found")
+            val linkedTransactions = db.dao().observe().first().filter { it.accountId == accountId }
+            val linkedDebts = db.debtDao().observeAll().first().filter { it.accountId == accountId }
+            if (linkedTransactions.isNotEmpty() || linkedDebts.isNotEmpty()) {
+                val targetId = moveToAccountId ?: error("Account has financial history; choose a destination account")
+                require(targetId != accountId) { "Cannot move account history to itself" }
+                val target = db.accountDao().findById(targetId) ?: error("Destination account not found")
+                require(target.currencyCode == source.currencyCode) { "Account currencies do not match" }
+                linkedDebts.forEach { debt ->
+                    db.debtDao().update(debt.copy(accountId = target.id, personName = target.name))
+                    db.dao().updateDebtAccountLinks(debt.id, target.id, target.name)
+                }
+                db.dao().moveAccountTransactions(source.id, target.id)
+            } else {
+                require(moveToAccountId == null || moveToAccountId != accountId)
+            }
+            check(db.accountDao().delete(source) == 1) { "Account could not be deleted" }
+        }
+
     fun normalizeName(value: String): String =
         value.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
 
