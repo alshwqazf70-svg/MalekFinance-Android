@@ -317,6 +317,12 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             }
         }
         if(filteredEvents.isNotEmpty() && !deleteSelectionMode) item {
+            Text(
+                "اضغط مطولاً على العملية لتحديدها وحذفها",
+                color = FinanceColors.TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+            )
             GoldGradientCard {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -369,7 +375,13 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (isDeleteSelected) GoldTokens.Gold.copy(alpha = .22f) else GoldTokens.Cream)
-                    .combinedClickable(
+                    .testTag("account-transaction-row-${originalTransaction?.id ?: event.key}")
+            ) {
+                GoldTransactionItem(
+                    "",event.description,FinancePersonStatements.dateTime(event.timestamp),
+                    goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),
+                    event.credit,warm=true,
+                    modifier = Modifier.combinedClickable(
                         enabled = canDelete && !deletingSelectedTransactions && !correcting,
                         onClick = {
                             if (deleteSelectionMode && originalTransaction != null) {
@@ -385,9 +397,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                             }
                         }
                     )
-                    .testTag("account-transaction-row-${originalTransaction?.id ?: event.key}")
-            ) {
-                GoldTransactionItem("",event.description,FinancePersonStatements.dateTime(event.timestamp),goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),event.credit,warm=true)
+                )
                 if (deleteSelectionMode && canDelete) {
                     Icon(
                         if (isDeleteSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
