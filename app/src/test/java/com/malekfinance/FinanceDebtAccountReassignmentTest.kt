@@ -193,46 +193,75 @@ class FinanceDebtAccountReassignmentTest {
 
 
     @Test(timeout = 20_000)
-    fun deletingAccountMovesItsEntireHistoryToSameCurrencyAccountWithoutLosingRecords() = runBlocking {
-        val sourceId = account("المحل القديم", "YER", "BUSINESS")
-        val targetId = account("المحل الجديد", "YER", "BUSINESS")
+    fun deletingAccountPermanentlyRemovesAllFinancialHistoryAndDependentRows() = runBlocking {
+        val accountId = account("حساب للحذف الكامل", "YER", "BUSINESS")
         val debtId = db.debtDao().insert(
             FinanceDebt(
-                personName = "المحل القديم", description = "شراء آجل", debtType = "OWED_BY_ME",
+                personName = "حساب للحذف الكامل", description = "شراء آجل", debtType = "OWED_BY_ME",
                 principalMinor = 50_000, currencyCode = "YER", walletId = walletId,
-                accountId = sourceId, cashMovementRecorded = false, createdAt = 1_000L
+                accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L
             )
         )
-        val ordinaryId = db.dao().insert(
+        val debtTransactionId = db.dao().insert(
+            FinanceTransaction(
+                amountMinor = 50_000, kind = "DEBT_RECEIVED", note = "شراء آجل",
+                walletId = walletId, currencyCode = "YER", debtId = debtId, accountId = accountId,
+                createdAt = 1_000L
+            )
+        )
+        val ordinaryTransactionId = db.dao().insert(
             FinanceTransaction(
                 amountMinor = 12_000, kind = "EXPENSE", note = "شراء نقدي",
-                walletId = walletId, currencyCode = "YER", accountId = sourceId, createdAt = 2_000L
+                walletId = walletId, currencyCode = "YER", accountId = accountId, createdAt = 2_000L
+            )
+        )
+        db.debtPaymentDao().insert(
+            FinanceDebtPayment(
+                debtId = debtId, transactionId = debtTransactionId, amountMinor = 5_000, createdAt = 3_000L
             )
         )
 
-        FinanceAccountOperations.delete(db, sourceId, targetId)
-
-        assertTrue(db.accountDao().findById(sourceId) == null)
-        assertEquals(targetId, db.debtDao().findById(debtId)?.accountId)
-        assertEquals("المحل الجديد", db.debtDao().findById(debtId)?.personName)
-        assertEquals(targetId, db.dao().findById(ordinaryId)?.accountId)
-    }
-
-    @Test(timeout = 20_000)
-    fun deletingAccountWithHistoryWithoutDestinationIsRejectedAndLeavesAllDataIntact() = runBlocking {
-        val sourceId = account("حساب لا يحذف", "YER", "PERSON")
-        val transactionId = db.dao().insert(
-            FinanceTransaction(
-                amountMinor = 3_000, kind = "EXPENSE", note = "عملية محفوظة",
-                walletId = walletId, currencyCode = "YER", accountId = sourceId, createdAt = 2_000L
-            )
+        val goalId = db.savingsGoalDao().insert(
+            FinanceSavingsGoal(name = "ادخار الحساب", targetMinor = 100_000, currencyCode = "YER", walletId = walletId)
+        )
+        db.savingsEntryDao().insert(
+            FinanceSavingsEntry(goalId = goalId, transactionId = ordinaryTransactionId, entryType = "CONTRIBUTION", amountMinor = 1_000)
+        )
+        val incomeRuleId = db.recurringIncomeRuleDao().insert(
+            FinanceRecurringIncomeRule(title = "دخل مرتبط", incomeType = "OTHER", amountMinor = 2_000, currencyCode = "YER",
+                walletId = walletId, frequency = "MONTHLY", anchorDay = 1, nextDueAt = 10_000L)
+        )
+        db.recurringIncomeEntryDao().insert(
+            FinanceRecurringIncomeEntry(ruleId = incomeRuleId, occurrenceKey = "2026-12-01", transactionId = ordinaryTransactionId, amountMinor = 2_000)
+        )
+        val expenseRuleId = db.recurringExpenseRuleDao().insert(
+            FinanceRecurringExpenseRule(title = "مصروف مرتبط", categoryName = "عام", amountMinor = 1_000, currencyCode = "YER",
+                walletId = walletId, frequency = "MONTHLY", anchorDay = 1, nextDueAt = 10_000L)
+        )
+        db.recurringExpenseEntryDao().insert(
+            FinanceRecurringExpenseEntry(ruleId = expenseRuleId, occurrenceKey = "2026-12-01", transactionId = ordinaryTransactionId, amountMinor = 1_000)
+        )
+        val billId = db.billDao().insert(
+            FinanceBill(title = "فاتورة مرتبطة", categoryName = "عام", amountMinor = 1_000, currencyCode = "YER",
+                walletId = walletId, frequency = "MONTHLY", anchorDay = 1, anchorMonth = 0, nextDueAt = 10_000L)
+        )
+        db.billPaymentDao().insert(
+            FinanceBillPayment(billId = billId, occurrenceKey = "2026-12-01", transactionId = ordinaryTransactionId, amountMinor = 1_000)
         )
 
-        val result = runCatching { FinanceAccountOperations.delete(db, sourceId) }
+        FinanceAccountOperations.delete(db, accountId)
 
-        assertTrue(result.isFailure)
-        assertTrue(db.accountDao().findById(sourceId) != null)
-        assertEquals(sourceId, db.dao().findById(transactionId)?.accountId)
+        assertTrue(db.accountDao().findById(accountId) == null)
+        assertTrue(db.debtDao().forAccount(accountId).isEmpty())
+        assertTrue(db.debtDao().findById(debtId) == null)
+        assertTrue(db.dao().forWallet(walletId).isEmpty())
+        assertTrue(db.dao().findById(debtTransactionId) == null)
+        assertTrue(db.dao().findById(ordinaryTransactionId) == null)
+        assertTrue(db.debtPaymentDao().observeAll().first().isEmpty())
+        assertTrue(db.savingsEntryDao().observeAll().first().isEmpty())
+        assertTrue(db.recurringIncomeEntryDao().observeAll().first().isEmpty())
+        assertTrue(db.recurringExpenseEntryDao().observeAll().first().isEmpty())
+        assertTrue(db.billPaymentDao().observeAll().first().isEmpty())
     }
 
     @Test(timeout = 20_000)
