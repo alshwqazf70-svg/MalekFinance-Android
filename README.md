@@ -63,7 +63,7 @@ The `docs/` directory is the canonical reference for product scope and engineeri
 The existing source has been described as containing:
 - Kotlin, Jetpack Compose and Material 3.
 - Arabic-first black/gold UI and right-to-left layout, bundled Tajawal typeface.
-- Local Room storage for transactions, wallets, transfers, categories, budgets, debts, savings goals, recurring income, recurring expenses and bills/payment records (Room schema v13; migrations 1→13 are implemented, but the full upgrade chain still requires database-level verification).
+- Local Room storage for transactions, wallets, transfers, categories, budgets, debts, savings goals, recurring income, recurring expenses and bills/payment records (Room schema v15; migrations 1→15 are implemented, with JVM upgrade tests; the latest migration and device behavior still require verification).
 - Wallet creation with opening balances and per-wallet currency balances; transaction entry can select a wallet.
 - Internal transfers are stored separately from income/expense, currently limited to wallets with the same currency and sufficient source balance.
 - Currency-isolated YER dashboard/report totals; balances are not combined across currencies.

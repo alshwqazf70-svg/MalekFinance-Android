@@ -75,13 +75,13 @@ class FinanceAccountMigrationTest {
         } finally { room.close(); context.deleteDatabase(name) }
     }
 
-    @Test fun v1MigratesThroughRoomToV14() {
+    @Test fun v1MigratesThroughRoomToV15() {
         val name = "account-migration-v1.db"
         createV1(name)
         val room = Room.databaseBuilder(context, FinanceDb::class.java, name).addMigrations(*FinanceDb.ALL_MIGRATIONS).allowMainThreadQueries().build()
         try {
             val sql = room.openHelper.writableDatabase
-            sql.query("PRAGMA user_version").use { cursor -> assertTrue(cursor.moveToFirst()); assertEquals(14, cursor.getInt(0)) }
+            sql.query("PRAGMA user_version").use { cursor -> assertTrue(cursor.moveToFirst()); assertEquals(15, cursor.getInt(0)) }
             sql.query("SELECT note FROM transactions WHERE id=1").use { cursor -> assertTrue(cursor.moveToFirst()); assertEquals("old", cursor.getString(0)) }
         } finally { room.close(); context.deleteDatabase(name) }
     }

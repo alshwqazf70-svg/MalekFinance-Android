@@ -2,7 +2,7 @@ package com.malekfinance
 
 import java.math.BigInteger
 
-/** Semantic validation of a decoded v13 snapshot. No Android, SQL or destructive writes. */
+/** Semantic validation of a decoded v13–v15 snapshot. No Android, SQL or destructive writes. */
 object FinanceBackupIntegrity {
     val tableNames = listOf(
         "accounts", "wallets", "categories", "transactions", "transfers", "budgets", "debts", "debt_payments",

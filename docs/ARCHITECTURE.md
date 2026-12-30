@@ -232,8 +232,8 @@ repoints debt and transaction account links and removes the other account rows.
 The unique account index is recreated after the survivor keys are updated to
 avoid conflicts with old, stale keys. No debt or transaction is deleted.
 
-New backups record schema version 14 while retaining the existing `MALBK13!`
-format identifier. Restore accepts versions 12, 13 and 14, validates the
+Backups introduced at schema version 14 retained the existing `MALBK13!`
+format identifier. Restore accepts versions 12 through 15, validates the
 snapshot and normalizes accounts inside the restore transaction. This does not
 change the encryption format or make backups forward-compatible with older app
 versions. Room/JVM migration and restore tests require execution in an Android
@@ -267,3 +267,16 @@ notification permission remains a system prerequisite. Notifications use the
 monochrome app icon, carry the bill ID to the bill tools section, and show the
 actual remaining hours/minutes. They never pay a bill. Notification delivery,
 reboot and device-specific battery behavior still require physical-device tests.
+
+### Category reference repair (schema 15)
+
+Migration 14→15 repairs ASCII `NOCASE` category-name references in transactions,
+bills, recurring expenses and budgets, retaining the lowest category ID. This
+addresses labels orphaned by the historical 4→5 deduplication without modifying
+that append-only migration. If case variants contain distinct budgets for the
+same currency and period, combining or deleting them would lose user decisions:
+the migration preserves both budgets and the necessary exact-name category
+aliases instead of merging that ambiguous group. Old backup snapshots are
+reconciled within the restore transaction. Exact duplicate resolution beyond
+SQLite NOCASE and labels without any matching category cannot be reconstructed.
+Robolectric upgrade and collision tests must pass before release.

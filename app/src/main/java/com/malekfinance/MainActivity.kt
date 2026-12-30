@@ -124,7 +124,7 @@ interface FinanceTransferDao {
 
 @Database(
     entities = [FinanceAccount::class, FinanceTransaction::class, FinanceWallet::class, FinanceTransfer::class, FinanceCategory::class, FinanceBudget::class, FinanceDebt::class, FinanceDebtPayment::class, FinanceSavingsGoal::class, FinanceSavingsEntry::class, FinanceRecurringIncomeRule::class, FinanceRecurringIncomeEntry::class, FinanceRecurringExpenseRule::class, FinanceRecurringExpenseEntry::class, FinanceBill::class, FinanceBillPayment::class],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class FinanceDb : RoomDatabase() {
@@ -366,11 +366,55 @@ abstract class FinanceDb : RoomDatabase() {
             db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_accounts_normalizedName_currencyCode_accountType ON accounts(normalizedName, currencyCode, accountType)")
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) { reconcileCategoryNames(db) }
+        }
+
+        /** Repair references after the historical NOCASE category merge, without losing budgets. */
+        internal fun reconcileCategoryNames(db: SupportSQLiteDatabase) {
+            data class Category(val id: Long, val name: String)
+            val survivors = mutableListOf<Category>()
+            db.query("SELECT id, name FROM categories WHERE id IN (SELECT MIN(id) FROM categories GROUP BY name COLLATE NOCASE) ORDER BY id").use { cursor ->
+                while (cursor.moveToNext()) survivors.add(Category(cursor.getLong(0), cursor.getString(1)))
+            }
+            survivors.forEach { survivor ->
+                val names = mutableListOf<Category>()
+                db.query("SELECT id, name FROM categories WHERE name = ? COLLATE NOCASE ORDER BY id", arrayOf(survivor.name)).use { cursor ->
+                    while (cursor.moveToNext()) names.add(Category(cursor.getLong(0), cursor.getString(1)))
+                }
+                // Case variants may carry two separately entered budgets for the same
+                // month/currency. Never drop, add together, or silently overwrite them.
+                val hasBudgetConflict = db.query(
+                    "SELECT 1 FROM budgets WHERE categoryName = ? COLLATE NOCASE GROUP BY currencyCode, periodKey HAVING COUNT(*) > 1 LIMIT 1",
+                    arrayOf(survivor.name)
+                ).use { it.moveToFirst() }
+                val protectedNames = mutableSetOf<String>()
+                if (hasBudgetConflict) {
+                    db.query("SELECT DISTINCT categoryName FROM budgets WHERE categoryName = ? COLLATE NOCASE", arrayOf(survivor.name)).use { cursor ->
+                        while (cursor.moveToNext()) protectedNames.add(cursor.getString(0))
+                    }
+                    // A pre-v5 alias may already have been deleted. Recreate only
+                    // the missing label, copying metadata; never alter either budget.
+                    protectedNames.forEach { name ->
+                        db.execSQL("INSERT OR IGNORE INTO categories(name,kind,colorHex,isActive,createdAt) SELECT ?,kind,colorHex,isActive,createdAt FROM categories WHERE id = ?", arrayOf(name, survivor.id))
+                    }
+                } else {
+                    db.execSQL("UPDATE budgets SET categoryName = ? WHERE categoryName = ? COLLATE NOCASE", arrayOf(survivor.name, survivor.name))
+                }
+                db.execSQL("UPDATE transactions SET category = ? WHERE category = ? COLLATE NOCASE", arrayOf(survivor.name, survivor.name))
+                db.execSQL("UPDATE recurring_expense_rules SET categoryName = ? WHERE categoryName = ? COLLATE NOCASE", arrayOf(survivor.name, survivor.name))
+                db.execSQL("UPDATE bills SET categoryName = ? WHERE categoryName = ? COLLATE NOCASE", arrayOf(survivor.name, survivor.name))
+                names.filter { it.id != survivor.id && it.name !in protectedNames }.forEach { duplicate ->
+                    db.execSQL("DELETE FROM categories WHERE id = ?", arrayOf(duplicate.id))
+                }
+            }
+        }
+
         /** Single migration registry shared by the app, workers, and migration tests. */
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
         )
 
         fun seedDefaultWallet(db: SupportSQLiteDatabase) {
