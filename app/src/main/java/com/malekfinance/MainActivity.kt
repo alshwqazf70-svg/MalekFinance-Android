@@ -5,6 +5,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -414,11 +416,27 @@ abstract class FinanceDb : RoomDatabase() {
 }
 
 class MainActivity : ComponentActivity() {
+    private var billRequest by androidx.compose.runtime.mutableStateOf<Pair<Long, Long>?>(null)
+    private var requestSerial = 0L
+
+    private fun acceptBillIntent(intent: android.content.Intent?) {
+        val id = intent?.getLongExtra("billId", -1L) ?: -1L
+        if (id > 0L) billRequest = id to ++requestSerial
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptBillIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val systemScrim = android.graphics.Color.rgb(8, 7, 5)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(systemScrim), navigationBarStyle = SystemBarStyle.dark(systemScrim))
         val db = FinanceDatabaseProvider.get(applicationContext)
-        setContent { FinanceApp(db) }
+        runCatching { com.malekfinance.notifications.BillReminderScheduler.initialize(applicationContext) }
+        acceptBillIntent(intent)
+        setContent { FinanceApp(db, billRequest) }
     }
 }

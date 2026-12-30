@@ -15,11 +15,18 @@ import com.malekfinance.FinanceDatabaseProvider
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.malekfinance.FinanceBillPolicy
 import com.malekfinance.FinanceDb
+import com.malekfinance.FinanceBillOperations
+import com.malekfinance.R
 import com.malekfinance.MainActivity
 import java.util.concurrent.TimeUnit
 
@@ -27,6 +34,33 @@ object BillReminderScheduler {
     internal const val CHANNEL_ID = "malek_finance_bill_reminders"
 
     private fun workName(billId: Long) = "malek-finance-bill-reminder-$billId"
+
+    private val reconciliationMutex = Mutex()
+
+    /** Configure data-layer callbacks and persistent daily recovery on app startup. */
+    fun initialize(context: Context) {
+        val app = context.applicationContext
+        FinanceBillOperations.setReminderUpdater { db, id -> reconcile(app, db, id) }
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            "malek-finance-bill-daily-sync", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<BillReminderSyncWorker>(1, TimeUnit.DAYS).build()
+        )
+        requestSync(app)
+    }
+
+    fun requestSync(context: Context) {
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            "malek-finance-bill-startup-sync", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<BillReminderSyncWorker>().build()
+        )
+    }
+
+    suspend fun reconcile(context: Context, db: FinanceDb, billId: Long) = reconciliationMutex.withLock {
+        val bill = db.billDao().findById(billId)
+        if (bill != null && FinanceBillPolicy.shouldScheduleReminder(bill)) schedule(context, bill.id, bill.nextDueAt)
+        else cancel(context, billId)
+    }
+
 
     fun canPostNotifications(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -108,14 +142,18 @@ class BillReminderWorker(
             val openApp = PendingIntent.getActivity(
                 applicationContext,
                 billId.hashCode(),
-                Intent(applicationContext, MainActivity::class.java),
+                Intent(applicationContext, MainActivity::class.java)
+                    .putExtra("billId", billId)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val isDue = System.currentTimeMillis() >= latestBill.nextDueAt
+            val now = System.currentTimeMillis()
+            val isDue = now >= latestBill.nextDueAt
+            val remainingText = FinanceBillPolicy.remainingReminderText(latestBill.nextDueAt, now)
             val notification = NotificationCompat.Builder(applicationContext, BillReminderScheduler.CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(if (isDue) "فاتورة مستحقة" else "تذكير بموعد فاتورة")
-                .setContentText(latestBill.title + if (isDue) " — حان موعد الاستحقاق" else " — موعد الاستحقاق خلال 24 ساعة")
+                .setContentText(latestBill.title + " — " + remainingText)
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -129,5 +167,20 @@ class BillReminderWorker(
         } catch (_: Exception) {
             return Result.retry()
         }
+    }
+}
+
+/** WorkManager persists this periodic reconciliation through app restarts and device reboot. */
+class BillReminderSyncWorker(appContext: Context, parameters: WorkerParameters) : CoroutineWorker(appContext, parameters) {
+    override suspend fun doWork(): Result = try {
+        val db = FinanceDatabaseProvider.get(applicationContext)
+        db.billDao().observeAll().first().forEach { bill ->
+            BillReminderScheduler.reconcile(applicationContext, db, bill.id)
+        }
+        Result.success()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        Result.retry()
     }
 }

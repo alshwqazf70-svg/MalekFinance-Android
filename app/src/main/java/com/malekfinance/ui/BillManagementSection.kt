@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -84,6 +85,7 @@ internal fun BillManagementSection(
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationsEnabled = BillReminderScheduler.canPostNotifications(context)
+        runCatching { BillReminderScheduler.requestSync(context) }
     }
 
     // Permission can be changed from Android Settings while the app is backgrounded.
@@ -94,6 +96,7 @@ internal fun BillManagementSection(
                 val enabled = BillReminderScheduler.canPostNotifications(context)
                 if (notificationsEnabled != enabled) {
                     notificationsEnabled = enabled
+                    runCatching { BillReminderScheduler.requestSync(context) }
                 }
             }
         }
@@ -114,20 +117,7 @@ internal fun BillManagementSection(
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
-            delay(30_000)
-        }
-    }
-    LaunchedEffect(bills, notificationsEnabled) {
-        bills.forEach { bill ->
-            runCatching {
-                if (FinanceBillPolicy.shouldScheduleReminder(bill) && notificationsEnabled) {
-                    BillReminderScheduler.schedule(context, bill.id, bill.nextDueAt)
-                } else {
-                    BillReminderScheduler.cancel(context, bill.id)
-                }
-            }.onFailure {
-                status = "تعذر تحديث أحد تذكيرات الفواتير؛ ستبقى مواعيدها ظاهرة داخل التطبيق."
-            }
+            delay(60_000)
         }
     }
     val expenseCategories = categories.filter { it.isActive && (it.kind == "EXPENSE" || it.kind == "BOTH") }
@@ -142,7 +132,7 @@ internal fun BillManagementSection(
     }
     val selectedWallet = wallets.firstOrNull { it.id == walletId }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.testTag("bill-management"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AtelierChapter("06 / ON YOUR CALENDAR", "كل موعد، في وقته", "رتّب الاستحقاقات، واحتفظ بقرار الدفع بين يديك.", Icons.Default.EventNote)
         AtelierFacts("سجلات نشطة" to "${bills.count { it.isActive }}", "حان موعدها" to "${bills.count { it.isActive && it.nextDueAt <= now }}", "دفعات مسجلة" to "${payments.size}")
         TextButton(onClick = { composerOpen = !composerOpen }) { Text(if (composerOpen) "طي نموذج الإضافة" else "فاتورة جديدة") }
@@ -259,7 +249,7 @@ internal fun BillManagementSection(
                             creating = true
                             try {
                                 val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
-                                db.billDao().insert(
+                                FinanceBillOperations.create(db,
                                     FinanceBill(
                                         title = title.trim(),
                                         categoryName = categoryName,
@@ -379,7 +369,7 @@ internal fun BillManagementSection(
                                             if (busyBills[bill.id] == true) return@launch
                                             busyBills[bill.id] = true
                                             try {
-                                                runCatching { FinanceScheduleOperations.toggleBill(db, bill.id) }
+                                                runCatching { FinanceBillOperations.toggle(db, bill.id) }
                                                     .onSuccess { active -> status = if (active) "تمت إعادة تفعيل الفاتورة." else "تم إيقاف الفاتورة." }
                                                     .onFailure { status = "تعذر تغيير حالة الفاتورة؛ ربما دُفعت بالفعل." }
                                             } finally { busyBills.remove(bill.id) }

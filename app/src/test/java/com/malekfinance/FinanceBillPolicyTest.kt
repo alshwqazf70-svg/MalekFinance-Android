@@ -104,4 +104,10 @@ class FinanceBillPolicyTest {
         assertEquals(java.math.BigInteger.valueOf(60_000), FinanceLedger.calculateBalance(wallet, listOf(billTransaction), emptyList()))
         assertEquals(5L, billTransaction.billId)
     }
+    @Test fun reminderTextUsesActualTimeRemaining() {
+        assertEquals("موعد الاستحقاق خلال 1 دقيقة", FinanceBillPolicy.remainingReminderText(60_000, 1))
+        assertEquals("موعد الاستحقاق خلال 1 ساعة و1 دقيقة", FinanceBillPolicy.remainingReminderText(3_660_000, 0))
+        assertEquals("حان موعد الاستحقاق", FinanceBillPolicy.remainingReminderText(1, 1))
+    }
+
 }

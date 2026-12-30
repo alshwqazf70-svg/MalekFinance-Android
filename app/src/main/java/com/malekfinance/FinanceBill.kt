@@ -152,5 +152,18 @@ object FinanceBillPolicy {
     fun shouldScheduleReminder(bill: FinanceBill): Boolean =
         bill.isActive && bill.lastReminderOccurrenceKey != occurrenceKey(bill.nextDueAt)
 
+    /** Actual time remaining, rounded up to the next minute. */
+    fun remainingReminderText(dueAt: Long, now: Long): String {
+        if (now >= dueAt) return "حان موعد الاستحقاق"
+        val minutes = ((dueAt - now) + 59_999L) / 60_000L
+        val hours = minutes / 60
+        val rest = minutes % 60
+        return when {
+            hours == 0L -> "موعد الاستحقاق خلال $minutes دقيقة"
+            rest == 0L -> "موعد الاستحقاق خلال $hours ساعة"
+            else -> "موعد الاستحقاق خلال $hours ساعة و$rest دقيقة"
+        }
+    }
+
     fun isDue(nextDueAt: Long, now: Long): Boolean = now >= nextDueAt
 }

@@ -64,7 +64,7 @@ private enum class FinanceSection(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FinanceApp(db: FinanceDb) {
+fun FinanceApp(db: FinanceDb, billRequest: Pair<Long, Long>? = null) {
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(FinanceSection.HOME) }
     var homeAmountsHidden by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var requestedAccountId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
@@ -106,6 +106,13 @@ fun FinanceApp(db: FinanceDb) {
         open(FinanceSection.VOICE)
     }
     fun back() { section=if(section in roots) FinanceSection.HOME else returnRoot }
+    LaunchedEffect(billRequest) {
+        if (billRequest != null && billRequest.first > 0L) {
+            requestedMoneyTool = "الفواتير"
+            returnRoot = FinanceSection.HOME
+            section = FinanceSection.TOOLS
+        }
+    }
     androidx.activity.compose.BackHandler(section !in roots) { back() }
     FinanceTheme(atmosphere) {
         HorizonSystemBars(false)

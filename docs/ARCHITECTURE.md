@@ -255,3 +255,15 @@ transaction and re-derives it before atomic deletion. It rejects unrelated
 savings, bill and recurring-entry links and removes payments, wallet movements
 and their debt records in dependency order, including linked overpayments.
 Long-press selection in account statements shares the same event keys for deletion and text/PDF/Excel export. A confirmation warns about linked settlements. Room and physical-device tests must pass before release; the instrumentation test is compiled in CI, not executed there.
+
+### Bill reminder reconciliation
+
+Bill creation, guarded editing, status changes and confirmed payment notify a
+process-wide reminder coordinator only **after** their Room transaction commits.
+The Android coordinator rereads the latest bill under a reconciliation mutex,
+then schedules or cancels its unique work. Startup and persistent daily
+WorkManager reconciliation repair missed updates after process death or reboot;
+notification permission remains a system prerequisite. Notifications use the
+monochrome app icon, carry the bill ID to the bill tools section, and show the
+actual remaining hours/minutes. They never pay a bill. Notification delivery,
+reboot and device-specific battery behavior still require physical-device tests.
