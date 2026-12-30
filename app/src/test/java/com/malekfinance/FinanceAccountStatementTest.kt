@@ -255,6 +255,41 @@ class FinanceAccountStatementTest {
         assertEquals(BigInteger.valueOf(-20000), position.net)
     }
 
+    @Test fun orphanedOrInconsistentExcessIsNeverHiddenOrAddedToPayment() {
+        val original = debt(amount = 100000)
+        val counterpart = FinanceDebt(
+            id = 2, personName = "البقالة", description = "مبلغ زائد بعد تسوية الدين #1",
+            debtType = "OWED_TO_ME", principalMinor = 20000, currencyCode = "YER",
+            walletId = 1, accountId = 1, cashMovementRecorded = true, createdAt = 200
+        )
+        val orphan = FinanceAccountStatement.events(account, emptyList(), listOf(counterpart), emptyList())
+        assertEquals(listOf("debt:2"), orphan.map { it.key })
+        listOf(counterpart.copy(createdAt = 201), counterpart.copy(debtType = "OWED_BY_ME"),
+            counterpart.copy(walletId = 2), counterpart.copy(cashMovementRecorded = false)).forEach { invalid ->
+            val events = FinanceAccountStatement.events(account, emptyList(), listOf(original, invalid), listOf(payment(amount = 100000)))
+            assertEquals(3, events.size)
+            assertTrue(events.any { it.key == "debt:2" })
+            assertEquals(100000L, events.single { it.payment }.amountMinor)
+        }
+    }
+
+    @Test fun ambiguousOrOverflowingExcessRemainsVisible() {
+        val original = debt(amount = 100000)
+        val counterpart = FinanceDebt(
+            id = 2, personName = "البقالة", description = "مبلغ زائد بعد تسوية الدين #1",
+            debtType = "OWED_TO_ME", principalMinor = 20000, currencyCode = "YER",
+            walletId = 1, accountId = 1, cashMovementRecorded = true, createdAt = 200
+        )
+        val duplicated = FinanceAccountStatement.events(account, emptyList(), listOf(original, counterpart, counterpart.copy(id = 3)), listOf(payment(amount = 100000)))
+        assertEquals(4, duplicated.size)
+        assertEquals(100000L, duplicated.single { it.payment }.amountMinor)
+        assertTrue(duplicated.any { it.key == "debt:2" } && duplicated.any { it.key == "debt:3" })
+        val overflowing = FinanceAccountStatement.events(account, emptyList(), listOf(original, counterpart), listOf(payment(amount = Long.MAX_VALUE)))
+        assertEquals(3, overflowing.size)
+        assertEquals(Long.MAX_VALUE, overflowing.single { it.payment }.amountMinor)
+        assertTrue(overflowing.any { it.key == "debt:2" })
+    }
+
     @Test fun selectedAccountShareUsesFullHistoryForRunningAndCurrentBalances() {
         val firstDebt = FinanceAccountEvent("debt:1", 100, "دين أول", 500000, false, false, false)
         val firstPayment = FinanceAccountEvent("payment:1", 200, "سداد جزئي", 200000, true, false, true)

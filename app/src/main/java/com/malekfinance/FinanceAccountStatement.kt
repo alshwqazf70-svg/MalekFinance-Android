@@ -111,10 +111,24 @@ object FinanceAccountStatement {
         // but their value is already included in the single full-amount payment row below.
         // Hide only these technical counterpart rows from the visible account timeline.
         val excessDebtPattern = Regex("^مبلغ زائد بعد تسوية الدين #(\\d+)$")
-        val excessDebtsByOriginalId = ownDebts.values.mapNotNull { excessDebt ->
+        // A description alone is not proof of a technical counterpart. Keep
+        // orphaned, inconsistent or ambiguous records visible rather than
+        // hiding a real balance or inventing a larger payment.
+        val validExcess = ownDebts.values.mapNotNull { excessDebt ->
             val originalId = excessDebtPattern.matchEntire(excessDebt.description)?.groupValues?.getOrNull(1)?.toLongOrNull()
-            if (originalId == null) null else originalId to excessDebt
-        }.groupBy({ it.first }, { it.second })
+                ?: return@mapNotNull null
+            val original = ownDebts[originalId] ?: return@mapNotNull null
+            if (original.id == excessDebt.id || original.debtType !in setOf("OWED_BY_ME", "OWED_TO_ME") ||
+                excessDebt.debtType != FinanceDebtPolicy.oppositeDirection(original.debtType) ||
+                !excessDebt.cashMovementRecorded || excessDebt.walletId != original.walletId || excessDebt.principalMinor <= 0L
+            ) return@mapNotNull null
+            val payment = ownPayments.singleOrNull { it.debtId == originalId && it.createdAt == excessDebt.createdAt }
+                ?: return@mapNotNull null
+            if (payment.amountMinor <= 0L || payment.amountMinor > Long.MAX_VALUE - excessDebt.principalMinor) return@mapNotNull null
+            originalId to excessDebt
+        }.groupBy { (originalId, excessDebt) -> originalId to excessDebt.createdAt }
+            .values.mapNotNull { it.singleOrNull() }
+        val excessDebtsByOriginalId = validExcess.groupBy({ it.first }, { it.second })
         val hiddenExcessDebtIds = excessDebtsByOriginalId.values.flatten().map { it.id }.toSet()
         ownDebts.values.filterNot { it.id in hiddenExcessDebtIds }.forEach { debt ->
             events += FinanceAccountEvent("debt:${debt.id}",debt.createdAt,debt.description.ifBlank { if(debt.debtType=="OWED_BY_ME") "دين مستحق للحساب" else "دين مستحق لي" },debt.principalMinor,debt.debtType=="OWED_TO_ME",!debt.cashMovementRecorded && debt.debtType=="OWED_BY_ME" && debt.description.startsWith("شراء آجل:"),false,debt.id)
