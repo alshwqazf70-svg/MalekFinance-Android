@@ -138,6 +138,27 @@ class FinanceDebtAccountReassignmentTest {
     }
 
     @Test(timeout = 20_000)
+    fun statementAfterRecordedOverpaymentHidesTechnicalExcessAndShowsFullPayment() = runBlocking {
+        val accountId = account("مالك", "YER", "PERSON")
+        val debtId = db.debtDao().insert(
+            FinanceDebt(personName = "مالك", description = "دين سابق", debtType = "OWED_BY_ME",
+                principalMinor = 100_000, currencyCode = "YER", walletId = walletId,
+                accountId = accountId, cashMovementRecorded = false, createdAt = 1_000L)
+        )
+        FinanceDebtPaymentOperations.applyPayment(db, debtId, 120_000)
+
+        val account = db.accountDao().findById(accountId)!!
+        val debts = db.debtDao().observeAll().first()
+        val payments = db.debtPaymentDao().observeAll().first()
+        val events = FinanceAccountStatement.events(account, db.dao().forWallet(walletId), debts, payments)
+        assertEquals(2, debts.size) // Both real records must remain in the database.
+        assertEquals(2, events.size)
+        assertEquals(120_000L, events.single { it.payment }.amountMinor)
+        assertEquals(1, events.count { it.key == "debt:$debtId" })
+        assertTrue(events.none { it.description.startsWith("مبلغ زائد بعد تسوية الدين") })
+    }
+
+    @Test(timeout = 20_000)
     fun collectionOverpaymentCreatesPayableForExcessAndAddsFullCashAmount() = runBlocking {
         val accountId = account("مالك", "YER", "PERSON")
         val debtId = db.debtDao().insert(
