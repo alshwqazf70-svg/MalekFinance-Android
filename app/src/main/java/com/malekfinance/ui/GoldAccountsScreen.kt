@@ -200,6 +200,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     var deleteTransactionStatus by remember { mutableStateOf("") }
     var deleteSelectionMode by rememberSaveable(account.id) { mutableStateOf(false) }
     var pendingDeleteKeys by remember { mutableStateOf<Set<String>?>(null) }
+    var pendingDeletePlan by remember { mutableStateOf<FinanceAccountEventOperations.Plan?>(null) }
     var deletingSelectedTransactions by remember { mutableStateOf(false) }
     val pending=correction
     BackHandler(deleteSelectionMode) {
@@ -236,7 +237,8 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         selectedKeys = selectedKeys.intersect(filteredEvents.map { it.key }.toSet())
     }
     val pendingBulkDelete = pendingDeleteKeys
-    if (pendingBulkDelete != null) {
+    val reviewedPlan = pendingDeletePlan
+    if (pendingBulkDelete != null && reviewedPlan != null) {
         val chosen = events.filter { it.key in pendingBulkDelete }
         val total = chosen.fold(java.math.BigInteger.ZERO) { sum, event -> sum + java.math.BigInteger.valueOf(event.amountMinor) }
         AlertDialog(
@@ -244,7 +246,8 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
             title = { Text("تأكيد حذف العمليات المحددة") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("هل تريد حذف ${pendingBulkDelete.size} عملية؟")
-                Text("إجمالي المبالغ: ${goldMoney(total, account.currencyCode)}")
+                Text("إجمالي المبالغ المحددة: ${goldMoney(total, account.currencyCode)}")
+                Text("يشمل الحذف ${reviewedPlan.debts.size} سجل دين و${reviewedPlan.payments.size} دفعة و${reviewedPlan.transactions.size} حركة محفظة مرتبطة.")
                 if (pendingBulkDelete.any { it.startsWith("debt:") || it.startsWith("payment:") })
                     Text("سيتم حذف الدفعات وحركات المحفظة المرتبطة، ويعود الرصيد لما قبلها. لا يمكن التراجع.", color = FinanceColors.Expense)
                 else Text("سيُعاد احتساب الرصيد. لا يمكن التراجع عن الحذف.")
@@ -254,12 +257,15 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                 deletingSelectedTransactions = true
                 exportScope.launch {
                     try {
-                        FinanceAccountEventOperations.delete(db, account.id, account.currencyCode, pendingBulkDelete)
+                        FinanceAccountEventOperations.delete(db, account.id, account.currencyCode, pendingBulkDelete, reviewedPlan)
                         selectedKeys = emptySet(); deleteSelectionMode = false
                         deleteTransactionStatus = "تم حذف العمليات المحددة وإعادة احتساب الأرصدة."
                         pendingDeleteKeys = null
                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                    catch (_: Exception) { deleteTransactionStatus = "تعذر حذف المجموعة؛ لم يُحذف أي جزء منها. ربما تغير سجل أو ارتبط بخدمة أخرى." }
+                    catch (_: Exception) {
+                        pendingDeleteKeys = null; pendingDeletePlan = null
+                        deleteTransactionStatus = "تعذر حذف المجموعة؛ لم يُحذف أي جزء منها. ربما تغير سجل أو ارتبط بخدمة أخرى؛ راجع التحديد مجدداً."
+                    }
                     finally { deletingSelectedTransactions = false }
                 }
             }) { Text(if (deletingSelectedTransactions) "جارٍ الحذف…" else "تأكيد حذف ${pendingBulkDelete.size} عملية") } },
@@ -402,7 +408,20 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         }
         Surface(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 10.dp) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = selectedEvents.isNotEmpty() && !deletingSelectedTransactions, onClick = { deleteTransactionStatus = ""; pendingDeleteKeys = selectedKeys }) {
+                IconButton(enabled = selectedEvents.isNotEmpty() && !deletingSelectedTransactions, onClick = {
+                    val keys = selectedKeys.toSet()
+                    deletingSelectedTransactions = true
+                    deleteTransactionStatus = ""
+                    exportScope.launch {
+                        try {
+                            val plan = FinanceAccountEventOperations.plan(db, account.id, account.currencyCode, keys)
+                            pendingDeletePlan = plan
+                            pendingDeleteKeys = keys
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { deleteTransactionStatus = "تعذر مراجعة الحذف؛ ربما تغير سجل أو ارتبط بخدمة أخرى. لم يُحذف شيء." }
+                        finally { deletingSelectedTransactions = false }
+                    }
+                }) {
                     Icon(Icons.Default.Delete, "حذف العمليات المحددة", tint = MaterialTheme.colorScheme.error)
                 }
                 IconButton(enabled = selectedEvents.isNotEmpty(), onClick = {

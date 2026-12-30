@@ -108,4 +108,25 @@ class FinanceAccountEventOperationsTest {
         assertEquals(1, db.savingsEntryDao().forGoal(goalId).size)
     }
 
+    @Test fun changedPlanCannotDeleteNewPaymentWithoutAnotherReview() = runBlocking {
+        val debtId = purchase(100_000)
+        val keys = setOf("debt:$debtId")
+        val reviewed = FinanceAccountEventOperations.plan(db, accountId, "YER", keys)
+        FinanceDebtPaymentOperations.applyPayment(db, debtId, 20_000)
+        assertTrue(runCatching { FinanceAccountEventOperations.delete(db, accountId, "YER", keys, reviewed) }.isFailure)
+        assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
+        assertEquals(1, db.dao().forWallet(walletId).size)
+        assertTrue(db.debtDao().findById(debtId) != null)
+    }
+
+    @Test fun counterpartCannotBeDeletedSeparatelyWhileOriginalExists() = runBlocking {
+        val debtId = purchase(100_000)
+        FinanceDebtPaymentOperations.applyPayment(db, debtId, 120_000)
+        val counterpart = db.debtDao().observeAll().first().single { it.id != debtId }
+        assertTrue(runCatching { FinanceAccountEventOperations.delete(db, accountId, "YER", setOf("debt:${counterpart.id}")) }.isFailure)
+        assertEquals(2, db.debtDao().observeAll().first().size)
+        assertEquals(1, db.debtPaymentDao().forDebt(debtId).size)
+        assertEquals(2, db.dao().forWallet(walletId).size)
+    }
+
 }

@@ -16,9 +16,14 @@ object FinanceAccountEventOperations {
         db.withTransaction { buildPlan(db, accountId, currencyCode, keys) }
 
     /** Re-read and delete inside one transaction: a stale UI plan is never trusted. */
-    suspend fun delete(db: FinanceDb, accountId: Long, currencyCode: String, keys: Set<String>) =
+    suspend fun delete(db: FinanceDb, accountId: Long, currencyCode: String, keys: Set<String>, expectedPlan: Plan? = null) =
         db.withTransaction {
             val plan = buildPlan(db, accountId, currencyCode, keys)
+            if (expectedPlan != null) require(
+                plan.transactions.toSet() == expectedPlan.transactions.toSet() &&
+                    plan.debts.toSet() == expectedPlan.debts.toSet() &&
+                    plan.payments.toSet() == expectedPlan.payments.toSet()
+            ) { "Deletion plan changed; review it again" }
             plan.payments.forEach { check(db.debtPaymentDao().delete(it) == 1) }
             plan.transactions.forEach { check(db.dao().deleteCounted(it) == 1) }
             plan.debts.forEach { check(db.debtDao().delete(it) == 1) }
@@ -94,7 +99,13 @@ object FinanceAccountEventOperations {
                 }
                 "debt" -> {
                     settlement = true
-                    addDebtTree(debtsById[id] ?: error("Debt not found"))
+                    val debt = debtsById[id] ?: error("Debt not found")
+                    val originalId = Regex("^مبلغ زائد بعد تسوية الدين #(\\d+)$")
+                        .matchEntire(debt.description)?.groupValues?.get(1)?.toLongOrNull()
+                    require(originalId == null || originalId !in debtsById) {
+                        "Settlement counterpart must be deleted through its original debt or payment"
+                    }
+                    addDebtTree(debt)
                 }
                 "payment" -> {
                     settlement = true

@@ -79,6 +79,19 @@ class GoldDeviceScreensUiTest {
         compose.onNodeWithTag("account-selection-count").assertTextContains("1 / 2 محدد")
         compose.onNodeWithContentDescription("حذف العمليات المحددة").assertExists()
         compose.onNodeWithContentDescription("مشاركة المحدد").assertExists()
+        compose.onNodeWithContentDescription("حذف العمليات المحددة").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("تأكيد حذف العمليات المحددة").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("يشمل الحذف 1 سجل دين و1 دفعة و1 حركة محفظة مرتبطة.").assertExists()
+        compose.onNodeWithText("إلغاء", substring = false).performClick()
+        org.junit.Assert.assertNotNull(runBlocking { db.debtDao().findById(1) })
+        org.junit.Assert.assertEquals(1, runBlocking { db.debtPaymentDao().forDebt(1).size })
+        compose.onNodeWithContentDescription("حذف العمليات المحددة").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("تأكيد حذف 1 عملية").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("تأكيد حذف 1 عملية").performClick()
+        compose.waitUntil(10_000) { runBlocking { db.debtDao().findById(1) == null } }
+        org.junit.Assert.assertTrue(runBlocking { db.debtPaymentDao().forDebt(1).isEmpty() })
+        org.junit.Assert.assertTrue(runBlocking { db.dao().forWallet(1).isEmpty() })
+        org.junit.Assert.assertNotNull(runBlocking { db.debtDao().findById(2) })
     }
 
 }
