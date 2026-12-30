@@ -375,13 +375,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (isDeleteSelected) GoldTokens.Gold.copy(alpha = .22f) else GoldTokens.Cream)
-                    .testTag("account-transaction-row-${originalTransaction?.id ?: event.key}")
-            ) {
-                GoldTransactionItem(
-                    "",event.description,FinancePersonStatements.dateTime(event.timestamp),
-                    goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),
-                    event.credit,warm=true,
-                    modifier = Modifier.combinedClickable(
+                    .combinedClickable(
                         enabled = canDelete && !deletingSelectedTransactions && !correcting,
                         onLongClickLabel = "تحديد العملية للحذف",
                         onClick = {
@@ -398,6 +392,13 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                             }
                         }
                     )
+                    .testTag("account-transaction-row-${originalTransaction?.id ?: event.key}")
+            ) {
+                GoldTransactionItem(
+                    "",event.description,FinancePersonStatements.dateTime(event.timestamp),
+                    goldMoney(java.math.BigInteger.valueOf(event.amountMinor),account.currencyCode),
+                    event.credit,warm=true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (deleteSelectionMode && canDelete) {
                     Icon(
