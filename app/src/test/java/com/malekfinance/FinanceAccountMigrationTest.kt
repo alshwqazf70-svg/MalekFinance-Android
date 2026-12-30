@@ -85,6 +85,32 @@ class FinanceAccountMigrationTest {
             sql.query("SELECT note FROM transactions WHERE id=1").use { cursor -> assertTrue(cursor.moveToFirst()); assertEquals("old", cursor.getString(0)) }
         } finally { room.close(); context.deleteDatabase(name) }
     }
+    @Test fun normalizationKeepsLowestIdOnTiesAndHandlesStaleIndexKeys() {
+        val room = Room.inMemoryDatabaseBuilder(context, FinanceDb::class.java).allowMainThreadQueries().build()
+        try {
+            val sql = room.openHelper.writableDatabase
+            sql.execSQL("INSERT INTO accounts(id,name,normalizedName,currencyCode,accountType,createdAt) VALUES(1,'Zed','other','YER','PERSON',5)")
+            sql.execSQL("INSERT INTO accounts(id,name,normalizedName,currencyCode,accountType,createdAt) VALUES(2,'zed','stale','YER','PERSON',5)")
+            sql.execSQL("INSERT INTO accounts(id,name,normalizedName,currencyCode,accountType,createdAt) VALUES(3,'Other','zed','YER','PERSON',1)")
+            sql.execSQL("INSERT INTO accounts(id,name,normalizedName,currencyCode,accountType,createdAt) VALUES(4,'zed','zed','USD','PERSON',1)")
+            sql.execSQL("INSERT INTO accounts(id,name,normalizedName,currencyCode,accountType,createdAt) VALUES(5,'zed','zed','YER','ENTITY',1)")
+            sql.execSQL("INSERT INTO transactions(id,amountMinor,kind,note,createdAt,accountId) VALUES(10,100,'EXPENSE','linked',1,2)")
+            sql.beginTransaction()
+            try {
+                FinanceDb.normalizeAccountKeys(sql)
+                sql.setTransactionSuccessful()
+            } finally { sql.endTransaction() }
+            sql.query("SELECT id,normalizedName FROM accounts ORDER BY id").use { cursor ->
+                val accounts = mutableMapOf<Long, String>()
+                while (cursor.moveToNext()) accounts[cursor.getLong(0)] = cursor.getString(1)
+                assertEquals(mapOf(1L to "zed", 3L to "other", 4L to "zed", 5L to "zed"), accounts)
+            }
+            sql.query("SELECT accountId FROM transactions WHERE id=10").use { cursor ->
+                assertTrue(cursor.moveToFirst()); assertEquals(1L, cursor.getLong(0))
+            }
+        } finally { room.close() }
+    }
+
     @Test fun restoredSnapshotAlsoNormalizesLegacyAccountKeys() = kotlinx.coroutines.runBlocking {
         val source = Room.inMemoryDatabaseBuilder(context, FinanceDb::class.java).allowMainThreadQueries().build()
         val target = Room.inMemoryDatabaseBuilder(context, FinanceDb::class.java).allowMainThreadQueries().build()

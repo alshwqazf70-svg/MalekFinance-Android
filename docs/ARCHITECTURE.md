@@ -243,3 +243,7 @@ this Kotlin migration.
 Local pre-CI evidence: the isolated `audit-core.py` shim passed 267 assertions
 in each of UTC, Asia/Aden and America/New_York; `deep-audit.py` also passed.
 These checks do not execute Robolectric, Android lint or the v14 migration.
+
+Additional migration regression coverage exercises equal timestamps (lowest ID
+wins), stale keys that temporarily occupy another survivor's destination, and
+isolation by currency and account type. The regression requires Room/Robolectric.
