@@ -69,4 +69,16 @@ class GoldDeviceScreensUiTest {
         org.junit.Assert.assertEquals(1,runBlocking {db.dao().forWallet(1).size})
         capture("07-manual-review")
     }
+    @Test fun longPressCreditPurchaseEntersUnifiedSelection() {
+        compose.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { FinanceApp(db) } }
+        compose.onNodeWithTag("gold-nav-الحسابات").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("gold-account-1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("gold-account-1").performClick()
+        compose.onNodeWithTag("gold-account-statement").performScrollToNode(hasTestTag("account-transaction-row-debt:1"))
+        compose.onNodeWithTag("account-transaction-row-debt:1").performTouchInput { longClick() }
+        compose.onNodeWithTag("account-selection-count").assertTextContains("1 / 2 محدد")
+        compose.onNodeWithContentDescription("حذف العمليات المحددة").assertExists()
+        compose.onNodeWithContentDescription("مشاركة المحدد").assertExists()
+    }
+
 }

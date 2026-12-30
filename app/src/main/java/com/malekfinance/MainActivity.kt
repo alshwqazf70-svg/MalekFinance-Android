@@ -90,6 +90,7 @@ interface FinanceDao {
     @Insert suspend fun insert(item: FinanceTransaction): Long
     @Update suspend fun update(item: FinanceTransaction)
     @Delete suspend fun delete(item: FinanceTransaction)
+    @Delete suspend fun deleteCounted(item: FinanceTransaction): Int
 }
 
 @Dao

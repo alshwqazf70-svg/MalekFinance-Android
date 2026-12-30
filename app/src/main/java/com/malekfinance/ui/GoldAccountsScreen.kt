@@ -16,8 +16,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.content.Intent
 import android.app.DatePickerDialog
 import androidx.compose.ui.text.font.FontWeight
@@ -151,11 +154,12 @@ internal fun GoldAccountItem(account: FinanceAccount,position: FinanceAccountPos
 @Composable
 private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions: List<FinanceTransaction>,debts: List<FinanceDebt>,payments: List<FinanceDebtPayment>,onBack: () -> Unit,onManage: () -> Unit,onDeleteAccount: () -> Unit,onAddTransaction: (Boolean) -> Unit,modifier: Modifier) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val exportScope = rememberCoroutineScope()
     var exportBusy by remember { mutableStateOf(false) }
     var accountStartDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
     var accountEndDay by rememberSaveable(account.id) { mutableStateOf<Long?>(null) }
-    var selectedEventKeys by rememberSaveable(account.id) { mutableStateOf(setOf<String>()) }
+    var selectedKeys by rememberSaveable(account.id) { mutableStateOf(setOf<String>()) }
     val events = remember(account,transactions,debts,payments) { FinanceAccountStatement.events(account,transactions,debts,payments) }
     fun chooseAccountDate(initial: Long?, onPicked: (Long) -> Unit) {
         val now = System.currentTimeMillis()
@@ -195,13 +199,12 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
     var correctionStatus by remember(account.id) { mutableStateOf("") }
     var deleteTransactionStatus by remember { mutableStateOf("") }
     var deleteSelectionMode by rememberSaveable(account.id) { mutableStateOf(false) }
-    var selectedDeleteTransactionIds by rememberSaveable(account.id) { mutableStateOf(setOf<Long>()) }
-    var pendingDeleteTransactions by remember { mutableStateOf<List<FinanceTransaction>?>(null) }
+    var pendingDeleteKeys by remember { mutableStateOf<Set<String>?>(null) }
     var deletingSelectedTransactions by remember { mutableStateOf(false) }
     val pending=correction
     BackHandler(deleteSelectionMode) {
         deleteSelectionMode = false
-        selectedDeleteTransactionIds = emptySet()
+        selectedKeys = emptySet()
     }
     if(pending!=null) AlertDialog(
         onDismissRequest={if(!correcting) correction=null},
@@ -228,58 +231,44 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         (accountStartDay == null || event.timestamp >= accountStartDay!!) &&
             (accountEndExclusive == null || event.timestamp < accountEndExclusive)
     }
-    val deleteEligibleTransactions = filteredEvents.mapNotNull { event ->
-        transactions.firstOrNull { "transaction:${it.id}" == event.key && it.accountId == account.id &&
-            it.currencyCode == account.currencyCode && FinanceTransactionOperations.isOrdinary(it) }
+    val selectedEvents = filteredEvents.filter { it.key in selectedKeys }
+    LaunchedEffect(filteredEvents.map { it.key }) {
+        selectedKeys = selectedKeys.intersect(filteredEvents.map { it.key }.toSet())
     }
-    val selectedDeleteTransactions = deleteEligibleTransactions.filter { it.id in selectedDeleteTransactionIds }
-    val selectedEvents = filteredEvents.filter { it.key in selectedEventKeys }
-    LaunchedEffect(deleteEligibleTransactions.map { it.id }) {
-        val visibleIds = deleteEligibleTransactions.map { it.id }.toSet()
-        selectedDeleteTransactionIds = selectedDeleteTransactionIds.intersect(visibleIds)
-        if (selectedDeleteTransactionIds.isEmpty()) deleteSelectionMode = false
-    }
-    val pendingBulkDelete = pendingDeleteTransactions
+    val pendingBulkDelete = pendingDeleteKeys
     if (pendingBulkDelete != null) {
-        val total = pendingBulkDelete.fold(java.math.BigInteger.ZERO) { sum, row -> sum + java.math.BigInteger.valueOf(row.amountMinor) }
+        val chosen = events.filter { it.key in pendingBulkDelete }
+        val total = chosen.fold(java.math.BigInteger.ZERO) { sum, event -> sum + java.math.BigInteger.valueOf(event.amountMinor) }
         AlertDialog(
-            onDismissRequest = { if (!deletingSelectedTransactions) pendingDeleteTransactions = null },
+            onDismissRequest = { if (!deletingSelectedTransactions) pendingDeleteKeys = null },
             title = { Text("تأكيد حذف العمليات المحددة") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("هل تريد حذف ${pendingBulkDelete.size} عملية؟")
-                    Text("إجمالي المبالغ: ${goldMoney(total, account.currencyCode)}")
-                    Text("سيُعاد احتساب رصيد الحساب والمحفظة بعد الحذف. لا يمكن التراجع عن هذه الخطوة.")
-                    if (deleteTransactionStatus.isNotBlank()) Text(deleteTransactionStatus, color = FinanceColors.Expense)
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("هل تريد حذف ${pendingBulkDelete.size} عملية؟")
+                Text("إجمالي المبالغ: ${goldMoney(total, account.currencyCode)}")
+                if (pendingBulkDelete.any { it.startsWith("debt:") || it.startsWith("payment:") })
+                    Text("سيتم حذف الدفعات وحركات المحفظة المرتبطة، ويعود الرصيد لما قبلها. لا يمكن التراجع.", color = FinanceColors.Expense)
+                else Text("سيُعاد احتساب الرصيد. لا يمكن التراجع عن الحذف.")
+                if (deleteTransactionStatus.isNotBlank()) Text(deleteTransactionStatus, color = FinanceColors.Expense)
+            } },
+            confirmButton = { TextButton(enabled = !deletingSelectedTransactions, onClick = {
+                deletingSelectedTransactions = true
+                exportScope.launch {
+                    try {
+                        FinanceAccountEventOperations.delete(db, account.id, account.currencyCode, pendingBulkDelete)
+                        selectedKeys = emptySet(); deleteSelectionMode = false
+                        deleteTransactionStatus = "تم حذف العمليات المحددة وإعادة احتساب الأرصدة."
+                        pendingDeleteKeys = null
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { deleteTransactionStatus = "تعذر حذف المجموعة؛ لم يُحذف أي جزء منها. ربما تغير سجل أو ارتبط بخدمة أخرى." }
+                    finally { deletingSelectedTransactions = false }
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = !deletingSelectedTransactions, onClick = {
-                    deletingSelectedTransactions = true
-                    exportScope.launch {
-                        try {
-                            FinanceTransactionOperations.deleteMany(db, pendingBulkDelete)
-                            selectedDeleteTransactionIds = emptySet()
-                            deleteSelectionMode = false
-                            deleteTransactionStatus = "تم حذف العمليات المحددة وإعادة احتساب الأرصدة."
-                            pendingDeleteTransactions = null
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (_: Exception) {
-                            deleteTransactionStatus = "تعذر حذف المجموعة؛ لم يُحذف أي جزء منها. ربما تغير أحد السجلات أو كان مرتبطاً بدين أو سداد."
-                        } finally { deletingSelectedTransactions = false }
-                    }
-                }) { Text(if (deletingSelectedTransactions) "جارٍ الحذف…" else "تأكيد حذف ${pendingBulkDelete.size} عملية") }
-            },
-            dismissButton = { TextButton(enabled = !deletingSelectedTransactions, onClick = { pendingDeleteTransactions = null }) { Text("إلغاء") } }
+            }) { Text(if (deletingSelectedTransactions) "جارٍ الحذف…" else "تأكيد حذف ${pendingBulkDelete.size} عملية") } },
+            dismissButton = { TextButton(enabled = !deletingSelectedTransactions, onClick = { pendingDeleteKeys = null }) { Text("إلغاء") } }
         )
     }
-    LaunchedEffect(filteredEvents.map { it.key }) {
-        val visibleKeys = filteredEvents.map { it.key }.toSet()
-        selectedEventKeys = selectedEventKeys.intersect(visibleKeys)
-    }
     Box(modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().padding(bottom = if (deleteSelectionMode) 76.dp else 0.dp).testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        item { GoldScreenHeader("كشف حساب ${account.name}",{ if (deleteSelectionMode) { deleteSelectionMode=false; selectedDeleteTransactionIds=emptySet() } else onBack() },trailing=Icons.Default.Storefront) }
+    LazyColumn(Modifier.fillMaxSize().padding(top = if (deleteSelectionMode) 64.dp else 0.dp, bottom = if (deleteSelectionMode) 96.dp else 0.dp).testTag("gold-account-statement"),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        if (!deleteSelectionMode) item { GoldScreenHeader("كشف حساب ${account.name}",onBack,trailing=Icons.Default.Storefront) }
         if(correctionStatus.isNotBlank()) item {Text(correctionStatus,color=GoldTokens.Bright)}
         if(deleteTransactionStatus.isNotBlank()) item { Text(deleteTransactionStatus, color = GoldTokens.Bright) }
         item { GoldGradientCard(prominent=true) {
@@ -312,87 +301,37 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                     Text("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.",color=FinanceColors.Expense,style=MaterialTheme.typography.bodySmall)
                 }
                 if(accountStartDay!=null || accountEndDay!=null) {
-                    TextButton(onClick={accountStartDay=null;accountEndDay=null;selectedEventKeys=emptySet()}) { Text("مسح الفترة المحددة") }
+                    TextButton(onClick={accountStartDay=null;accountEndDay=null;selectedKeys=emptySet()}) { Text("مسح الفترة المحددة") }
                 }
             }
         }
         if(filteredEvents.isNotEmpty() && !deleteSelectionMode) item {
-            Text(
-                "اضغط مطولاً على العملية لتحديدها وحذفها",
-                color = FinanceColors.TextSecondary,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-            )
-            GoldGradientCard {
-                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text("تحديد عمليات هذا الحساب",fontWeight=FontWeight.Bold)
-                        Text("${selectedEvents.size} / ${filteredEvents.size}",color=GoldTokens.Bright)
-                    }
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick={
-                            selectedEventKeys=if(selectedEvents.size==filteredEvents.size) selectedEventKeys-filteredEvents.map { it.key }.toSet()
-                            else selectedEventKeys+filteredEvents.map { it.key }
-                        }) { Text(if(selectedEvents.size==filteredEvents.size) "إلغاء تحديد الكل" else "تحديد الكل") }
-                        TextButton(onClick={selectedEventKeys=emptySet()},enabled=selectedEvents.isNotEmpty()) { Text("مسح التحديد") }
-                    }
-                    if(selectedEvents.isNotEmpty()) {
-                        val total=selectedEvents.fold(java.math.BigInteger.ZERO) { sum,event -> sum+java.math.BigInteger.valueOf(event.amountMinor) }
-                        Text("تم تحديد ${selectedEvents.size} عملية · ${goldMoney(total,account.currencyCode)}",color=FinanceColors.TextSecondary)
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            GoldGlowButton("مشاركة",Icons.Default.Share,onClick={
-                                val report=FinanceAccountShareReport.build(account,selectedEvents,balanceContext=events)
-                                val send=Intent(Intent.ACTION_SEND).apply {
-                                    type="text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT,"العمليات المحددة من حساب ${account.name}")
-                                    putExtra(Intent.EXTRA_TEXT,report)
-                                }
-                                context.startActivity(Intent.createChooser(send,"إرسال العمليات المحددة"))
-                            },modifier=Modifier.weight(1f))
-                            GoldGlowButton("PDF",Icons.Default.PictureAsPdf,enabled=!exportBusy,onClick={exportFile(true,selectedEvents)},modifier=Modifier.weight(1f))
-                            GoldGlowButton("Excel",Icons.Default.TableChart,enabled=!exportBusy,onClick={exportFile(false,selectedEvents)},modifier=Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
+            Text("اضغط مطولاً على العملية لتحديدها", color = FinanceColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         if(filteredEvents.isEmpty()) item { GoldGradientCard { Text("لا توجد حركات مطابقة لهذا الحساب أو الفترة المحددة") } }
         items(filteredEvents,key={it.key}) { event ->
             val originalTransaction = transactions.firstOrNull {
                 "transaction:${it.id}" == event.key && it.accountId == account.id && it.currencyCode == account.currencyCode
             }
-            val canDelete = originalTransaction != null && FinanceTransactionOperations.isOrdinary(originalTransaction)
-            val isDeleteSelected = originalTransaction != null && originalTransaction.id in selectedDeleteTransactionIds
-            if (!deleteSelectionMode) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Checkbox(checked=event.key in selectedEventKeys,onCheckedChange={checked ->
-                        selectedEventKeys=if(checked) selectedEventKeys+event.key else selectedEventKeys-event.key
-                    })
-                    Text("تحديد للإرسال",color=FinanceColors.TextSecondary,style=MaterialTheme.typography.labelMedium)
-                }
-            }
+            val isDeleteSelected = event.key in selectedKeys
             Box(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isDeleteSelected) GoldTokens.Gold.copy(alpha = .22f) else GoldTokens.Cream)
+                    .background(GoldTokens.Cream)
+                    .background(if (isDeleteSelected) GoldTokens.Gold.copy(alpha = .22f) else Color.Transparent)
                     .combinedClickable(
-                        enabled = canDelete && !deletingSelectedTransactions && !correcting,
+                        enabled = !deletingSelectedTransactions && !correcting,
                         onLongClickLabel = "تحديد العملية للحذف",
                         onClick = {
-                            if (deleteSelectionMode && originalTransaction != null) {
-                                selectedDeleteTransactionIds = if (isDeleteSelected) selectedDeleteTransactionIds - originalTransaction.id
-                                    else selectedDeleteTransactionIds + originalTransaction.id
-                                if (selectedDeleteTransactionIds.isEmpty()) deleteSelectionMode = false
-                            }
+                            if (deleteSelectionMode) selectedKeys = if (isDeleteSelected) selectedKeys - event.key else selectedKeys + event.key
                         },
                         onLongClick = {
-                            if (canDelete && originalTransaction != null) {
-                                deleteSelectionMode = true
-                                selectedDeleteTransactionIds = selectedDeleteTransactionIds + originalTransaction.id
-                            }
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deleteSelectionMode = true
+                            selectedKeys = selectedKeys + event.key
                         }
                     )
-                    .testTag("account-transaction-row-${originalTransaction?.id ?: event.key}")
+                    .testTag("account-transaction-row-${event.key}")
             ) {
                 GoldTransactionItem(
                     "",event.description,FinancePersonStatements.dateTime(event.timestamp),
@@ -400,7 +339,7 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
                     event.credit,warm=true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (deleteSelectionMode && canDelete) {
+                if (deleteSelectionMode) {
                     Icon(
                         if (isDeleteSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                         contentDescription = if (isDeleteSelected) "محدد للحذف" else "غير محدد",
@@ -454,34 +393,34 @@ private fun GoldAccountDetail(db: FinanceDb,account: FinanceAccount,transactions
         item { GoldGlowButton("حذف هذا الحساب",Icons.Default.Delete,onClick=onDeleteAccount) }
     }
     if (deleteSelectionMode) {
-        Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-            color = MaterialTheme.colorScheme.inverseSurface,
-            shadowElevation = 10.dp
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = { deleteSelectionMode = false; selectedDeleteTransactionIds = emptySet() }, enabled = !deletingSelectedTransactions) {
-                    Icon(Icons.Default.Close, contentDescription = "إلغاء التحديد", tint = MaterialTheme.colorScheme.inverseOnSurface)
-                }
-                Text(
-                    "${selectedDeleteTransactions.size} / ${deleteEligibleTransactions.size} محدد",
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                IconButton(
-                    onClick = { selectedDeleteTransactionIds = deleteEligibleTransactions.map { it.id }.toSet() },
-                    enabled = !deletingSelectedTransactions && selectedDeleteTransactions.size != deleteEligibleTransactions.size
-                ) { Icon(Icons.Default.SelectAll, contentDescription = "تحديد الكل", tint = MaterialTheme.colorScheme.inverseOnSurface) }
-                IconButton(
-                    onClick = { if (selectedDeleteTransactions.isNotEmpty()) pendingDeleteTransactions = selectedDeleteTransactions },
-                    enabled = selectedDeleteTransactions.isNotEmpty() && !deletingSelectedTransactions
-                ) { Icon(Icons.Default.Delete, contentDescription = "حذف العمليات المحددة", tint = MaterialTheme.colorScheme.error) }
+        Surface(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 10.dp) {
+            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton(enabled = !deletingSelectedTransactions, onClick = { deleteSelectionMode = false; selectedKeys = emptySet() }) { Icon(Icons.Default.Close, "إلغاء التحديد", tint = MaterialTheme.colorScheme.inverseOnSurface) }
+                Text("${selectedEvents.size} / ${filteredEvents.size} محدد", modifier = Modifier.testTag("account-selection-count"), color = MaterialTheme.colorScheme.inverseOnSurface)
+                IconButton(enabled = !deletingSelectedTransactions, onClick = { selectedKeys = filteredEvents.map { it.key }.toSet() }) { Icon(Icons.Default.SelectAll, "تحديد الكل", tint = MaterialTheme.colorScheme.inverseOnSurface) }
             }
         }
+        Surface(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 10.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = selectedEvents.isNotEmpty() && !deletingSelectedTransactions, onClick = { deleteTransactionStatus = ""; pendingDeleteKeys = selectedKeys }) {
+                    Icon(Icons.Default.Delete, "حذف العمليات المحددة", tint = MaterialTheme.colorScheme.error)
+                }
+                IconButton(enabled = selectedEvents.isNotEmpty(), onClick = {
+                    runCatching {
+                        val report = FinanceAccountShareReport.build(account, selectedEvents, balanceContext = events)
+                        val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, report) }
+                        context.startActivity(Intent.createChooser(send, "إرسال العمليات المحددة"))
+                    }.onFailure { android.widget.Toast.makeText(context, "تعذر مشاركة العمليات المحددة", android.widget.Toast.LENGTH_LONG).show() }
+                }) { Icon(Icons.Default.Share, "مشاركة المحدد", tint = MaterialTheme.colorScheme.inverseOnSurface) }
+                IconButton(enabled = selectedEvents.isNotEmpty() && !exportBusy, onClick = { exportFile(true, selectedEvents) }) {
+                    Icon(Icons.Default.PictureAsPdf, "PDF للمحدد", tint = MaterialTheme.colorScheme.inverseOnSurface)
+                }
+                IconButton(enabled = selectedEvents.isNotEmpty() && !exportBusy, onClick = { exportFile(false, selectedEvents) }) {
+                    Icon(Icons.Default.TableChart, "Excel للمحدد", tint = MaterialTheme.colorScheme.inverseOnSurface)
+                }
+            }
+        }
+
     }
     }
 }

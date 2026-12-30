@@ -2,6 +2,7 @@ package com.malekfinance
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -55,6 +56,9 @@ interface FinanceDebtDao {
     @Query("DELETE FROM debts WHERE accountId = :accountId")
     suspend fun deleteForAccount(accountId: Long): Int
 
+    @Delete
+    suspend fun delete(debt: FinanceDebt): Int
+
     @Update
     suspend fun update(debt: FinanceDebt)
 
@@ -69,6 +73,9 @@ interface FinanceDebtPaymentDao {
 
     @Query("SELECT * FROM debt_payments WHERE debtId = :debtId ORDER BY createdAt ASC, id ASC")
     suspend fun forDebt(debtId: Long): List<FinanceDebtPayment>
+
+    @Delete
+    suspend fun delete(payment: FinanceDebtPayment): Int
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(payment: FinanceDebtPayment): Long

@@ -79,7 +79,7 @@ object Assert {
     account_export = account_export[:a] + account_export[b:]
     files.append(write('AccountXlsxExporter.kt', account_export))
     # Android framework/shadow tests run in real Gradle/Robolectric, not this shim.
-    android_tests = {'SpeechIntentAndroidTest.kt', 'SystemSpeechLifecycleAndroidTest.kt', 'FinanceScheduleAndroidTest.kt', 'GoldScreensRenderAndroidTest.kt', 'FinanceDebtAccountReassignmentTest.kt', 'FinanceBackupLegacyUpgradeTest.kt', 'FinanceAccountMigrationTest.kt', 'FinanceCreditPurchaseAndroidTest.kt', 'GoldBalanceValueAndroidTest.kt', 'FinanceAccountPdfAndroidTest.kt'}
+    android_tests = {'SpeechIntentAndroidTest.kt', 'SystemSpeechLifecycleAndroidTest.kt', 'FinanceScheduleAndroidTest.kt', 'GoldScreensRenderAndroidTest.kt', 'FinanceDebtAccountReassignmentTest.kt', 'FinanceBackupLegacyUpgradeTest.kt', 'FinanceAccountMigrationTest.kt', 'FinanceAccountEventOperationsTest.kt', 'FinanceCreditPurchaseAndroidTest.kt', 'GoldBalanceValueAndroidTest.kt', 'FinanceAccountPdfAndroidTest.kt'}
     tests = [p for p in sorted(TEST.rglob('*Test.kt')) if p.name not in android_tests]
     classes = []
     for p in tests:

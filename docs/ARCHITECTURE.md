@@ -247,3 +247,11 @@ These checks do not execute Robolectric, Android lint or the v14 migration.
 Additional migration regression coverage exercises equal timestamps (lowest ID
 wins), stale keys that temporarily occupy another survivor's destination, and
 isolation by currency and account type. The regression requires Room/Robolectric.
+
+### Account event selection and deletion
+
+`FinanceAccountEventOperations` derives a deletion plan from Room inside a
+transaction and re-derives it before atomic deletion. It rejects unrelated
+savings, bill and recurring-entry links and removes payments, wallet movements
+and their debt records in dependency order, including linked overpayments.
+Long-press selection in account statements shares the same event keys for deletion and text/PDF/Excel export. A confirmation warns about linked settlements. Room and physical-device tests must pass before release; the instrumentation test is compiled in CI, not executed there.
