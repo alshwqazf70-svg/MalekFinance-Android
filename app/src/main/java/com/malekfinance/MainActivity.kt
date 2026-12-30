@@ -121,7 +121,7 @@ interface FinanceTransferDao {
 
 @Database(
     entities = [FinanceAccount::class, FinanceTransaction::class, FinanceWallet::class, FinanceTransfer::class, FinanceCategory::class, FinanceBudget::class, FinanceDebt::class, FinanceDebtPayment::class, FinanceSavingsGoal::class, FinanceSavingsEntry::class, FinanceRecurringIncomeRule::class, FinanceRecurringIncomeEntry::class, FinanceRecurringExpenseRule::class, FinanceRecurringExpenseEntry::class, FinanceBill::class, FinanceBillPayment::class],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class FinanceDb : RoomDatabase() {
@@ -326,11 +326,48 @@ abstract class FinanceDb : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                normalizeAccountKeys(db)
+            }
+        }
+
+        /** Run inside the caller's transaction, also after restoring older backups. */
+        internal fun normalizeAccountKeys(db: SupportSQLiteDatabase) {
+            data class AccountKey(val id: Long, val normalized: String, val currency: String, val type: String)
+            val accounts = mutableListOf<AccountKey>()
+            db.query("SELECT id, name, currencyCode, accountType FROM accounts ORDER BY createdAt, id").use { cursor ->
+                while (cursor.moveToNext()) {
+                    accounts.add(AccountKey(cursor.getLong(0), FinanceAccountOperations.normalizeName(cursor.getString(1)),
+                        cursor.getString(2), cursor.getString(3)))
+                }
+            }
+            val survivors = linkedMapOf<Triple<String, String, String>, AccountKey>()
+            accounts.forEach { account ->
+                val key = Triple(account.normalized, account.currency, account.type)
+                val survivor = survivors[key]
+                if (survivor == null) {
+                    survivors[key] = account
+                } else {
+                    db.execSQL("UPDATE debts SET accountId = ? WHERE accountId = ?", arrayOf(survivor.id, account.id))
+                    db.execSQL("UPDATE transactions SET accountId = ? WHERE accountId = ?", arrayOf(survivor.id, account.id))
+                    db.execSQL("DELETE FROM accounts WHERE id = ?", arrayOf(account.id))
+                }
+            }
+            // Existing keys may occupy another survivor's new key even when the
+            // underlying names differ. Recreate the index after all updates.
+            db.execSQL("DROP INDEX index_accounts_normalizedName_currencyCode_accountType")
+            survivors.values.forEach { account ->
+                db.execSQL("UPDATE accounts SET normalizedName = ? WHERE id = ?", arrayOf(account.normalized, account.id))
+            }
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_accounts_normalizedName_currencyCode_accountType ON accounts(normalizedName, currencyCode, accountType)")
+        }
+
         /** Single migration registry shared by the app, workers, and migration tests. */
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
+            MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
         )
 
         fun seedDefaultWallet(db: SupportSQLiteDatabase) {

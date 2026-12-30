@@ -51,6 +51,7 @@ object Assert {
     fun assertEquals(expected: Any?, actual: Any?) { check(expected == actual) { "Expected <$expected>, actual <$actual>" } }
     fun assertEquals(message: String, expected: Any?, actual: Any?) { check(expected == actual) { "$message: Expected <$expected>, actual <$actual>" } }
     fun assertTrue(value: Boolean) { check(value) { "Expected true" } }
+    fun assertTrue(message: String, value: Boolean) { check(value) { message } }
     fun assertFalse(value: Boolean) { check(!value) { "Expected false" } }
     fun assertNull(value: Any?) { check(value == null) { "Expected null: $value" } }
     fun assertNotNull(value: Any?) { check(value != null) { "Expected non-null" } }
@@ -60,7 +61,7 @@ object Assert {
     models = activity[activity.index('@Entity'):activity.index('@Database')]
     db = activity[activity.index('abstract class FinanceDb'):activity.index('    companion object {')]
     files.append(write('ModelsAndDb.kt', 'package com.malekfinance\nimport androidx.room.*\nimport kotlinx.coroutines.flow.Flow\n' + models + db + '}\n'))
-    excluded = {'MainActivity.kt', 'FinanceBackupManager.kt', 'FinanceReportExporter.kt', 'FinanceDatabaseProvider.kt', 'FinancePdfReport.kt'}
+    excluded = {'MainActivity.kt', 'FinanceBackupManager.kt', 'FinanceReportExporter.kt', 'FinanceDatabaseProvider.kt', 'FinancePdfReport.kt', 'FinanceAccountExportFiles.kt', 'FinanceLandscapeTable.kt'}
     files += [str(p) for p in sorted(MAIN.glob('*.kt')) if p.name not in excluded]
     files.append(str(MAIN / 'ui/GoldMoney.kt'))
     files += [str(MAIN / 'voice' / name) for name in ['VoiceTransactionParser.kt', 'VoiceQueryEngine.kt', 'SpeechCompatibility.kt']]
@@ -68,8 +69,17 @@ object Assert {
     exporter = '\n'.join(line for line in exporter.splitlines() if not line.startswith('import android.'))
     a, b = exporter.index('    fun writePdf('), exporter.index('    private fun orderedRows(')
     files.append(write('CsvXlsxExporter.kt', exporter[:a] + exporter[b:]))
+    # Retain the production XLSX writer; strip only Android PDF/intent wrappers.
+    account_export = (MAIN / 'FinanceAccountExportFiles.kt').read_text()
+    account_export = '\n'.join(line for line in account_export.splitlines()
+                               if not line.startswith('import android.') and not line.startswith('import androidx.core.'))
+    a, b = account_export.index('    fun createPdf('), account_export.index('    fun writeExcel(')
+    account_export = account_export[:a] + account_export[b:]
+    a, b = account_export.index('    fun shareIntent('), account_export.index('    /** Escapes text')
+    account_export = account_export[:a] + account_export[b:]
+    files.append(write('AccountXlsxExporter.kt', account_export))
     # Android framework/shadow tests run in real Gradle/Robolectric, not this shim.
-    android_tests = {'SpeechIntentAndroidTest.kt', 'SystemSpeechLifecycleAndroidTest.kt', 'FinanceScheduleAndroidTest.kt', 'GoldScreensRenderAndroidTest.kt', 'FinanceDebtAccountReassignmentTest.kt', 'FinanceBackupLegacyUpgradeTest.kt'}
+    android_tests = {'SpeechIntentAndroidTest.kt', 'SystemSpeechLifecycleAndroidTest.kt', 'FinanceScheduleAndroidTest.kt', 'GoldScreensRenderAndroidTest.kt', 'FinanceDebtAccountReassignmentTest.kt', 'FinanceBackupLegacyUpgradeTest.kt', 'FinanceAccountMigrationTest.kt', 'FinanceCreditPurchaseAndroidTest.kt', 'GoldBalanceValueAndroidTest.kt', 'FinanceAccountPdfAndroidTest.kt'}
     tests = [p for p in sorted(TEST.rglob('*Test.kt')) if p.name not in android_tests]
     classes = []
     for p in tests:

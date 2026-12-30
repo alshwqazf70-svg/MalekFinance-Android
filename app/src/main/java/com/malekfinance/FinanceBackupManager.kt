@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /**
  * Portable password-encrypted backup. The password is never stored and all work
- * happens locally. New backups use schema v13; encrypted schema v12 backups remain restorable.
+ * happens locally. New backups use schema v14; encrypted schema v12 and v13 backups remain restorable.
  */
 object FinanceBackupManager {
     private const val MAGIC = "MALBK13!"
@@ -42,7 +42,7 @@ object FinanceBackupManager {
                 var rowCount = 0
                 JSONObject()
                     .put("format", MAGIC)
-                    .put("schemaVersion", 13)
+                    .put("schemaVersion", 14)
                     .put("createdAt", System.currentTimeMillis())
                     .put("tables", JSONObject().apply {
                         tables.forEach { table ->
@@ -129,8 +129,8 @@ object FinanceBackupManager {
                 } finally {
                     plaintext.fill(0)
                 }
-                val expectedVersion = if (backupMagic == LEGACY_MAGIC) 12 else 13
-                require(json.optString("format") == backupMagic && json.optInt("schemaVersion") == expectedVersion) {
+                val supportedVersions = if (backupMagic == LEGACY_MAGIC) setOf(12) else setOf(13, 14)
+                require(json.optString("format") == backupMagic && json.optInt("schemaVersion") in supportedVersions) {
                     "Backup database version is not supported by this app version"
                 }
                 val tableData = if (backupMagic == LEGACY_MAGIC) upgradeV12Snapshot(json.getJSONObject("tables")) else json.getJSONObject("tables")
@@ -202,6 +202,7 @@ object FinanceBackupManager {
                     // Still inside the same transaction: any semantic failure restores
                     // every original table, not just the last invalid row.
                     FinanceBackupIntegrity.validate(decoded)
+                    FinanceDb.normalizeAccountKeys(database)
                 }
             } finally {
                 salt.fill(0)

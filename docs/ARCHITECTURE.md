@@ -222,3 +222,24 @@
 - كل تواريخ الأعمال المالية، وبداية/نهاية الأيام والأسابيع والأشهر، ومواعيد الفواتير والتكرار والميزانيات والتقارير والتصدير وكشوف الأشخاص تستخدم المنطقة الزمنية الحالية المضبوطة في الهاتف.
 - تُقرأ منطقة الجهاز عند الحاجة بدلاً من تثبيت مدينة أو منطقة زمنية بعينها، حتى تتبع الحسابات والتقارير تغيير إعداد المنطقة الزمنية في الهاتف.
 - لا تضيف الواجهات أو التقارير تسميات لمدن أو مناطق زمنية ثابتة؛ تعرض التاريخ والوقت بصيغتهما المحلية المعتادة.
+
+### Account normalization migration (schema 14; verification pending)
+
+Migration 13→14 recomputes account keys using the same Kotlin normalization as
+account creation. Within the migration transaction it retains the earliest
+`createdAt`, then lowest `id`, per normalized name, currency and account type;
+repoints debt and transaction account links and removes the other account rows.
+The unique account index is recreated after the survivor keys are updated to
+avoid conflicts with old, stale keys. No debt or transaction is deleted.
+
+New backups record schema version 14 while retaining the existing `MALBK13!`
+format identifier. Restore accepts versions 12, 13 and 14, validates the
+snapshot and normalizes accounts inside the restore transaction. This does not
+change the encryption format or make backups forward-compatible with older app
+versions. Room/JVM migration and restore tests require execution in an Android
+build environment; the SQL-only legacy audit stops at v13 and does not validate
+this Kotlin migration.
+
+Local pre-CI evidence: the isolated `audit-core.py` shim passed 267 assertions
+in each of UTC, Asia/Aden and America/New_York; `deep-audit.py` also passed.
+These checks do not execute Robolectric, Android lint or the v14 migration.

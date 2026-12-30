@@ -41,8 +41,11 @@ def statements(block):
         yield literal(block[start:i-1])
 
 migrations = re.findall(r'val MIGRATION_(\d+)_(\d+) = object : Migration\([^\n]+\) \{(.*?)(?=\n        val MIGRATION_|\n        /\*\* Single migration)', source, re.S)
-assert len(migrations) == 12
-sql_by_version = {int(a): list(statements(block)) for a, b, block in migrations}
+# This SQL-only probe stops at v13; v14 runs Kotlin normalization and is
+# covered by the Room migration tests, not simulated by this parser.
+legacy_migrations = [(a, b, block) for a, b, block in migrations if int(a) < 13]
+assert len(legacy_migrations) == 12
+sql_by_version = {int(a): list(statements(block)) for a, b, block in legacy_migrations}
 
 # Compare column names/affinities against the actual Room entity property declarations.
 entities = {}
